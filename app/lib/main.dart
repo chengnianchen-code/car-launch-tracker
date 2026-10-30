@@ -22,6 +22,7 @@ class CarLaunchApp extends StatelessWidget {
     required this.repository,
     required this.settings,
     this.imageProviderFactory = defaultImageProviderFactory,
+    this.urlLauncher = defaultUrlLauncher,
     this.fontFamily,
     this.home,
   });
@@ -29,6 +30,7 @@ class CarLaunchApp extends StatelessWidget {
   final CarRepository repository;
   final SettingsStore settings;
   final ImageProviderFactory imageProviderFactory;
+  final UrlLauncher urlLauncher;
   final String? fontFamily;
   final Widget? home;
 
@@ -38,6 +40,7 @@ class CarLaunchApp extends StatelessWidget {
       repository: repository,
       settings: settings,
       imageProviderFactory: imageProviderFactory,
+      urlLauncher: urlLauncher,
       child: MaterialApp(
         title: '新车宣发',
         debugShowCheckedModeBanner: false,

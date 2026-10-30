@@ -1,6 +1,6 @@
-/// 数据模型：与 data/cars.json（scraper/SCHEMA.md schema_version 2）一一对应。
+/// 数据模型：与 data/cars.json（scraper/SCHEMA.md schema_version 4）一一对应。
 /// 解析保持宽容：拿不到的字段留 null / []，不抛异常（除整体 JSON 损坏外）；
-/// 旧版 schema（无 params）也能读（params 为空 map，界面显示"—"）。
+/// 旧版 schema（v2/v3：无 miit_batches、energy_type 为 nev）也能读。
 library;
 
 import 'dart:convert';
@@ -39,6 +39,8 @@ class TimelineEvent {
     this.sourceUrl,
     this.fetchedAt,
     this.note,
+    this.eventKind,
+    this.title,
   });
 
   /// 枚举：miit / official_images / teaser / launch_event / presale / listed / on_sale
@@ -59,6 +61,13 @@ class TimelineEvent {
   final String? fetchedAt;
   final String? note;
 
+  /// 发布会三类（v3，可选）：presale_event / tech_event / launch_event_conf；
+  /// 不属于三类为 null。
+  final String? eventKind;
+
+  /// 新闻标题原文（v3，可选）。
+  final String? title;
+
   factory TimelineEvent.fromJson(Map<String, dynamic> json) {
     return TimelineEvent(
       type: json['type'] as String? ?? '',
@@ -69,6 +78,8 @@ class TimelineEvent {
       sourceUrl: json['source_url'] as String?,
       fetchedAt: json['fetched_at'] as String?,
       note: json['note'] as String?,
+      eventKind: json['event_kind'] as String?,
+      title: json['title'] as String?,
     );
   }
 
@@ -81,6 +92,8 @@ class TimelineEvent {
         'source_url': sourceUrl,
         'fetched_at': fetchedAt,
         'note': note,
+        'event_kind': eventKind,
+        'title': title,
       };
 
   TimelineEvent copyWith({
@@ -93,6 +106,8 @@ class TimelineEvent {
     String? sourceUrl,
     String? fetchedAt,
     String? note,
+    String? eventKind,
+    String? title,
   }) {
     return TimelineEvent(
       type: type ?? this.type,
@@ -103,6 +118,8 @@ class TimelineEvent {
       sourceUrl: sourceUrl ?? this.sourceUrl,
       fetchedAt: fetchedAt ?? this.fetchedAt,
       note: note ?? this.note,
+      eventKind: eventKind ?? this.eventKind,
+      title: title ?? this.title,
     );
   }
 }
@@ -185,6 +202,7 @@ class CarParam {
     this.fetchedAt,
     this.sourceUrl,
     this.subType,
+    this.kind,
   });
 
   final Object? value;
@@ -196,6 +214,9 @@ class CarParam {
 
   /// 能源细分（energy_type 专用）：bev / phev / reev / fcev / hev。
   final String? subType;
+
+  /// 细分种类（official_url 专用）：model（车型官网页）/ brand（品牌官网）。
+  final String? kind;
 
   /// 数值（int/double）；字符串或 null 返回 null。
   num? get numValue {
@@ -212,6 +233,7 @@ class CarParam {
         fetchedAt: json['fetched_at'] as String?,
         sourceUrl: json['source_url'] as String?,
         subType: json['sub_type'] as String?,
+        kind: json['kind'] as String?,
       );
 
   Map<String, dynamic> toJson() => {
@@ -220,18 +242,98 @@ class CarParam {
         'fetched_at': fetchedAt,
         'source_url': sourceUrl,
         if (subType != null) 'sub_type': subType,
+        if (kind != null) 'kind': kind,
       };
 }
 
-/// 能源类型细分的中文名（energy_type.sub_type → 纯电/插混/增程/燃料电池/油电混合）。
-String energySubLabel(String? sub) => switch (sub) {
-      'bev' => '纯电',
-      'phev' => '插混',
-      'reev' => '增程',
-      'fcev' => '燃料电池',
-      'hev' => '油电混合',
-      _ => sub ?? '',
-    };
+/// 能源三分类归一化（schema v4）：`bev`/`hybrid`/`ice` 原样返回；
+/// 旧 v2/v3 的 `nev` 按 sub_type 映射：bev/fcev → bev，phev/reev/erev → hybrid，
+/// 推导不出 → null（界面显示"待确认"）。
+String? normalizeEnergyType(String? raw, String? subType) {
+  if (raw == 'bev' || raw == 'hybrid' || raw == 'ice') return raw;
+  if (raw != 'nev') return null;
+  return switch (subType) {
+    'bev' || 'fcev' => 'bev',
+    'phev' || 'reev' || 'erev' => 'hybrid',
+    _ => null,
+  };
+}
+
+/// 工信部公告条目信息（schema v4 的 car.miit 字段）。
+/// 公告 doc 目前只有 批次/产品型号/产品名称/商标/企业，其余留 null。
+class MiitInfo {
+  MiitInfo({
+    this.batch,
+    this.modelCode,
+    this.productName,
+    this.brand,
+    this.company,
+    this.photoUrl,
+    this.curbWeightKg,
+    this.engineModel,
+    this.motorModel,
+  });
+
+  /// 公告批次号（如 411）。
+  final int? batch;
+
+  /// 产品型号（工信部型号，非市场名，如 CA6500）。
+  final String? modelCode;
+
+  /// 产品名称（如"插电式混合动力多用途乘用车"）。
+  final String? productName;
+
+  /// 商标（如"红旗"）。
+  final String? brand;
+
+  /// 生产企业。
+  final String? company;
+
+  /// 白底图 URL（公告 doc 无照片，目前恒为 null）。
+  final String? photoUrl;
+
+  /// 整备质量（kg，如有）。
+  final num? curbWeightKg;
+
+  /// 发动机型号（如有）。
+  final String? engineModel;
+
+  /// 电机型号（如有）。
+  final String? motorModel;
+
+  /// 展示名：品牌 + 产品名称（如"红旗 插电式混合动力多用途乘用车"）。
+  String displayName(Car car) {
+    final b = brand ?? car.brand;
+    final product = productName;
+    if (b == null || b.isEmpty) return product ?? car.name;
+    if (product == null || product.isEmpty) return '$b ${car.model}';
+    return '$b $product';
+  }
+
+  factory MiitInfo.fromJson(Map<String, dynamic> json) => MiitInfo(
+        batch: json['batch'] as int?,
+        modelCode: json['model_code'] as String?,
+        productName: json['product_name'] as String?,
+        brand: json['brand'] as String?,
+        company: json['company'] as String?,
+        photoUrl: json['photo_url'] as String?,
+        curbWeightKg: json['curb_weight_kg'] as num?,
+        engineModel: json['engine_model'] as String?,
+        motorModel: json['motor_model'] as String?,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'batch': batch,
+        'model_code': modelCode,
+        'product_name': productName,
+        'brand': brand,
+        'company': company,
+        'photo_url': photoUrl,
+        'curb_weight_kg': curbWeightKg,
+        'engine_model': engineModel,
+        'motor_model': motorModel,
+      };
+}
 
 /// 一台车。
 class Car {
@@ -247,6 +349,7 @@ class Car {
     this.nextEvent,
     this.highlights = const [],
     this.specs,
+    this.miit,
     this.params = const {},
     this.timeline = const [],
     this.fieldSources = const {},
@@ -273,22 +376,49 @@ class Car {
   final List<Highlight> highlights;
   final Specs? specs;
 
-  /// 车辆基本参数（schema v2）。字段名见 SCHEMA.md：energy_type、
-  /// energy_detail、length_mm、width_mm、height_mm、wheelbase_mm、
-  /// battery_kwh、motor_kw、displacement_l、engine_kw、price_text、range_km。
+  /// 工信部公告条目信息（schema v4）；非工信部车为 null。
+  final MiitInfo? miit;
+
+  /// 车辆基本参数（schema v2/v4）。字段名见 SCHEMA.md：energy_type、
+  /// energy_detail、official_url、length_mm、width_mm、height_mm、
+  /// wheelbase_mm、battery_kwh、motor_kw、displacement_l、engine_kw、
+  /// price_text、range_km。
   final Map<String, CarParam> params;
 
   final List<TimelineEvent> timeline;
   final Map<String, FieldSource> fieldSources;
   final String? seriesUrl;
 
-  // ---- 参数快捷访问（拿不到为 null，界面显示"—"） ----
+  // ---- 参数快捷访问（拿不到为 null） ----
 
-  /// energy_type：`nev` / `ice` / null（未知）。
-  String? get energyType => params['energy_type']?.textValue;
+  /// energy_type 三分类：`bev` / `hybrid` / `ice` / null（未知）。
+  /// 旧版 `nev` 按 sub_type 自动映射（见 [normalizeEnergyType]）。
+  String? get energyType => normalizeEnergyType(
+      params['energy_type']?.textValue, params['energy_type']?.subType);
 
-  /// 能源细分：bev/phev/reev/fcev/hev。
+  /// 能源细分：bev/phev/reev/erev/fcev/hev。
   String? get energySubType => params['energy_type']?.subType;
+
+  /// 官网链接（params.official_url.value）；无链接/空返回 null。
+  String? get officialUrl {
+    final v = params['official_url']?.value?.toString();
+    return (v == null || v.isEmpty) ? null : v;
+  }
+
+  /// 官网链接种类：model（车型官网页）/ brand（品牌官网）。
+  String? get officialUrlKind => params['official_url']?.kind;
+
+  /// 发布会三类事件（presale_event / tech_event / launch_event_conf），
+  /// 按"预售 → 技术 → 上市"顺序排列；卡片下方核心信息用。
+  List<TimelineEvent> get launchKindEvents {
+    const kinds = ['presale_event', 'tech_event', 'launch_event_conf'];
+    final events = timeline
+        .where((e) => e.eventKind != null && kinds.contains(e.eventKind))
+        .toList();
+    events.sort((a, b) => kinds.indexOf(a.eventKind!)
+        .compareTo(kinds.indexOf(b.eventKind!)));
+    return events;
+  }
 
   /// 能源类型原文（如"纯电动""汽油"）。
   String? get energyDetail => params['energy_detail']?.textValue;
@@ -310,12 +440,6 @@ class Car {
   /// 有车身尺寸三围（列表页"4780×1895×1460"精简行用）。
   bool get hasDims =>
       lengthMm != null && widthMm != null && heightMm != null;
-
-  /// 插混/增程/油电混合（详情页四项参数都展示）。
-  bool get isHybridPowertrain {
-    final sub = energySubType;
-    return sub == 'phev' || sub == 'reev' || sub == 'hev';
-  }
 
   /// 卡片/详情页实际使用的图片地址。
   /// [dataBaseUrl] 为数据服务根地址（如 http://192.168.29.119:8787），
@@ -352,6 +476,9 @@ class Car {
       specs: json['specs'] is Map<String, dynamic>
           ? Specs.fromJson(json['specs'] as Map<String, dynamic>)
           : null,
+      miit: json['miit'] is Map<String, dynamic>
+          ? MiitInfo.fromJson(json['miit'] as Map<String, dynamic>)
+          : null,
       params: _parseParams(json['params']),
       timeline: (json['timeline'] as List?)
               ?.whereType<Map<String, dynamic>>()
@@ -375,6 +502,7 @@ class Car {
         'next_event': nextEvent?.toJson(),
         'highlights': highlights.map((h) => h.toJson()).toList(),
         'specs': specs?.toJson(),
+        'miit': miit?.toJson(),
         if (params.isNotEmpty)
           'params': params.map((k, v) => MapEntry(k, v.toJson())),
         'timeline': timeline.map((t) => t.toJson()).toList(),
@@ -396,6 +524,7 @@ class Car {
     bool clearNextEvent = false,
     List<Highlight>? highlights,
     Specs? specs,
+    MiitInfo? miit,
     Map<String, CarParam>? params,
     List<TimelineEvent>? timeline,
     Map<String, FieldSource>? fieldSources,
@@ -413,6 +542,7 @@ class Car {
       nextEvent: clearNextEvent ? null : (nextEvent ?? this.nextEvent),
       highlights: highlights ?? this.highlights,
       specs: specs ?? this.specs,
+      miit: miit ?? this.miit,
       params: params ?? this.params,
       timeline: timeline ?? this.timeline,
       fieldSources: fieldSources ?? this.fieldSources,
@@ -469,6 +599,54 @@ class SourceStatus {
       };
 }
 
+/// 工信部公告批次（顶层 miit_batches，v4；按批次号降序，最近 10 批）。
+class MiitBatch {
+  MiitBatch({
+    this.batch,
+    this.title,
+    this.publishedAt,
+    this.sourceUrl,
+    this.fetchedAt,
+    this.count = 0,
+    this.withPhoto = 0,
+    this.truncated = false,
+  });
+
+  /// 批次号（如 411）。
+  final int? batch;
+
+  /// 公告文章标题原文。
+  final String? title;
+
+  /// 公告发布日期。
+  final DateTime? publishedAt;
+
+  /// 工信部公告文章页 URL。
+  final String? sourceUrl;
+
+  final String? fetchedAt;
+
+  /// 本批保留的乘用车条目数。
+  final int count;
+
+  /// 本批有白底图的条目数（目前恒为 0）。
+  final int withPhoto;
+
+  /// 本批乘用车超过 40 款、只保留前 40 款时为 true。
+  final bool truncated;
+
+  factory MiitBatch.fromJson(Map<String, dynamic> json) => MiitBatch(
+        batch: json['batch'] as int?,
+        title: json['title'] as String?,
+        publishedAt: parseDate(json['published_at'] as String?),
+        sourceUrl: json['source_url'] as String?,
+        fetchedAt: json['fetched_at'] as String?,
+        count: json['count'] as int? ?? 0,
+        withPhoto: json['with_photo'] as int? ?? 0,
+        truncated: json['truncated'] as bool? ?? false,
+      );
+}
+
 /// data/cars.json 整体结构。
 class CarsData {
   CarsData({
@@ -476,12 +654,16 @@ class CarsData {
     this.generatedAt,
     this.sources = const [],
     this.cars = const [],
+    this.miitBatches = const [],
   });
 
   final int? schemaVersion;
   final String? generatedAt;
   final List<SourceStatus> sources;
   final List<Car> cars;
+
+  /// 工信部最近 10 批公告信息（v4，可选；旧数据为空）。
+  final List<MiitBatch> miitBatches;
 
   factory CarsData.fromJson(Map<String, dynamic> json) => CarsData(
         schemaVersion: json['schema_version'] as int?,
@@ -494,6 +676,11 @@ class CarsData {
         cars: (json['cars'] as List?)
                 ?.whereType<Map<String, dynamic>>()
                 .map(Car.fromJson)
+                .toList() ??
+            const [],
+        miitBatches: (json['miit_batches'] as List?)
+                ?.whereType<Map<String, dynamic>>()
+                .map(MiitBatch.fromJson)
                 .toList() ??
             const [],
       );

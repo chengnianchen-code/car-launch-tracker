@@ -1,4 +1,4 @@
-// 数据解析（真实快照，schema v2 params）与阶段/排序/日历逻辑测试。
+// 数据解析（真实快照，schema v4）与阶段/排序/日历逻辑测试。
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -16,6 +16,8 @@ TimelineEvent ev(
   String? date,
   String? dateText,
   bool confirmed = true,
+  String? eventKind,
+  String? title,
 }) {
   return TimelineEvent(
     type: type,
@@ -23,6 +25,8 @@ TimelineEvent ev(
     dateText: dateText,
     confirmed: confirmed,
     source: 'autohome',
+    eventKind: eventKind,
+    title: title,
   );
 }
 
@@ -37,19 +41,26 @@ Car car(String id, List<TimelineEvent> timeline) => Car(
 void main() {
   final today = DateTime(2026, 10, 30);
 
-  group('数据解析（真实快照，schema v2）', () {
-    test('快照结构完整、数据量合理', () async {
+  group('数据解析（真实快照，schema v4）', () {
+    test('快照结构完整、数据量合理（v4：miit_batches + miit 字段）', () async {
       final data = await loadSnapshot();
-      expect(data.schemaVersion, 2);
+      expect(data.schemaVersion, 4);
       expect(data.generatedAt, isNotNull);
       expect(data.sources.length, greaterThanOrEqualTo(2));
       expect(data.sources.map((s) => s.id), containsAll(['miit', 'autohome']));
       expect(data.cars.length, greaterThan(200)); // 数据量会变化，只断言下限
       expect(data.cars.every((c) => c.id.isNotEmpty), isTrue);
       expect(data.cars.every((c) => c.name.isNotEmpty), isTrue);
+      // 工信部最近 10 批，按批次号降序
+      expect(data.miitBatches, hasLength(10));
+      expect(data.miitBatches.first.batch, greaterThan(400));
+      final batches = data.miitBatches.map((b) => b.batch).toList();
+      final sorted = [...batches]..sort((a, b) => (b ?? 0).compareTo(a ?? 0));
+      expect(batches, sorted);
+      expect(data.miitBatches.first.sourceUrl, startsWith('http'));
     });
 
-    test('抽查一台普通车：字段齐全 + params（插混四项参数都有）', () async {
+    test('抽查一台插混车：字段齐全 + 能源三分类 hybrid + params', () async {
       final data = await loadSnapshot();
       final qin = data.cars.where((c) => c.id == '比亚迪-秦max').toList();
       expect(qin, hasLength(1));
@@ -64,8 +75,8 @@ void main() {
       expect(c.timeline.any((t) => !t.confirmed), isTrue);
       // 来源追溯
       expect(c.fieldSources['name']?.source, 'autohome');
-      // 插混：能源类型 + 尺寸 + 电池/电机/排量/功率都齐
-      expect(c.energyType, 'nev');
+      // 插混：能源三分类 hybrid（v4；旧数据是 nev+phev）+ 尺寸 + 四项都齐
+      expect(c.energyType, 'hybrid');
       expect(c.energySubType, 'phev');
       expect(c.energyDetail, '插电式混合动力');
       expect(c.hasDims, isTrue);
@@ -80,13 +91,12 @@ void main() {
       expect(c.params['length_mm']?.sourceUrl, contains('autohome'));
     });
 
-    test('抽查一台纯电车：无排量/发动机参数（字段整体省略）', () async {
+    test('抽查一台纯电车：bev，无排量/发动机参数（字段整体省略）', () async {
       final data = await loadSnapshot();
       final tt = data.cars.where((c) => c.id == '吉利银河-tt').toList();
       expect(tt, hasLength(1));
       final c = tt.single;
-      expect(c.energyType, 'nev');
-      expect(c.energySubType, 'bev');
+      expect(c.energyType, 'bev');
       expect(c.batteryKwh, isNotNull);
       expect(c.motorKw, isNotNull);
       expect(c.displacementL, isNull);
@@ -94,7 +104,7 @@ void main() {
       expect(c.rangeKm, greaterThan(0));
     });
 
-    test('抽查一台燃油车：无电池/电机参数', () async {
+    test('抽查一台燃油车：ice，无电池/电机参数', () async {
       final data = await loadSnapshot();
       final rj = data.cars.where((c) => c.id == '福特-锐界l').toList();
       expect(rj, hasLength(1));
@@ -106,7 +116,19 @@ void main() {
       expect(c.motorKw, isNull);
     });
 
-    test('抽查一台工信部车：无图 + specs + 批次 + energy_type', () async {
+    test('抽查一台已上市车：有官网链接（official_url, kind=brand）', () async {
+      final data = await loadSnapshot();
+      final withUrl = data.cars
+          .where((c) => c.officialUrl != null)
+          .toList();
+      expect(withUrl, isNotEmpty);
+      final c = withUrl.first;
+      expect(c.officialUrl, startsWith('http'));
+      expect(c.officialUrlKind, anyOf('model', 'brand'));
+      expect(c.params['official_url']?.source, isNotNull);
+    });
+
+    test('抽查一台工信部车：miit 字段 + 批次 + 无图', () async {
       final data = await loadSnapshot();
       final miitCars = data.cars.where((c) => c.stage == 'miit').toList();
       expect(miitCars, isNotEmpty);
@@ -114,18 +136,43 @@ void main() {
       expect(c.imageUrl, isNull);
       expect(c.images, isEmpty);
       expect(c.specs, isNotNull);
-      expect(c.specs!.vehicleType, isNotNull);
       expect(c.specs!.company, isNotNull);
+      // v4：car.miit 申报信息齐全
+      expect(c.miit, isNotNull);
+      expect(c.miit!.batch, isNotNull);
+      expect(c.miit!.modelCode, isNotEmpty);
+      expect(c.miit!.productName, isNotEmpty);
+      expect(c.miit!.brand, isNotEmpty);
+      expect(c.miit!.company, isNotEmpty);
+      expect(c.miit!.photoUrl, isNull); // 公告 doc 无照片（如实留空）
       final miitEvent = c.timeline.firstWhere((t) => t.type == 'miit');
       expect('${miitEvent.note ?? ''} ${miitEvent.dateText ?? ''}',
           contains('批'));
-      // 由产品名称推断的能源类型（红旗 CA6500 等；普通"多用途乘用车"没有）
-      if (c.energyType != null) {
-        expect(c.params['energy_type']?.source, 'miit');
-      }
+      expect(miitEvent.sourceUrl, isNotEmpty); // 公告原文链接
     });
 
-    test('旧版 schema（无 params）也能读：params 为空 map', () {
+    test('抽查一台待发布车：发布会三类 event_kind + title', () async {
+      final data = await loadSnapshot();
+      final pending = data.cars
+          .where((c) => c.launchKindEvents.isNotEmpty)
+          .toList();
+      expect(pending, isNotEmpty);
+      final c = pending.first;
+      final kinds = c.launchKindEvents.map((e) => e.eventKind).toSet();
+      expect(
+        kinds.every(
+            {'presale_event', 'tech_event', 'launch_event_conf'}.contains),
+        isTrue,
+      );
+      // 排序：预售 → 技术 → 上市
+      final order = ['presale_event', 'tech_event', 'launch_event_conf'];
+      final positions = c.launchKindEvents
+          .map((e) => order.indexOf(e.eventKind!))
+          .toList();
+      expect(positions, [...positions]..sort());
+    });
+
+    test('旧版 schema（无 params/miit_batches）也能读', () {
       final c = Car.fromJson(const {
         'id': 'x',
         'name': '老数据车',
@@ -135,10 +182,40 @@ void main() {
       expect(c.params, isEmpty);
       expect(c.energyType, isNull);
       expect(c.hasDims, isFalse);
+      expect(c.miit, isNull);
+      expect(CarsData.fromJson(const {'cars': <Object>[]}).miitBatches,
+          isEmpty);
+    });
+
+    test('旧版 nev 能源类型按 sub_type 映射（v2/v3 兼容）', () {
+      String? et(String? raw, String? sub) {
+        final c = Car.fromJson({
+          'id': 'x',
+          'name': 'x',
+          'model': 'x',
+          'params': {
+            'energy_type': {'value': raw, 'sub_type': sub},
+          },
+        });
+        return c.energyType;
+      }
+
+      expect(et('nev', 'bev'), 'bev');
+      expect(et('nev', 'fcev'), 'bev');
+      expect(et('nev', 'phev'), 'hybrid');
+      expect(et('nev', 'reev'), 'hybrid');
+      expect(et('nev', 'erev'), 'hybrid');
+      expect(et('nev', null), isNull); // 推不出 → 待确认
+      expect(et('nev', 'hev'), isNull);
+      // v4 原样通过
+      expect(et('bev', null), 'bev');
+      expect(et('hybrid', 'phev'), 'hybrid');
+      expect(et('ice', 'hev'), 'ice');
+      expect(et(null, null), isNull);
     });
   });
 
-  group('isHappened（阶段规则 1）', () {
+  group('isHappened（阶段规则 1 + 1b 月份已过）', () {
     test('date <= 今天 → 已发生', () {
       expect(isHappened(ev('listed', date: '2026-10-30'), today), isTrue);
       expect(isHappened(ev('listed', date: '2026-10-31'), today), isFalse);
@@ -149,6 +226,50 @@ void main() {
       expect(isHappened(ev('listed', dateText: '将于11月上市'), today), isFalse);
       expect(isHappened(ev('listed', dateText: '11月上市'), today), isTrue);
       expect(isHappened(ev('presale', dateText: '预售'), today), isTrue);
+    });
+
+    test('月份已过修正：将于X月 且该月已完全过去 → 已发生（银河TT 场景）', () {
+      final oct31 = DateTime(2026, 10, 31);
+      // 银河TT："2026年09月 · 将于9月上市"，9 月已完全过去
+      expect(
+        isHappened(
+            ev('listed', dateText: '2026年09月 · 将于9月上市', confirmed: false),
+            oct31),
+        isTrue,
+      );
+      // 同一天：将于10月上市 → 10 月还没完全过去（月末=今天，非"已过去"）
+      expect(
+        isHappened(ev('listed', dateText: '将于10月上市'), oct31),
+        isFalse,
+      );
+      expect(
+        isHappened(ev('listed', dateText: '将于10月上市'),
+            DateTime(2026, 11, 1)),
+        isTrue,
+      );
+    });
+
+    test('月份已过：年缺失按今天所在年推断；明年/去年补正', () {
+      // 今天 2026-10-30："将于3月上市" → 2026-03 已过去
+      expect(
+        isHappened(ev('listed', dateText: '将于3月上市'), today),
+        isTrue,
+      );
+      // "将于明年3月上市" → 2027-03 未到
+      expect(
+        isHappened(ev('listed', dateText: '将于明年3月上市'), today),
+        isFalse,
+      );
+      // "将于去年12月上市" → 2025-12 已过去
+      expect(
+        isHappened(ev('listed', dateText: '将于去年12月上市'), today),
+        isTrue,
+      );
+      // 解析不出年月的"将于"文本仍是未来
+      expect(
+        isHappened(ev('listed', dateText: '将于近期上市'), today),
+        isFalse,
+      );
     });
   });
 
@@ -168,6 +289,19 @@ void main() {
         ], today),
         'presale',
       );
+    });
+
+    test('规则1b：月份已过 → 已上市（银河TT 场景端到端）', () {
+      // 银河TT 时间线：listed/presale 都是 2026-09 月模糊日期
+      final tt = [
+        ev('listed', dateText: '2026年09月 · 将于9月上市', confirmed: false),
+        ev('presale', dateText: '2026年09月 · 预售', confirmed: false),
+      ];
+      // 10 月 31 日：9 月已完全过去 → 两个节点都算已发生 → stage=listed
+      expect(computeStage(tt, DateTime(2026, 10, 31)), 'listed');
+      // 9 月 15 日：listed 的 9 月还没过去（未来），presale"预售"是完成态已发生
+      // → stage=presale
+      expect(computeStage(tt, DateTime(2026, 9, 15)), 'presale');
     });
 
     test('规则2：全部未发生 → 最早未来节点的前一状态', () {
@@ -252,6 +386,12 @@ void main() {
           ev('listed', date: '2026-10-20'),
           ev('on_sale', date: '2026-10-28'),
         ], t),
+        isNull,
+      );
+      // 月份已过的"将于"节点也不是未来节点
+      expect(
+        computeNextEvent(
+            [ev('listed', dateText: '2026年09月 · 将于9月上市')], t),
         isNull,
       );
     });

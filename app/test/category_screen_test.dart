@@ -1,4 +1,6 @@
-// 分类列表页测试：展开卡片（图+名+能源徽标+参数精简行）、缺值"—"、搜索、导航。
+// 分类列表页测试：展开卡片（图+名+能源徽标+参数精简行）、参数待公布、
+// 待发布发布会三类事件行、"发布会时间待公布"、工信部批次列表页
+// （10 批降序 + 截断小字）与批次车辆列表、搜索、导航。
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -16,7 +18,9 @@ import 'package:car_launch_tracker/repository/car_repository.dart';
 import 'package:car_launch_tracker/repository/settings_store.dart';
 import 'package:car_launch_tracker/ui/category_screen.dart';
 import 'package:car_launch_tracker/ui/detail_screen.dart';
+import 'package:car_launch_tracker/ui/miit_batch_screen.dart';
 import 'package:car_launch_tracker/ui/widgets/car_list_card.dart';
+import 'package:car_launch_tracker/ui/widgets/miit_car_card.dart';
 import 'package:car_launch_tracker/ui/widgets/tags.dart';
 
 final Uint8List kTinyPng = Uint8List.fromList([
@@ -72,7 +76,7 @@ void main() {
     return repository;
   }
 
-  testWidgets('待发布列表：展开卡片显示 车名+能源徽标+阶段+参数精简行', (tester) async {
+  testWidgets('待发布列表：展开卡片显示 车名+能源徽标+参数精简行+发布会三类事件', (tester) async {
     await pumpCategory(tester, categoryId: 'pending');
 
     expect(find.textContaining('待发布 · '), findsOneWidget);
@@ -82,10 +86,68 @@ void main() {
     final name = first.car.name;
     expect(find.text(name), findsWidgets);
     expect(find.byType(EnergyBadge), findsWidgets);
-    // 参数精简行：尺寸 × 轴距
+    // 参数精简行：尺寸 × 轴距（只含有值参数，无"—"）
     expect(find.textContaining('轴距'), findsWidgets);
-    // 下一个节点一行小字
-    expect(find.textContaining('下一个节点'), findsWidgets);
+    // 发布会三类事件行（待发布卡片核心信息）
+    expect(find.textContaining('上市发布会'), findsWidgets);
+  });
+
+  testWidgets('待发布卡片：没有任何三类事件显示"发布会时间待公布"', (tester) async {
+    await pumpCategory(tester, categoryId: 'pending');
+    // 快照里存在没有三类事件的待发布车（如理想 MEGA，列表较后），滚动到它
+    await tester.dragUntilVisible(find.text('发布会时间待公布'),
+        find.byType(ListView), const Offset(0, -300));
+    expect(find.text('发布会时间待公布'), findsWidgets);
+  });
+
+  testWidgets('待发布卡片：点发布会事件行用外部浏览器打开 source_url', (tester) async {
+    final car = Car(
+      id: 'ev',
+      brand: '测试',
+      model: 'EV',
+      name: '测试 EV',
+      stage: 'teaser',
+      timeline: [
+        TimelineEvent(
+          type: 'listed',
+          date: DateTime(2026, 11, 3),
+          confirmed: true,
+          source: 'autohome',
+          eventKind: 'launch_event_conf',
+          title: '测试车将于11月3日上市',
+          sourceUrl: 'https://example.com/news/1.html',
+        ),
+      ],
+    );
+    SharedPreferences.setMockInitialValues({});
+    AppClock.now = () => DateTime(2026, 10, 16);
+    addTearDown(() => AppClock.now = DateTime.now);
+    final dir = Directory.systemTemp.createTempSync('car_cat_tap_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final settings = SettingsStore();
+    final repository = CarRepository(
+      settings: settings,
+      client: MockClient((req) async => http.Response('{"cars": []}', 200)),
+      cacheDirProvider: () async => dir,
+    );
+    final launched = <Uri>[];
+    await tester.pumpWidget(CarLaunchApp(
+      repository: repository,
+      settings: settings,
+      imageProviderFactory: (url) => MemoryImage(kTinyPng),
+      urlLauncher: (uri) async {
+        launched.add(uri);
+        return true;
+      },
+      home: Scaffold(body: CarListCard(car: car)),
+    ));
+    await tester.pumpAndSettle();
+    // 事件行：类型 + 日期（11月3日）+ 新闻标题
+    expect(find.text('上市发布会 · 11月3日'), findsOneWidget);
+    expect(find.text('测试车将于11月3日上市'), findsOneWidget);
+    await tester.tap(find.textContaining('测试车将于11月3日上市'));
+    await tester.pumpAndSettle();
+    expect(launched, [Uri.parse('https://example.com/news/1.html')]);
   });
 
   testWidgets('已上市列表：按上市日期降序', (tester) async {
@@ -102,22 +164,58 @@ void main() {
     expect(firstCard.car.id, listed.first.id);
   });
 
-  testWidgets('工信部列表：无图车显示占位（暂无图片）', (tester) async {
+  testWidgets('工信部分类：先显示批次列表页（最近 10 批降序 + 截断小字）', (tester) async {
     await pumpCategory(tester, categoryId: 'miit');
-    expect(find.byType(CarListCard), findsWidgets);
-    // 工信部条目多无图 → 占位样式（列表懒加载，往下滚直到出现）
-    expect(find.textContaining('暂无图片'), findsWidgets);
+    // 批次列表：标题 + 大圆角行"第411批 · 2026-10-16 · 32 款"
+    expect(find.text('工信部 · 10批'), findsOneWidget);
+    expect(find.textContaining('第411批 · '), findsOneWidget);
+    expect(find.textContaining('第402批 · '), findsOneWidget);
+    // 批次降序：411 在 402 上面
+    final y411 = tester.getTopLeft(find.textContaining('第411批 · ')).dy;
+    final y402 = tester.getTopLeft(find.textContaining('第402批 · ')).dy;
+    expect(y411, lessThan(y402));
+    // truncated 批次小字"仅显示前 40 款乘用车"（第410批等）
+    expect(find.text('仅显示前 40 款乘用车'), findsWidgets);
+    // 批次列表页不直接展示车辆卡片
+    expect(find.byType(CarListCard), findsNothing);
   });
 
-  testWidgets('参数缺值显示"—"', (tester) async {
+  testWidgets('工信部：点批次进入该批车辆列表（占位图+名称+型号+企业+能源标识）', (tester) async {
+    await pumpCategory(tester, categoryId: 'miit');
+    await tester.tap(find.textContaining('第411批 · '));
+    await tester.pumpAndSettle();
+    expect(find.byType(MiitBatchScreen), findsOneWidget);
+    expect(find.textContaining('第411批 · '), findsOneWidget); // 列表页标题
+    expect(find.byType(MiitCarCard), findsWidgets);
+    // 白底图位：photo_url 为 null 用占位图
+    expect(find.textContaining('暂无图片'), findsWidgets);
+    // 名称（品牌+产品名称）/型号/生产企业/能源标识
+    final firstCard =
+        tester.widget<MiitCarCard>(find.byType(MiitCarCard).first);
+    expect(MiitCarCard.displayName(firstCard.car),
+        '${firstCard.car.miit!.brand} ${firstCard.car.miit!.productName}');
+    expect(find.textContaining('型号 '), findsWidgets);
+    expect(find.byType(EnergyBadge), findsWidgets);
+    // 无值的公告参数行不显示
+    expect(find.textContaining('整备质量'), findsNothing);
+    // 点卡片进入工信部详情页（公告信息）
+    await tester.tap(find.byType(MiitCarCard).first);
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailScreen), findsOneWidget);
+    expect(find.text('公告信息'), findsOneWidget);
+  });
+
+  testWidgets('参数全缺显示"参数待公布"（不再出现"—"）', (tester) async {
     await pumpCategory(tester, categoryId: 'pending');
-    // 银河星耀6（无 params）在待发布分类里
+    // 银河星耀6（无 params）在待发布分类里：数据级断言 + 界面滚动到它
     final data = CarsData.parse(snapshot);
     final noParams =
         data.cars.firstWhere((c) => c.id == '银河-星耀6');
     expect(noParams.params, isEmpty);
-    final summary = paramsSummary(noParams);
-    expect(summary, contains('—'));
+    expect(paramsSummary(noParams), '参数待公布');
+    await tester.dragUntilVisible(find.text('参数待公布'),
+        find.byType(ListView), const Offset(0, -300));
+    expect(find.text('参数待公布'), findsWidgets);
   });
 
   testWidgets('搜索框过滤车辆', (tester) async {

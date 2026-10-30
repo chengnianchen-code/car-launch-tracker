@@ -60,7 +60,10 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openDetail(Car car) {
     Navigator.of(context)
         .push(MaterialPageRoute<void>(
-          builder: (_) => DetailScreen(car: car),
+          builder: (_) => DetailScreen(
+            car: car,
+            miitBatches: _result?.miitBatches ?? const [],
+          ),
         ))
         .then((_) => _refresh()); // 详情页编辑后回来自动刷新
   }

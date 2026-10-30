@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../app_clock.dart';
 import '../models/car.dart';
+import '../models/categories.dart';
 import '../models/stage.dart';
 import 'app_scope.dart';
 import 'edit_screen.dart';
@@ -11,12 +12,22 @@ import 'theme.dart';
 import 'widgets/car_image.dart';
 import 'widgets/tags.dart';
 
-/// 详情页：顶部大图 + 车名/能源/阶段 + 车辆基本参数（inset grouped）
-/// + 宣发节奏时间线。右上角半透明毛玻璃编辑按钮。
+/// 详情页（按分类分支，右上角半透明毛玻璃编辑按钮）：
+/// - 已上市：大图 + 车名/能源/阶段 + 车辆基本参数（只显示有值的行）+
+///   底部大圆角"查看官网"按钮（无时间线）；
+/// - 待发布：大图 + 车名/能源/阶段 + 参数 + 宣发节奏时间线（保留）；
+/// - 工信部：照片位 + 公告信息分组（有多少放多少）+ "查看公告原文"按钮。
 class DetailScreen extends StatefulWidget {
-  const DetailScreen({super.key, required this.car});
+  const DetailScreen({
+    super.key,
+    required this.car,
+    this.miitBatches = const [],
+  });
 
   final Car car;
+
+  /// 工信部全部批次（"查看公告原文"按批次找 source_url）。
+  final List<MiitBatch> miitBatches;
 
   @override
   State<DetailScreen> createState() => _DetailScreenState();
@@ -71,6 +82,7 @@ class _DetailScreenState extends State<DetailScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final today = AppClock.now();
+    final cat = categoryOf(car)?.id;
     return Scaffold(
       body: CustomScrollView(
         slivers: [
@@ -101,17 +113,9 @@ class _DetailScreenState extends State<DetailScreen> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    CarImage(car: car),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Colors.transparent, Color(0xB3000000)],
-                          stops: [0.55, 1],
-                        ),
-                      ),
-                    ),
+                    CarImage(
+                        car: car,
+                        url: cat == 'miit' ? car.miit?.photoUrl : null),
                   ],
                 ),
               ),
@@ -124,7 +128,9 @@ class _DetailScreenState extends State<DetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    car.name,
+                    cat == 'miit'
+                        ? (car.miit?.displayName(car) ?? car.name)
+                        : car.name,
                     style: const TextStyle(
                       color: AppTheme.textPrimary,
                       fontSize: 23,
@@ -145,26 +151,18 @@ class _DetailScreenState extends State<DetailScreen> {
                         const SourceTag(source: 'manual'),
                     ],
                   ),
-                  if (car.specs != null) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      [
-                        if (car.specs!.company != null) car.specs!.company!,
-                        if (car.specs!.vehicleType != null)
-                          car.specs!.vehicleType!,
-                        if (CarImagePlaceholder.miitBatch(car) != null)
-                          CarImagePlaceholder.miitBatch(car)!,
-                      ].join(' · '),
-                      style: const TextStyle(
-                          color: AppTheme.textTertiary, fontSize: 12),
-                    ),
-                  ],
                 ],
               ),
             ),
           ),
-          SliverToBoxAdapter(child: _buildParams(car)),
-          SliverToBoxAdapter(child: _buildTimeline(car, today)),
+          if (cat == 'miit')
+            SliverToBoxAdapter(child: _buildMiitInfo(car))
+          else
+            SliverToBoxAdapter(child: _buildParams(car)),
+          if (cat == 'listed')
+            SliverToBoxAdapter(child: _buildOfficialUrlButton(car)),
+          if (cat == 'pending')
+            SliverToBoxAdapter(child: _buildTimeline(car, today)),
           const SliverToBoxAdapter(child: SizedBox(height: 32)),
         ],
       ),
@@ -188,61 +186,37 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   /// 详情页参数行定义：(标签, 值文本, 参数键)。
-  /// 展示规则（与 README 一致）：
-  /// - 尺寸/轴距/能源类型/指导价/续航 始终展示；
-  /// - 新能源（纯电等）：电池容量 + 电机功率；
-  /// - 燃油：发动机排量 + 发动机功率；
-  /// - 插混/增程/油电混合/能源未知：四项都展示。
-  /// 缺值显示"—"。
+  /// 只显示有值的参数（拿不到的行不显示）；全缺显示"参数待公布"。
   List<(String, String, String?)> _paramRows(Car car) {
-    String orDash(Object? v) =>
-        v?.toString().isEmpty ?? true ? '—' : v.toString();
-    final rows = <(String, String, String?)>[
-      (
-        '车身尺寸',
-        car.hasDims
-            ? '${car.lengthMm}×${car.widthMm}×${car.heightMm} mm'
-            : '—',
-        car.hasDims ? 'length_mm' : null,
-      ),
-      (
-        '轴距',
-        car.wheelbaseMm != null ? '${car.wheelbaseMm} mm' : '—',
-        'wheelbase_mm',
-      ),
-    ];
-    final battery =
-        car.batteryKwh != null ? '${car.batteryKwh} kWh' : '—';
-    final motor = car.motorKw != null ? '${car.motorKw} kW' : '—';
-    final displacement =
-        car.displacementL != null ? '${car.displacementL} L' : '—';
-    final engine = car.engineKw != null ? '${car.engineKw} kW' : '—';
-    final et = car.energyType;
-    if (et == 'nev' && !car.isHybridPowertrain) {
-      rows.addAll([
-        ('电池容量', battery, 'battery_kwh'),
-        ('电机功率', motor, 'motor_kw'),
-      ]);
-    } else if (et == 'ice' && !car.isHybridPowertrain) {
-      rows.addAll([
-        ('发动机排量', displacement, 'displacement_l'),
-        ('发动机功率', engine, 'engine_kw'),
-      ]);
-    } else {
-      // 插混/增程/油电混合/未知：四项都显示
-      rows.addAll([
-        ('电池容量', battery, 'battery_kwh'),
-        ('电机功率', motor, 'motor_kw'),
-        ('发动机排量', displacement, 'displacement_l'),
-        ('发动机功率', engine, 'engine_kw'),
-      ]);
+    final rows = <(String, String, String?)>[];
+    void add(String label, String value, [String? key]) =>
+        rows.add((label, value, key));
+    if (car.hasDims) {
+      add('车身尺寸', '${car.lengthMm}×${car.widthMm}×${car.heightMm} mm',
+          'length_mm');
     }
-    rows.addAll([
-      ('能源类型', orDash(car.energyDetail), 'energy_detail'),
-      ('指导价', orDash(car.priceText), 'price_text'),
-      ('续航 (CLTC)', car.rangeKm != null ? '${car.rangeKm} km' : '—',
-          'range_km'),
-    ]);
+    if (car.wheelbaseMm != null) {
+      add('轴距', '${car.wheelbaseMm} mm', 'wheelbase_mm');
+    }
+    if (car.batteryKwh != null) {
+      add('电池容量', '${car.batteryKwh} kWh', 'battery_kwh');
+    }
+    if (car.motorKw != null) {
+      add('电机功率', '${car.motorKw} kW', 'motor_kw');
+    }
+    if (car.displacementL != null) {
+      add('发动机排量', '${car.displacementL} L', 'displacement_l');
+    }
+    if (car.engineKw != null) {
+      add('发动机功率', '${car.engineKw} kW', 'engine_kw');
+    }
+    if (car.energyDetail != null) {
+      add('能源类型', car.energyDetail!, 'energy_detail');
+    }
+    if (car.priceText != null) add('指导价', car.priceText!, 'price_text');
+    if (car.rangeKm != null) {
+      add('续航 (CLTC)', '${car.rangeKm} km', 'range_km');
+    }
     return rows;
   }
 
@@ -260,25 +234,156 @@ class _DetailScreenState extends State<DetailScreen> {
               borderRadius: BorderRadius.circular(20),
             ),
             clipBehavior: Clip.antiAlias,
+            child: rows.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text(
+                      '参数待公布',
+                      style: TextStyle(
+                          color: AppTheme.textTertiary, fontSize: 13),
+                    ),
+                  )
+                : Column(
+                    children: [
+                      for (var i = 0; i < rows.length; i++) ...[
+                        _ParamRow(
+                          label: rows[i].$1,
+                          valueText: rows[i].$2,
+                          param: rows[i].$3 == null
+                              ? null
+                              : car.params[rows[i].$3],
+                        ),
+                        if (i != rows.length - 1)
+                          const Divider(
+                              height: 1,
+                              indent: 14,
+                              endIndent: 14,
+                              color: AppTheme.border),
+                      ],
+                    ],
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ------------------------------------------------------------ 官网按钮
+
+  /// 已上市详情页底部：大圆角"查看官网"按钮。
+  /// 无链接时置灰"官网链接待补充"；kind=brand 时按钮下小字
+  /// "车型页暂缺，打开品牌官网"。
+  Widget _buildOfficialUrlButton(Car car) {
+    final url = car.officialUrl;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 24, 18, 0),
+      child: Column(
+        children: [
+          _BigActionButton(
+            label: url == null ? '官网链接待补充' : '查看官网',
+            onTap: url == null
+                ? null
+                : () =>
+                    AppScope.of(context).urlLauncher(Uri.parse(url)),
+          ),
+          if (url != null && car.officialUrlKind == 'brand')
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                '车型页暂缺，打开品牌官网',
+                style: TextStyle(
+                    color: AppTheme.textTertiary, fontSize: 11.5),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------ 工信部公告信息
+
+  /// 工信部详情页：公告信息分组（有多少放多少）+ "查看公告原文"按钮。
+  Widget _buildMiitInfo(Car car) {
+    final miit = car.miit;
+    final rows = <(String, String)>[];
+    void add(String label, Object? v, [String? suffix]) {
+      final s = v?.toString();
+      if (s == null || s.isEmpty) return;
+      rows.add((label, suffix == null ? s : '$s $suffix'));
+    }
+
+    add('产品型号', miit?.modelCode);
+    add('产品名称', miit?.productName);
+    add('商标', miit?.brand);
+    add('生产企业', miit?.company);
+    final batch = miitBatchNumber(car);
+    if (batch != null) add('公告批次', '第$batch批');
+    if (car.hasDims) {
+      add('外形尺寸', '${car.lengthMm}×${car.widthMm}×${car.heightMm}');
+    }
+    add('轴距', car.wheelbaseMm);
+    add('整备质量', miit?.curbWeightKg);
+    add('燃料类型', car.energyDetail);
+    add('发动机型号', miit?.engineModel);
+    add('电机型号', miit?.motorModel);
+
+    final sourceUrl = _miitSourceUrl(car);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionHeader('公告信息'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppTheme.surface,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
                 for (var i = 0; i < rows.length; i++) ...[
-                  _ParamRow(
-                    label: rows[i].$1,
-                    valueText: rows[i].$2,
-                    param: rows[i].$3 == null ? null : car.params[rows[i].$3],
-                  ),
+                  _ParamRow(label: rows[i].$1, valueText: rows[i].$2),
                   if (i != rows.length - 1)
                     const Divider(
-                        height: 1, indent: 14, endIndent: 14,
+                        height: 1,
+                        indent: 14,
+                        endIndent: 14,
                         color: AppTheme.border),
                 ],
               ],
             ),
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 24, 18, 0),
+          child: _BigActionButton(
+            label: sourceUrl == null ? '公告原文链接待补充' : '查看公告原文',
+            onTap: sourceUrl == null
+                ? null
+                : () => AppScope.of(context)
+                    .urlLauncher(Uri.parse(sourceUrl)),
+          ),
+        ),
       ],
     );
+  }
+
+  /// 公告原文地址：优先该车 miit 节点自己的 source_url，
+  /// 回退到 miit_batches 里对应批次的 source_url。
+  String? _miitSourceUrl(Car car) {
+    for (final e in car.timeline) {
+      if (e.type == LaunchStages.miit &&
+          e.sourceUrl != null &&
+          e.sourceUrl!.isNotEmpty) {
+        return e.sourceUrl;
+      }
+    }
+    final batch = miitBatchNumber(car);
+    for (final b in widget.miitBatches) {
+      if (b.batch == batch && b.sourceUrl != null) return b.sourceUrl;
+    }
+    return null;
   }
 
   // ------------------------------------------------------------ 时间线
@@ -305,6 +410,41 @@ class _DetailScreenState extends State<DetailScreen> {
               isLast: i == events.length - 1,
             ),
       ],
+    );
+  }
+}
+
+/// 底部大圆角主按钮（查看官网 / 查看公告原文）；onTap 为 null 时置灰。
+class _BigActionButton extends StatelessWidget {
+  const _BigActionButton({required this.label, this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return SizedBox(
+      width: double.infinity,
+      height: 52,
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor:
+              enabled ? AppTheme.accent : AppTheme.surfaceHi,
+          disabledBackgroundColor: AppTheme.surfaceHi,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(26)),
+        ),
+        onPressed: onTap,
+        child: Text(
+          label,
+          style: TextStyle(
+            color: enabled ? Colors.white : AppTheme.textTertiary,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
     );
   }
 }

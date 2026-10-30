@@ -96,6 +96,9 @@ void main() {
     expect(result.error, isNull);
     expect(result.cars.length, greaterThan(200));
     expect(File('${dir.path}/cars.json').existsSync(), isTrue);
+    // v4：顶层 miit_batches 透传给界面（工信部批次列表页用）
+    expect(result.miitBatches, hasLength(10));
+    expect(result.miitBatches.first.batch, 411);
   });
 
   test('远程失败 → 上次缓存', () async {
@@ -457,8 +460,7 @@ void main() {
               'source_url': null,
             },
             'energy_type': {
-              'value': 'nev',
-              'sub_type': 'bev',
+              'value': 'bev',
               'source': 'manual',
               'fetched_at': '2026-10-30T12:00:00+08:00',
               'source_url': null,
@@ -488,8 +490,7 @@ void main() {
       final found = result.cars.firstWhere((c) => c.id == newCar['id']);
       expect(found.name, '全新手动车');
       expect(found.lengthMm, 4300);
-      expect(found.energyType, 'nev');
-      expect(found.energySubType, 'bev');
+      expect(found.energyType, 'bev'); // v4 三分类
     });
 
     test('普通车也按"今天"从时间线重算 next_event（JSON 值是抓取时的旧值）', () async {

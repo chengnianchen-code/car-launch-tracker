@@ -18,6 +18,7 @@ TimelineEvent ev(String type, {String? date, String? dateText}) =>
 Car makeCar(String id,
     {String? stage,
     bool miitEntry = false,
+    int? miitBatch,
     List<TimelineEvent>? timeline,
     DateTime? nextEventDate}) {
   return Car(
@@ -28,6 +29,9 @@ Car makeCar(String id,
     stage: stage,
     specs: miitEntry
         ? Specs(vehicleType: '纯电动轿车', company: '测试公司')
+        : null,
+    miit: miitBatch != null
+        ? MiitInfo(batch: miitBatch, modelCode: id, productName: '乘用车')
         : null,
     timeline: timeline ?? const [],
     nextEvent: nextEventDate == null
@@ -93,8 +97,18 @@ void main() {
       expect(sorted.map((x) => x.id).toList(), ['b', 'a', 'c']);
     });
 
-    test('工信部：批次号降序，再按车名', () {
-      final a = makeCar('a', stage: 'miit', timeline: [
+    test('工信部：批次号降序（car.miit.batch，v4），再按车名', () {
+      final a = makeCar('a', stage: 'miit', miitBatch: 411);
+      final b = makeCar('b', stage: 'miit', miitBatch: 410);
+      final sorted =
+          sortForCategory([a, b], categoryById('miit')!);
+      expect(sorted.map((x) => x.id).toList(), ['a', 'b']);
+      expect(miitBatchNumber(a), 411);
+      expect(miitBatchNumber(b), 410);
+    });
+
+    test('miitBatchNumber 回退：旧数据无 miit 字段时从节点原文提取', () {
+      final c = makeCar('c', stage: 'miit', timeline: [
         TimelineEvent(
             type: 'miit',
             date: parseDate('2026-10-01'),
@@ -102,17 +116,7 @@ void main() {
             source: 'miit',
             note: '公告《道路机动车辆生产企业及产品》第411批')
       ]);
-      final b = makeCar('b', stage: 'miit', timeline: [
-        TimelineEvent(
-            type: 'miit',
-            date: parseDate('2026-09-01'),
-            confirmed: true,
-            source: 'miit',
-            note: '公告《道路机动车辆生产企业及产品》第410批')
-      ]);
-      final sorted =
-          sortForCategory([a, b], categoryById('miit')!);
-      expect(sorted.map((x) => x.id).toList(), ['a', 'b']);
+      expect(miitBatchNumber(c), 411);
     });
 
     test('快照数据：每个分类都有车且排序稳定', () async {

@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
 
+import '../../app_clock.dart';
 import '../../models/car.dart';
+import '../../models/categories.dart';
 import '../../models/stage.dart';
+import '../app_scope.dart';
 import '../theme.dart';
 import 'car_image.dart';
 import 'tags.dart';
 
-/// 分类列表页的展开车型卡片（不层叠、完全展开）：
-/// 16:9 车图（圆角裁切）→ 车名 + 能源徽标 + 阶段 →
-/// 下一个节点一行小字 → 基本参数精简行。
+/// 分类列表页的展开车型卡片（不层叠、完全展开），按分类展示：
+/// - 待发布：车图 → 车名 + 能源徽标 → 参数精简行 → 发布会三类事件
+///   （预售发布会/技术发布会/上市发布会，每条一行：日期 + 新闻标题，
+///   点击浏览器打开 source_url；没有任何三类事件显示"发布会时间待公布"）；
+/// - 已上市：车图 → 车名 + 能源徽标 + 阶段 → 参数精简行。
+/// 车图统一 BoxFit.contain + 浅色底，不裁切。
 class CarListCard extends StatelessWidget {
   const CarListCard({super.key, required this.car, this.onTap});
 
@@ -17,7 +23,7 @@ class CarListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final next = car.nextEvent;
+    final cat = categoryOf(car)?.id;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       child: Material(
@@ -41,44 +47,7 @@ class CarListCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            car.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.textPrimary,
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        EnergyBadge(
-                            energyType: car.energyType,
-                            subType: car.energySubType),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        StageBadge(stage: car.stage, small: true),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _nextEventLine(next),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.textSecondary,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                    _nameRow(cat),
                     const SizedBox(height: 8),
                     Text(
                       paramsSummary(car),
@@ -89,6 +58,7 @@ class CarListCard extends StatelessWidget {
                         fontSize: 12.5,
                       ),
                     ),
+                    if (cat == 'pending') _buildPendingEvents(),
                   ],
                 ),
               ),
@@ -99,48 +69,133 @@ class CarListCard extends StatelessWidget {
     );
   }
 
-  static String _nextEventLine(TimelineEvent? next) {
-    if (next == null) return '暂无下一个节点';
-    final date = next.date;
-    final dateLabel =
-        date == null ? '日期未定' : '${date.month}月${date.day}日';
-    return '下一个节点 · $dateLabel ${LaunchStages.typeLabel(next.type)}';
+  Widget _nameRow(String? cat) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            car.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppTheme.textPrimary,
+              fontSize: 16.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        EnergyBadge(energyType: car.energyType, subType: car.energySubType),
+        if (cat == 'listed') ...[
+          const SizedBox(width: 8),
+          StageBadge(stage: car.stage, small: true),
+        ],
+      ],
+    );
+  }
+
+  /// 待发布卡片：下方核心信息只显示发布会三类事件。
+  Widget _buildPendingEvents() {
+    final events = car.launchKindEvents;
+    if (events.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Text(
+          '发布会时间待公布',
+          style: TextStyle(color: AppTheme.textTertiary, fontSize: 12.5),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        children: [
+          for (final e in events) _LaunchEventRow(event: e),
+        ],
+      ),
+    );
   }
 }
 
-/// 基本参数精简行：尺寸（4780×1895×1460 · 轴距2850）+
-/// 能源相关（电池 77kWh · 电机 200kW / 排量 1.5L · 功率 115kW）。
-/// 拿不到的显示"—"。规则：
-/// - 燃油（非混动）：排量/功率；
-/// - 新能源：电池/电机；
-/// - 插混/增程/油电混合：优先 电池·电机，其次 排量·功率，各取有的；
-/// - 能源未知：四者取有的。
-String paramsSummary(Car car) {
-  final dims = car.hasDims
-      ? '${car.lengthMm}×${car.widthMm}×${car.heightMm}'
-      : '—';
-  final wheel = car.wheelbaseMm != null ? '轴距${car.wheelbaseMm}' : '轴距—';
-  final battery =
-      car.batteryKwh != null ? '电池 ${car.batteryKwh}kWh' : null;
-  final motor = car.motorKw != null ? '电机 ${car.motorKw}kW' : null;
-  final disp =
-      car.displacementL != null ? '排量 ${car.displacementL}L' : null;
-  final engine = car.engineKw != null ? '功率 ${car.engineKw}kW' : null;
+/// 待发布卡片里的发布会事件行：日期（无具体日显示"X月"或"待定"）+
+/// 新闻标题（单行省略），点击用浏览器打开 source_url。
+class _LaunchEventRow extends StatelessWidget {
+  const _LaunchEventRow({required this.event});
 
-  final powertrain = <String>[];
-  final et = car.energyType;
-  if (et == 'nev') {
-    powertrain.addAll([battery, motor].whereType<String>());
-    if (powertrain.isEmpty) {
-      powertrain.addAll([disp, engine].whereType<String>());
-    }
-  } else if (et == 'ice' && !car.isHybridPowertrain) {
-    powertrain.addAll([disp, engine].whereType<String>());
-  } else {
-    // 插混/增程/HEV/未知：四者都取有的
-    powertrain.addAll([battery, motor, disp, engine].whereType<String>());
+  final TimelineEvent event;
+
+  static String dateLabel(TimelineEvent e, DateTime today) {
+    final d = e.date;
+    if (d != null) return '${d.month}月${d.day}日';
+    final ym = parseYearMonthText(e.dateText ?? '', today);
+    if (ym != null) return '${ym.$2}月';
+    return '待定';
   }
-  final powerText = powertrain.isEmpty ? '电池/电机/排量/功率 —'
-      : powertrain.join(' · ');
-  return '$dims · $wheel · $powerText';
+
+  @override
+  Widget build(BuildContext context) {
+    final title = (event.title != null && event.title!.isNotEmpty)
+        ? event.title!
+        : (event.dateText ?? LaunchStages.typeLabel(event.type));
+    final url = event.sourceUrl;
+    return InkWell(
+      onTap: url == null
+          ? null
+          : () => AppScope.of(context).urlLauncher(Uri.parse(url)),
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${LaunchStages.eventKindLabel(event.eventKind ?? '')} · '
+              '${dateLabel(event, AppClock.now())}',
+              style: const TextStyle(
+                color: AppTheme.textSecondary,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: url == null
+                      ? AppTheme.textTertiary
+                      : AppTheme.blue,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+            if (url != null) ...[
+              const SizedBox(width: 4),
+              const Icon(Icons.open_in_new,
+                  size: 12, color: AppTheme.textTertiary),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 基本参数精简行：只显示有值的参数（尺寸 × 轴距 + 电池/电机/排量/功率/续航），
+/// 全缺显示"参数待公布"（不再出现"— · 轴距— · …"）。
+String paramsSummary(Car car) {
+  final parts = <String>[];
+  if (car.hasDims) {
+    parts.add('${car.lengthMm}×${car.widthMm}×${car.heightMm}');
+  }
+  if (car.wheelbaseMm != null) parts.add('轴距${car.wheelbaseMm}');
+  if (car.batteryKwh != null) parts.add('电池 ${car.batteryKwh}kWh');
+  if (car.motorKw != null) parts.add('电机 ${car.motorKw}kW');
+  if (car.displacementL != null) parts.add('排量 ${car.displacementL}L');
+  if (car.engineKw != null) parts.add('功率 ${car.engineKw}kW');
+  if (car.rangeKm != null) parts.add('续航 ${car.rangeKm}km');
+  if (parts.isEmpty) return '参数待公布';
+  return parts.join(' · ');
 }

@@ -20,6 +20,7 @@ class CarLoadResult {
     this.generatedAt,
     this.error,
     required this.loadedAt,
+    this.miitBatches = const [],
   });
 
   final List<Car> cars;
@@ -31,6 +32,9 @@ class CarLoadResult {
   /// 远程拉取失败原因（成功后为 null）。
   final String? error;
   final DateTime loadedAt;
+
+  /// 工信部最近 10 批公告信息（v4）。
+  final List<MiitBatch> miitBatches;
 }
 
 /// 车辆数据仓库：远程 → 本地缓存 → APK 内置快照 三级回退，
@@ -114,6 +118,7 @@ class CarRepository {
       generatedAt: data.generatedAt,
       error: error,
       loadedAt: AppClock.now(),
+      miitBatches: data.miitBatches,
     );
   }
 

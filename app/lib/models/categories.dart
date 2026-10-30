@@ -67,8 +67,8 @@ CarCategory? categoryById(String id) {
   return null;
 }
 
-/// 工信部专用条目：specs 只由工信部来源写入（SCHEMA.md）。
-bool _isMiitEntry(Car car) => car.specs != null;
+/// 工信部专用条目：specs/miit 只由工信部来源写入（SCHEMA.md）。
+bool _isMiitEntry(Car car) => car.specs != null || car.miit != null;
 
 /// 车辆所属分类。stage 为 null 时：工信部条目 → 工信部，其余 → 待发布。
 CarCategory? categoryOf(Car car) {
@@ -83,8 +83,11 @@ CarCategory? categoryOf(Car car) {
   return null; // 未知 stage：不展示
 }
 
-/// 工信部批次号（从 miit 节点备注/原文提取"第411批"），没有则 null。
+/// 工信部批次号：优先 car.miit.batch（v4），
+/// 旧数据回退到从 miit 节点备注/原文提取"第411批"；没有则 null。
 int? miitBatchNumber(Car car) {
+  final batch = car.miit?.batch;
+  if (batch != null) return batch;
   for (final e in car.timeline) {
     if (e.type != LaunchStages.miit) continue;
     final m = RegExp(r'第(\d+)批')

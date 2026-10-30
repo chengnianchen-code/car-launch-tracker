@@ -7,11 +7,12 @@ import '../repository/car_repository.dart';
 import 'app_scope.dart';
 import 'theme.dart';
 
-/// 编辑页：新增车 / 修改已有车（车名、品牌、图片URL、车辆基本参数、时间线）。
+/// 编辑页：新增车 / 修改已有车（车名、品牌、图片URL、官网链接、车辆基本参数、时间线）。
 ///
 /// 参数字段（数字输入，可清空）：只把**改动过**的字段存进手动覆盖
-/// （source=manual，手动值优先、刷新不被覆盖）；清空 = 手动置空（显示"—"）。
-/// 能源类型用 未知/新能源/燃油 三段选择 + 细分（纯电/插混/增程/燃料电池/油电混合）。
+/// （source=manual，手动值优先、刷新不被覆盖）；清空 = 手动置空。
+/// 能源类型用 未知/纯电/混动/燃油 四段选择 + 细分
+/// （纯电/燃料电池、插混/增程、汽油柴油/油电混合）。
 class EditScreen extends StatefulWidget {
   const EditScreen({super.key, this.car});
 
@@ -55,12 +56,13 @@ class _EditScreenState extends State<EditScreen> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _brandCtrl;
   late final TextEditingController _imageUrlCtrl;
+  late final TextEditingController _officialUrlCtrl;
   late final List<_TimelineDraft> _timeline;
 
   // 参数草稿（key = params 字段名）
   late final Map<String, _ParamDraft> _paramDrafts;
 
-  // 能源类型选择：'nev' / 'ice' / null（未知）
+  // 能源类型选择：'bev' / 'hybrid' / 'ice' / null（未知）
   String? _energyType;
   String? _energySubType;
 
@@ -73,7 +75,9 @@ class _EditScreenState extends State<EditScreen> {
     _nameCtrl = TextEditingController(text: car?.name ?? '');
     _brandCtrl = TextEditingController(text: car?.brand ?? '');
     _imageUrlCtrl = TextEditingController(text: car?.imageUrl ?? '');
-    _energyType = car?.energyType;
+    _officialUrlCtrl =
+        TextEditingController(text: car?.officialUrl ?? '');
+    _energyType = car?.energyType; // 已按三分类归一化（含旧 nev）
     _energySubType = car?.energySubType;
     _paramDrafts = {
       for (final key in kParamFieldKeys)
@@ -95,6 +99,7 @@ class _EditScreenState extends State<EditScreen> {
     _nameCtrl.dispose();
     _brandCtrl.dispose();
     _imageUrlCtrl.dispose();
+    _officialUrlCtrl.dispose();
     for (final d in _paramDrafts.values) {
       d.ctrl.dispose();
     }
@@ -139,6 +144,19 @@ class _EditScreenState extends State<EditScreen> {
       };
     }
 
+    // 官网链接改动才提交（manual 优先；清空 = 手动置空）
+    if (_officialUrlCtrl.text.trim() !=
+        (widget.car?.officialUrl ?? '')) {
+      final urlText = _officialUrlCtrl.text.trim();
+      params['official_url'] = {
+        'value': urlText.isEmpty ? null : urlText,
+        'kind': null,
+        'source': 'manual',
+        'fetched_at': nowIso,
+        'source_url': null,
+      };
+    }
+
     // 能源类型选择改动才提交
     if (_energyType != widget.car?.energyType ||
         _energySubType != widget.car?.energySubType) {
@@ -161,14 +179,16 @@ class _EditScreenState extends State<EditScreen> {
   }
 
   static String? _energyDetailLabel(String? type, String? sub) {
-    if (type == 'nev') {
-      final label = energySubLabel(sub ?? 'bev');
-      return label.isNotEmpty ? label : '纯电动';
-    }
-    if (type == 'ice') {
-      return sub == 'hev' ? '油电混合' : '汽油';
-    }
-    return null;
+    return switch (type) {
+      'bev' => sub == 'fcev' ? '燃料电池' : '纯电动',
+      'hybrid' => switch (sub) {
+          'phev' => '插电式混合动力',
+          'reev' || 'erev' => '增程式',
+          _ => '混合动力',
+        },
+      'ice' => sub == 'hev' ? '油电混合' : '汽油',
+      _ => null,
+    };
   }
 
   Future<void> _save() async {
@@ -291,6 +311,15 @@ class _EditScreenState extends State<EditScreen> {
                 hintText: 'https://… （留空则不显示图片）',
               ),
             ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _officialUrlCtrl,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                labelText: '官网链接',
+                hintText: 'https://… （留空 = 无官网链接）',
+              ),
+            ),
             _sectionTitle('车辆基本参数'),
             const Padding(
               padding: EdgeInsets.only(bottom: 10),
@@ -341,8 +370,11 @@ class _EditScreenState extends State<EditScreen> {
   }
 
   Widget _buildEnergySelector() {
+    // v4 三分类细分选项：纯电（纯电/燃料电池）、混动（插混/增程）、
+    // 燃油（汽油柴油/油电混合）
     final subOptions = switch (_energyType) {
-      'nev' => const [('bev', '纯电'), ('phev', '插混'), ('reev', '增程'), ('fcev', '燃料电池')],
+      'bev' => const [(null, '纯电'), ('fcev', '燃料电池')],
+      'hybrid' => const [('phev', '插混'), ('reev', '增程')],
       'ice' => const [(null, '汽油/柴油'), ('hev', '油电混合')],
       _ => const <(String?, String)>[],
     };
@@ -358,7 +390,8 @@ class _EditScreenState extends State<EditScreen> {
         SegmentedButton<String?>(
           segments: const [
             ButtonSegment(value: null, label: Text('未知')),
-            ButtonSegment(value: 'nev', label: Text('新能源')),
+            ButtonSegment(value: 'bev', label: Text('纯电')),
+            ButtonSegment(value: 'hybrid', label: Text('混动')),
             ButtonSegment(value: 'ice', label: Text('燃油')),
           ],
           selected: {_energyType},
@@ -368,9 +401,16 @@ class _EditScreenState extends State<EditScreen> {
             if (_energyType == null) {
               _energySubType = null;
             }
-            if (_energyType == 'nev' &&
-                (_energySubType == null || _energySubType == 'hev')) {
-              _energySubType = 'bev';
+            if (_energyType == 'bev' &&
+                _energySubType != 'fcev') {
+              _energySubType = null;
+            }
+            if (_energyType == 'hybrid' &&
+                (_energySubType == null ||
+                    (_energySubType != 'phev' &&
+                        _energySubType != 'reev' &&
+                        _energySubType != 'erev'))) {
+              _energySubType = 'phev';
             }
             if (_energyType == 'ice' &&
                 _energySubType != null &&

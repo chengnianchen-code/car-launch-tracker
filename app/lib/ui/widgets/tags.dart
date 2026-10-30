@@ -35,23 +35,35 @@ class StageBadge extends StatelessWidget {
   }
 }
 
-/// 能源徽标：新能源（绿色系，细分小字 纯电/插混/增程…）/
-/// 燃油（橙色系，油电混合细分小字）/ 未知时不显示。
+/// 能源徽标（统一组件，卡片/详情页通用）：
+/// - 纯电（bev，含燃料电池）= 绿，小字"燃料电池"（fcev）；
+/// - 混动（hybrid）= 蓝，小字"插混"（phev）/"增程"（reev/erev）；
+/// - 燃油（ice）= 灰，小字"油电混合"（hev）；
+/// - 未知（null，含旧 nev 推不出）= 灰"待确认"。
 class EnergyBadge extends StatelessWidget {
   const EnergyBadge({super.key, required this.energyType, this.subType});
 
+  /// 能源三分类；旧版 `nev` 在组件内部按 sub_type 归一化。
   final String? energyType;
   final String? subType;
 
   @override
   Widget build(BuildContext context) {
-    if (energyType != 'nev' && energyType != 'ice') {
-      return const SizedBox.shrink(); // 未知：不显示
-    }
-    final nev = energyType == 'nev';
-    final color = nev ? AppTheme.nevColor : AppTheme.iceColor;
-    final subLabel = energySubLabel(subType);
-    final label = nev ? '新能源' : '燃油';
+    final kind = normalizeEnergyType(energyType, subType);
+    final (color, label) = switch (kind) {
+      'bev' => (AppTheme.nevColor, '纯电'),
+      'hybrid' => (AppTheme.hybridColor, '混动'),
+      'ice' => (AppTheme.iceColor, '燃油'),
+      _ => (AppTheme.iceColor, '待确认'),
+    };
+    // 细分小字：与主标签重复的不显示
+    final subLabel = switch (subType) {
+      'fcev' => '燃料电池',
+      'phev' => '插混',
+      'reev' || 'erev' => '增程',
+      'hev' => '油电混合',
+      _ => null,
+    };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
       decoration: BoxDecoration(
@@ -70,7 +82,7 @@ class EnergyBadge extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          if (subLabel.isNotEmpty) ...[
+          if (subLabel != null) ...[
             const SizedBox(width: 4),
             Text(
               subLabel,

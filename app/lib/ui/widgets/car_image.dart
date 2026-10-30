@@ -7,16 +7,24 @@ import '../theme.dart';
 
 /// 车图：有图加载图（local_image 优先于 image_url），
 /// 失败或无图时显示优雅占位（品牌名首字 + 渐变）。
+///
+/// 统一不裁切：默认 BoxFit.contain + 浅色底（AppTheme.imageBg），
+/// 空余处浅色保证整车可见；圆角由调用方（ClipRRect 等）负责。
 class CarImage extends StatelessWidget {
   const CarImage({
     super.key,
     required this.car,
-    this.fit = BoxFit.cover,
+    this.url,
+    this.fit = BoxFit.contain,
     this.width,
     this.height,
   });
 
   final Car car;
+
+  /// 指定图片地址（如工信部 miit.photo_url）；null 时用 car 自身的图。
+  final String? url;
+
   final BoxFit fit;
   final double? width;
   final double? height;
@@ -24,23 +32,29 @@ class CarImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = AppScope.of(context);
-    final url = car.imageUrlFor(dataBaseUrl: scope.repository.imageBaseUrl);
-    if (url == null || url.isEmpty) {
+    final u = url ?? car.imageUrlFor(dataBaseUrl: scope.repository.imageBaseUrl);
+    if (u == null || u.isEmpty) {
       return CarImagePlaceholder(car: car, width: width, height: height);
     }
-    return Image(
-      image: scope.imageProviderFactory(url),
-      fit: fit,
+    return Container(
       width: width,
       height: height,
-      gaplessPlayback: true,
-      errorBuilder: (_, _, _) =>
-          CarImagePlaceholder(car: car, width: width, height: height),
-      loadingBuilder: (context, child, progress) {
-        // 加载中显示静态底色（不用转圈动画，避免滚动时满屏 spinner）
-        if (progress == null) return child;
-        return Container(width: width, height: height, color: AppTheme.surface);
-      },
+      color: AppTheme.imageBg,
+      child: Image(
+        image: scope.imageProviderFactory(u),
+        fit: fit,
+        width: width,
+        height: height,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) =>
+            CarImagePlaceholder(car: car, width: width, height: height),
+        loadingBuilder: (context, child, progress) {
+          // 加载中显示浅色底（不用转圈动画，避免滚动时满屏 spinner）
+          if (progress == null) return child;
+          return Container(
+              width: width, height: height, color: AppTheme.imageBg);
+        },
+      ),
     );
   }
 }

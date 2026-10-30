@@ -60,19 +60,60 @@ class LaunchStages {
         'autohome_upcoming' => '汽车之家即将上市',
         'autohome_params' => '汽车之家参数配置',
         'dongchedi' => '懂车帝',
+        'wikidata' => 'Wikidata',
         'manual' => '手动',
         _ => id,
       };
+
+  /// 发布会三类（event_kind）中文名。
+  static String eventKindLabel(String kind) => switch (kind) {
+        'presale_event' => '预售发布会',
+        'tech_event' => '技术发布会',
+        'launch_event_conf' => '上市发布会',
+        _ => kind,
+      };
 }
 
-/// 节点是否已发生（scraper/SCHEMA.md 阶段规则 1）：
+/// 从 date_text 解析"年月"（如 "2026年09月 · 将于9月上市" → 2026年9月）。
+/// 年缺失时按今天所在年推断；"明年/去年"按语义补正；解析不出返回 null。
+(int, int)? parseYearMonthText(String text, DateTime today) {
+  int? year;
+  int? month;
+  final m4 = RegExp(r'(\d{4})\s*年\s*(\d{1,2})\s*月').firstMatch(text);
+  if (m4 != null) {
+    year = int.tryParse(m4.group(1)!);
+    month = int.tryParse(m4.group(2)!);
+  } else {
+    final m2 = RegExp(r'(\d{1,2})\s*月').firstMatch(text);
+    if (m2 == null) return null;
+    month = int.tryParse(m2.group(1)!);
+    year = today.year;
+    if (text.contains('明年')) year += 1;
+    if (text.contains('去年')) year -= 1;
+  }
+  if (year == null || month == null || month < 1 || month > 12) return null;
+  return (year, month);
+}
+
+/// 节点是否已发生（scraper/SCHEMA.md 阶段规则 1 + 1b）：
 /// - date <= 今天；
-/// - 或 date=null 且 date_text 不含"将于"（"X上市"是完成态，"将于11月上市"是未来意图）。
+/// - 或 date=null 且 date_text 不含"将于"（"X上市"是完成态，"将于11月上市"是未来意图）；
+/// - 或（月份已过修正，v3）date=null 但 date_text 能解析出"年月"且该月已
+///   完全过去（月末 < 今天）→ 视为已发生（例：银河TT"2026年9月 · 将于9月上市"
+///   到了 10 月 31 日已上市；"将于11月上市"在 10 月仍未发生）。
 bool isHappened(TimelineEvent e, DateTime today) {
   final date = e.date;
   if (date != null) return !date.isAfter(today);
   final dt = e.dateText ?? '';
-  return !dt.contains('将于');
+  if (dt.contains('将于')) {
+    final ym = parseYearMonthText(dt, today);
+    if (ym != null) {
+      // 该月最后一天已过 → 该月已完全过去
+      return DateTime(ym.$1, ym.$2 + 1, 0).isBefore(today);
+    }
+    return false;
+  }
+  return true;
 }
 
 /// 按阶段规则计算 stage（scraper/SCHEMA.md"阶段规则"）。
