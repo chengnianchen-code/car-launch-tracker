@@ -47,53 +47,78 @@ def car_id(brand, model):
     return "%s-%s" % (normalize_name(brand), clean_model(brand, model))
 
 
+def _as_date(d):
+    if isinstance(d, datetime.date):
+        return d
+    if isinstance(d, str):
+        try:
+            return datetime.date.fromisoformat(d[:10])
+        except ValueError:
+            return None
+    return None
+
+
+def _is_future(e, today):
+    """节点是否为未来事件。
+
+    - date > 今天 → 未来；
+    - date=null 且 date_text 含"将于/有望"（如"将于11月上市"）→ 未来；
+    - date=null 且无"将于/有望"（如"XX上市"，完成态表述）→ 已发生。
+    """
+    d = _as_date(e.get("date"))
+    if d is not None:
+        return d > today
+    return bool(re.search(r"将于|有望", e.get("date_text") or ""))
+
+
+# 全部节点都未发生时，stage 取"最早未来节点类型的前一合理状态"
+PRE_STAGE = {
+    "on_sale": "listed",          # 开售/交付前：已上市
+    "listed": "teaser",           # 将于X日上市：预热中
+    "presale": "launch_event",    # 即将预售：发布会前后
+    "launch_event": "teaser",     # 即将发布：预热中
+    "teaser": "official_images",  # 即将预热：官图阶段
+    "official_images": "miit",    # 即将发布官图：工信部申报阶段
+}
+
+
 def compute_stage(timeline, today=None):
     """按时间线推导当前阶段。
 
-    规则：
-    - 已发生事件（日期 <= 今天，或已完成但无确切日期）取其中最靠后的阶段；
-    - 未来事件中，"上市/开售"未到来之前视为 launch_event（即将上市），
-      其余未来事件按事件本身的类型计。
+    规则（详见 SCHEMA.md）：
+    - 已发生节点（date <= 今天，或 date=null 且 date_text 不含"将于"）
+      取其中流程最靠后的类型；
+    - 若全部节点都在未来/未发生，取最早未来节点类型的前一合理状态
+      （PRE_STAGE 表，如只有"将于X日上市"→ teaser 预热中）。
     """
     today = today or datetime.date.today()
-
-    def _as_date(d):
-        if isinstance(d, datetime.date):
-            return d
-        if isinstance(d, str):
-            try:
-                return datetime.date.fromisoformat(d[:10])
-            except ValueError:
-                return None
+    achieved = [e for e in timeline or []
+                if e.get("type") in STAGE_RANK and not _is_future(e, today)]
+    if achieved:
+        return max(achieved, key=lambda e: STAGE_RANK[e["type"]])["type"]
+    future = [e for e in timeline or []
+              if e.get("type") in STAGE_RANK and _is_future(e, today)]
+    if not future:
         return None
-
-    ranks = []
-    for e in timeline or []:
-        t = e.get("type")
-        if t not in STAGE_RANK:
-            continue
-        d = _as_date(e.get("date"))
-        if d and d > today and t in ("listed", "on_sale"):
-            ranks.append(STAGE_RANK["launch_event"])
-        else:
-            ranks.append(STAGE_RANK[t])
-    if not ranks:
-        return None
-    return STAGES[max(ranks)]
+    future.sort(key=lambda e: (_as_date(e.get("date")) is None,
+                               _as_date(e.get("date")) or datetime.date.max))
+    return PRE_STAGE.get(future[0]["type"], "teaser")
 
 
 def next_event(timeline, today=None):
-    """下一个未发生的事件（date 在未来且最小）；没有则返回 None。"""
+    """最近的未来节点，输出 {type, date, confirmed}；没有则 None。
+
+    date=null 的未来节点（如"将于11月上市"）排在所有有日期节点之后。
+    """
     today = today or datetime.date.today()
-    future = []
-    for e in timeline or []:
-        d = e.get("date")
-        d = datetime.date.fromisoformat(d[:10]) if isinstance(d, str) else d
-        if d and d > today:
-            future.append((d, e))
+    future = [e for e in timeline or [] if _is_future(e, today)]
     if not future:
         return None
-    return min(future, key=lambda de: de[0])[1]
+    future.sort(key=lambda e: (_as_date(e.get("date")) is None,
+                               _as_date(e.get("date")) or datetime.date.max))
+    e = future[0]
+    return {"type": e.get("type"), "date": e.get("date"),
+            "confirmed": bool(e.get("confirmed"))}
 
 
 def _dedupe(items, keyfn):
@@ -118,21 +143,18 @@ def merge_cars(cars, today=None):
         else:
             merged[key] = dict(car)
     result = list(merged.values())
+    for c in result:
+        c["stage"] = compute_stage(c.get("timeline"), today)
+        c["next_event"] = next_event(c.get("timeline"), today)
 
     def sort_key(c):
-        nx = next_event(c.get("timeline") or [], today)
-        if nx:
+        nx = c.get("next_event")
+        if nx and nx.get("date"):
             return (0, nx["date"])
-        dates = []
-        for e in c.get("timeline") or []:
-            d = e.get("date")
-            if isinstance(d, str):
-                try:
-                    d = datetime.date.fromisoformat(d[:10])
-                except ValueError:
-                    d = None
-            if d:
-                dates.append(d)
+        if nx:
+            return (0, datetime.date.max.isoformat())
+        dates = [d for e in c.get("timeline") or []
+                 if (d := _as_date(e.get("date"))) is not None]
         if dates:
             return (1, -max(dates).toordinal())
         return (2, 0)
@@ -176,5 +198,6 @@ def _merge_into(dst, src, today):
             dst_fs[field] = info
     if dst_fs:
         dst["field_sources"] = dst_fs
-    # 按规则重算当前阶段
+    # 合并后统一重算当前阶段与下一事件（merge_cars 里还会再算一次）
     dst["stage"] = compute_stage(dst.get("timeline"), today)
+    dst["next_event"] = next_event(dst.get("timeline"), today)

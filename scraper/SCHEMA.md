@@ -35,7 +35,8 @@
 | name | string | 展示名 = 品牌 + 车型 |
 | image_url | string\|null | 主图原始 URL（无防盗链时直接可用） |
 | images | string[] | 图片 URL 列表（备用，与 image_url 可重复） |
-| stage | string | 当前阶段，见下方枚举 |
+| stage | string | 当前阶段，计算规则见下方"阶段规则" |
+| next_event | object\|null | 最近的未来节点 `{"type","date","confirmed"}`，App 首页日历用；没有未来节点为 null |
 | highlights | Highlight[] | 亮点（官方卖点/价格/续航等，来自标题或正文） |
 | specs | object\|null | 参数（可选）。工信部来源含 `vehicle_type`/`company`/`catalog_no` |
 | timeline | TimelineEvent[] | 宣发时间线，按日期升序 |
@@ -44,8 +45,39 @@
 
 ### stage / timeline.type 枚举（宣发流程顺序）
 
-`miit`（工信部申报/公告）→ `official_images`（官图/亮相/首发）→ `teaser`（预热）→
-`launch_event`（发布会）→ `presale`（预售/预订）→ `listed`（上市）→ `on_sale`（开售/交付）
+`miit`（工信部申报/公告）→ `official_images`（官图/曝光/谍照）→ `teaser`（预热）→
+`launch_event`（发布/发布会/首发/亮相）→ `presale`（预售/预订/盲订）→ `listed`（上市）→ `on_sale`（开售/交付）
+
+标题语义 → 节点类型的映射（汽车之家来源）：
+- 含"官图/曝光/谍照" → `official_images`
+- 含"预热" → `teaser`
+- 含"发布/发布会/首发/亮相" → `launch_event`
+- 含"预售/开启预订/开启预定/盲订" → `presale`（"预售价"是价格说法，不算事件）
+- 含"上市" → `listed`
+- 含"开售/交付" → `on_sale`
+
+一个标题可产生多个节点，如"已开启预订…将于9月23日上市" →
+`presale`（date=null, confirmed=false）+ `listed`（9月23日, confirmed=true）。
+
+### 阶段规则（stage 计算，App 端按同一规则）
+
+1. **已发生节点** = `date <= 今天`，或 `date=null` 且 `date_text` 不含"将于"
+   （如"X上市"是完成态；"将于11月上市"这类未来意图的 date_text 含"将于"）。
+   存在已发生节点时，`stage` = 其中流程最靠后（枚举序最大）的类型。
+2. **全部节点未发生**时，取日期最早的未来节点（date=null 的未来节点排最后）的类型 T，
+   `stage` = T 的前一合理状态（PRE_STAGE）：
+   - 未来 `on_sale` → `listed`（开售前已上市）
+   - 未来 `listed` → `teaser`（"将于X日上市"= 预热中）
+   - 未来 `presale` → `launch_event`
+   - 未来 `launch_event` → `teaser`
+   - 未来 `teaser` → `official_images`
+   - 未来 `official_images` → `miit`
+3. 无节点 → `stage = null`。
+
+### next_event
+
+`{"type", "date", "confirmed"}`：日期最近的未来节点；date 可能为 null
+（如"将于11月上市"只知道月份）。App 首页日历按它标"发布会/预售/上市"提醒。
 
 ### TimelineEvent
 

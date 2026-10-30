@@ -14,7 +14,7 @@ import logging
 import re
 from html.parser import HTMLParser
 
-from normalize import car_id, compute_stage, normalize_name
+from normalize import car_id, compute_stage, next_event, normalize_name
 
 log = logging.getLogger("autohome")
 
@@ -59,27 +59,34 @@ _BRAND_RE = re.compile(
     "|".join(re.escape(b) for b in sorted(set(BRANDS), key=len, reverse=True)),
     re.I)
 
-# 事件短语 -> timeline type。按"最像事件"的顺序排列。
+# 事件短语 -> timeline type。一个标题可命中多个事件，每个生成一个时间线节点。
+# 顺序敏感：更具体/更长的短语排前面（如"上市发布会"在"发布会"前，"正式上市"在"上市"前）。
 _EVENT_ALTERNATION = [
     (r"官图发布|官方图片发布|官图", "official_images"),
-    (r"开启预售|启动预售|预售开启|开启预订|预订开启", "presale"),
+    (r"曝光|谍照", "official_images"),
+    (r"开启预售|启动预售|预售开启", "presale"),
+    (r"开启预订|开启预定|预订开启|预定开启", "presale"),
     (r"开启盲订|正式开启盲订|盲订", "presale"),
+    # 裸"预售"也算 presale（如"预售27.58万起"=预售已开启）；"预售价"是价格说法不算
+    (r"预售(?!价)", "presale"),
     (r"上市发布会|发布会", "launch_event"),
     # "上市权益价/上市一口价" 是价格说法，不是上市事件
     (r"正式上市|上市(?!权益价|一口价|价)", "listed"),
-    (r"开启交付|开售", "on_sale"),
-    (r"全球首发|首发", "official_images"),
-    (r"亮相", "official_images"),
-    (r"价格公布|售价公布|国内售价", "listed"),
+    (r"价格公布|售价公布|国内售价|新增[^ ，,：:]{0,10}车型", "listed"),
+    (r"开启交付|开始交付|开售", "on_sale"),
+    (r"全球首发|首发", "launch_event"),
+    (r"亮相", "launch_event"),
     (r"发布", "launch_event"),
-    (r"将推出|曝光|谍照|一文看懂|抢先看|新增", "teaser"),
+    (r"将推出|一文看懂|抢先看|预热", "teaser"),
 ]
-# 带日期的形式：将于10月26日上市 / 将于11月上市 / 将于10月底上市 …
+# 带日期的形式：将于10月26日上市 / 有望4月28日上市 / 将于10月底上市 …
+# "有望/预计"是推测措辞：日期保留但 confirmed=False
 _RE_EVENT_WITH_DATE = re.compile(
-    r"将于((?:20\d{2}年)?\d{1,2}月(?:\d{1,2}日|底)?)??"
-    r"(官图发布|官方图片发布|官图|开启预售|启动预售|预售开启|开启预订|预订开启"
-    r"|开启盲订|正式开启盲订|盲订|上市发布会|发布会|正式上市|上市(?!权益价|一口价|价)"
-    r"|开启交付|开售|全球首发|首发|亮相|发布|将推出|曝光|谍照|一文看懂|抢先看)")
+    r"(将于|有望于|有望)((?:20\d{2}年)?\d{1,2}月(?:\d{1,2}日|底)?)??"
+    r"(官图发布|官方图片发布|官图|开启预售|启动预售|预售开启|开启预订|开启预定"
+    r"|预订开启|预定开启|开启盲订|正式开启盲订|盲订|预售(?!价)|上市发布会|发布会"
+    r"|正式上市|上市(?!权益价|一口价|价)|价格公布|售价公布|国内售价|开启交付"
+    r"|开始交付|开售|全球首发|首发|亮相|发布|将推出|一文看懂|抢先看|预热)")
 _RE_EVENT_ANY = re.compile(
     "|".join("(?:%s)" % pat for pat, _ in _EVENT_ALTERNATION))
 _RE_DATE = re.compile(r"(20\d{2})?年?(\d{1,2})月(\d{1,2})日")
@@ -102,59 +109,123 @@ def extra_brands(names):
         re.I)
 
 
+# 品牌后面紧跟这些词说明是公司/描述语境（如"岚图汽车7月交付"），不是车名
+_BRAND_SKIP_AFTER = re.compile(r"^(汽车|来了|确认|官方|宣布|公布|集团|高管|CEO)")
+
+
 def _find_brand(title):
-    """在标题里找最早的品牌匹配；返回 (brand, start)。"""
+    """在标题里找最早的品牌匹配；返回 (brand, start)。
+
+    若品牌后紧跟"汽车/来了/确认"等词（如"岚图汽车7月交付…岚图追光S上市"），
+    跳过该匹配，找下一个（即真正的车名品牌）。
+    """
     best = None
     for m in _BRAND_RE.finditer(title):
-        if best is None or m.start() < best.start():
+        if best is None:
             best = m
+        after = title[m.end():m.end() + 2]
+        if _BRAND_SKIP_AFTER.match(after):
+            continue
+        return m.group(0), m.start()
     if best is None:
         return None, None
     return best.group(0), best.start()
 
 
 def _split_segments(text):
-    """把标题片段切成亮点小段。"""
-    parts = re.split(r"[\s/，,、；;|]", text or "")
-    return [p.strip(" ：:。．·") for p in parts if p.strip(" ：:。．·")]
+    """把标题片段切成亮点小段（丢弃单字符噪音如"！"）。"""
+    parts = re.split(r"[\s/，,、；;|！]", text or "")
+    return [p.strip(" ：:。．·") for p in parts
+            if len(p.strip(" ：:。．·")) >= 2]
+
+
+def _event_type(text):
+    for pat, typ in _EVENT_ALTERNATION:
+        if re.search(pat, text):
+            return typ
+    return None
+
+
+def _parse_event_date(part, month_text):
+    """解析事件携带的日期部分（"10月26日"/"10月底"/"11月"/None）。
+
+    返回 (date, has_day)。date 为 "YYYY-MM-DD" 或 None；has_day 表示
+    有完整到"日"的日期（月底估算、只有月份时都为 False）。
+    """
+    gm = _RE_MONTH.search(month_text or "")
+    year = int(gm.group(1)) if gm else None
+    if not part:
+        return None, False
+    dm = _RE_DATE.search(part)
+    if dm:
+        if dm.group(1):
+            year = int(dm.group(1))
+        if year:
+            return "%04d-%02d-%02d" % (year, int(dm.group(2)),
+                                       int(dm.group(3))), True
+        return None, False
+    mm = re.search(r"(\d{1,2})月底", part)
+    if mm and year:
+        import calendar
+        last = calendar.monthrange(year, int(mm.group(1)))[1]
+        return "%04d-%02d-%02d" % (year, int(mm.group(1)), last), False
+    return None, False  # 只有月份（如"将于11月上市"）：date 留空
 
 
 def parse_title(title, month_text):
     """解析一条上市日历标题。
 
-    返回 dict：brand/model/name/date/type/highlights/price/range 等。
+    返回 dict：brand/model/name_region/events/highlights/price/range/month。
+    events 为该标题产生的全部时间线节点信息，每个含：
+      type / date / confirmed / date_text（原文）/ future_text（是否含"将于"）。
     事件可能位于车名之后（常见），也可能位于标题开头（车名在事件后），
     两种布局都处理。
     """
     t = (title or "").strip()
-    # 1. 找出所有事件匹配（带日期的优先，其次按标题中最后出现的事件）
-    events = []
+    # 1. 找出所有事件匹配（每个事件生成一个时间线节点）
+    nodes = []
+    spans = []  # 已占用的字符区间（带日期事件）
     for m in _RE_EVENT_WITH_DATE.finditer(t):
-        dm = _RE_DATE.search(m.group(1) or "")
-        has_day = bool(dm)
-        approx = bool(m.group(1)) and not has_day  # 月底/只有月份
-        events.append((m.start(), m.end(), m.group(0),
-                       has_day, approx, m.group(1) or ""))
+        uncertain = m.group(1) == "有望" or m.group(1) == "有望于"
+        date, has_day = _parse_event_date(m.group(2), month_text)
+        confirmed = has_day and not uncertain
+        nodes.append({
+            "type": _event_type(m.group(3)),
+            "date": date,
+            "confirmed": confirmed,
+            "date_text": m.group(0),
+            "future_text": True,
+            "start": m.start(),
+            "end": m.end(),
+            "has_day": has_day,
+            "approx": bool(m.group(2)) and not has_day,
+            "text": m.group(0),
+        })
+        spans.append((m.start(), m.end()))
     for m in _RE_EVENT_ANY.finditer(t):
         # 与带日期事件重叠的跳过（同一处文字）
-        if any(s <= m.start() < e for s, e, _, _, _, _ in events):
+        if any(s <= m.start() < e for s, e in spans):
             continue
-        events.append((m.start(), m.end(), m.group(0), False, False, ""))
-    if not events:
+        nodes.append({
+            "type": _event_type(m.group(0)),
+            "date": None,
+            "confirmed": False,
+            "date_text": m.group(0),
+            "future_text": False,
+            "start": m.start(),
+            "end": m.end(),
+            "has_day": False,
+            "approx": False,
+            "text": m.group(0),
+        })
+    if not nodes:
         return {"brand": None, "model": None, "name_region": t,
-                "event": None, "type": None, "date": None, "date_text": None,
-                "highlights": [], "price": None, "range": None,
-                "month": month_text}
-    # 选择主事件：完整日期 > 模糊日期(月底/月份) > 无日期；同级取最靠后的
-    def _prio(e):
-        if e[3]:
-            return 2
-        if e[4]:
-            return 1
-        return 0
-
-    primary = max(events, key=lambda e: (_prio(e), e[0]))
-    estart, eend, event, has_day, approx, date_text = primary
+                "events": [], "highlights": [], "price": None,
+                "range": None, "month": month_text}
+    # 主事件（用于车名定位）：完整日期 > 模糊日期 > 无日期；同级取最靠后的
+    primary = max(nodes, key=lambda e: ((2 if e["has_day"] else
+                                         1 if e["approx"] else 0), e["start"]))
+    estart, eend, event = primary["start"], primary["end"], primary["text"]
     name_region = t[:estart]
     tail = t[eend:]
 
@@ -200,33 +271,7 @@ def parse_title(title, month_text):
                     model = _clean_model(ev_text)
             before = name_region
 
-    # 3. 日期解析（月份来自分组标题）
-    date = None
-    gm = _RE_MONTH.search(month_text or "")
-    year = int(gm.group(1)) if gm else None
-    if has_day and date_text:
-        dm = _RE_DATE.search(date_text)
-        if dm:
-            if dm.group(1):
-                year = int(dm.group(1))
-            date = "%04d-%02d-%02d" % (year, int(dm.group(2)), int(dm.group(3)))
-    elif approx and date_text:
-        # "将于10月底上市"：按当月最后一天估算，confirmed=False；
-        # 只有月份（如"将于11月上市"）：date 留空
-        mm = re.search(r"(\d{1,2})月底", date_text)
-        if mm and year:
-            import calendar
-            last = calendar.monthrange(year, int(mm.group(1)))[1]
-            date = "%04d-%02d-%02d" % (year, int(mm.group(1)), last)
-
-    # 4. 事件类型
-    etype = None
-    for pat, typ in _EVENT_ALTERNATION:
-        if re.search(pat, event or ""):
-            etype = typ
-            break
-    # 5. 亮点：车名前 + 事件后的片段
-    highlights = _split_segments(before) + _split_segments(tail)
+    # 3. 价格/续航结构化提取
     price = None
     rng = None
     for seg in _split_segments(t):
@@ -238,24 +283,52 @@ def parse_title(title, month_text):
         rm = _RE_RANGE.search(seg)
         if rm and rng is None:
             rng = rm.group(1)
+    # 4. 亮点：车名前 + 事件后的片段；只保留卖点——
+    #    事件词、与价格/续航结构化亮点重复的片段不进亮点
+    highlights = []
+    for seg in _split_segments(before) + _split_segments(tail):
+        if seg in (price, rng):
+            continue
+        if re.fullmatch(r"20\d{2}款|新款|全新|新一代|换代|改款|新", seg):
+            continue
+        if _RE_PRICE.fullmatch(seg):
+            continue
+        if re.search(r"续航.{0,4}\d", seg):
+            continue
+        if _RE_EVENT_ANY.search(seg):
+            continue
+        highlights.append(seg)
+    events = []
+    for nd in nodes:
+        events.append({k: nd[k] for k in
+                       ("type", "date", "confirmed", "date_text",
+                        "future_text")})
     return {
         "brand": brand, "model": model, "name_region": name_region,
-        "event": event, "type": etype, "date": date, "date_text": date_text,
-        "approx": approx, "highlights": highlights[:6], "price": price,
+        "events": events, "highlights": highlights[:8], "price": price,
         "range": rng, "month": month_text,
     }
 
 
-# 车名区域内的截断点：次要事件词 + 预告类短语
+# 车名区域内的截断点：次要事件词 + 预告类短语 + 描述性尾巴
 _RE_INNER_CUT = re.compile(
-    "|".join("(?:%s)" % pat for pat, _ in _EVENT_ALTERNATION) + r"|更多预告|预告")
+    "|".join("(?:%s)" % pat for pat, _ in _EVENT_ALTERNATION)
+    + r"|更多预告|预告|新增预售权益|预扣款信息|公众亮相|公众|有望")
+
+# 车名尾部可去掉的描述性成分（循环去掉，如"…预告 预计新车"）
+_TAIL_JUNK_LOOP = re.compile(
+    r"\s*(?:新版本车型|新版本|更多预告|实车|预告|预计新车|新车"
+    r"|全新内饰配色|内饰配色|预扣款信息|公众|新增车型)$")
 
 
 def _clean_model(model):
     model = re.sub(r"^(?:20\d{2}款|全新一代|新一代|全新|新款|换代|改款"
                    r"|发布|预告)\s*", "", (model or "").strip())
-    model = re.sub(r"\s*(?:新版本车型|新版本|更多预告|实车|预告|预计新车|新车)$",
-                   "", model)
+    for _ in range(4):  # 循环剥离，处理"…预告 预计新车"这类连续尾巴
+        new = _TAIL_JUNK_LOOP.sub("", model)
+        if new == model:
+            break
+        model = new
     return model.strip(" -·．?？!！") or None
 
 
@@ -340,7 +413,7 @@ def fetch(session, data_dir=None):
         for month_text, entries in groups[:RECENT_MONTHS]:
             for ent in entries:
                 parsed = parse_title(ent["title"], month_text)
-                if not parsed["type"] or not parsed["model"]:
+                if not parsed["events"] or not parsed["model"]:
                     skipped += 1
                     continue
                 car = _build_car(parsed, ent, now)
@@ -356,11 +429,14 @@ def fetch(session, data_dir=None):
     return cars, status
 
 
+_EVENT_ACTION = {"listed": "上市", "presale": "预售", "on_sale": "开售",
+                 "launch_event": "发布/亮相", "official_images": "官图",
+                 "teaser": "预热"}
+
+
 def _build_car(parsed, ent, fetched_at):
     brand = parsed["brand"] or ""
     model = parsed["model"]
-    date = parsed["date"]
-    etype = parsed["type"]
     article_url = (ent["href"] or "").split("#")[0]
     if article_url.startswith("http://"):
         article_url = "https://" + article_url[len("http://"):]
@@ -372,33 +448,46 @@ def _build_car(parsed, ent, fetched_at):
         series_url = series_url.split("#")[0]
 
     today = datetime.date.today()
-    if date:
-        confirmed = not parsed.get("approx")
-        if parsed.get("approx"):
-            note = "标题仅写'%s'，日期为估算" % parsed["date_text"]
-        else:
+    timeline = []
+    for nd in parsed["events"]:
+        etype = nd["type"]
+        date = nd["date"]
+        if date and nd["confirmed"]:
             d = datetime.date.fromisoformat(date)
-            note = ("上市日期来自汽车之家标题，为计划日期" if d > today
-                    else "上市日期来自汽车之家标题")
-        date_text = "%s · %s" % (parsed["month"], parsed["date_text"])
-    else:
-        confirmed = False
-        if etype in ("listed", "presale", "on_sale"):
-            note = "已在%s内%s，具体日期标题未标注" % (
-                parsed["month"], {"listed": "上市", "presale": "开启预售",
-                                  "on_sale": "开售"}[etype])
+            note = ("日期来自汽车之家标题，为计划日期" if d > today
+                    else "日期来自汽车之家标题")
+        elif date and "有望" in nd["date_text"]:
+            note = "标题写'%s'，日期为推测（confirmed=false）" % nd["date_text"]
+        elif date:  # 月底估算
+            note = "标题仅写'%s'，日期为估算" % nd["date_text"]
+        elif nd["future_text"]:
+            note = "标题仅写'%s'，具体日期未定" % nd["date_text"]
         else:
-            note = "日期标题未标注（分组：%s）" % parsed["month"]
-        date_text = parsed["month"]
+            note = "已在%s内%s，具体日期标题未标注" % (
+                parsed["month"], _EVENT_ACTION.get(etype, "发布"))
+        timeline.append({
+            "type": etype,
+            "date": date,
+            "date_text": "%s · %s" % (parsed["month"], nd["date_text"]),
+            "confirmed": nd["confirmed"],
+            "source": SOURCE_ID,
+            "source_url": article_url,
+            "fetched_at": fetched_at,
+            "note": note,
+        })
+    # 去重：同一类型同日期只留一条（先按事件在标题中的出现顺序保留）
+    seen = set()
+    unique_timeline = []
+    for e in timeline:
+        k = (e["type"], e["date"])
+        if k not in seen:
+            seen.add(k)
+            unique_timeline.append(e)
+    timeline = unique_timeline
 
+    # 亮点：parse_title 已过滤事件词与重复片段，这里只做结构化插入
     highlights = []
     for seg in parsed["highlights"]:
-        if seg in (parsed["price"], parsed["range"]):
-            continue
-        if re.fullmatch(r"20\d{2}款|新款|全新|新一代|换代|改款|新", seg):
-            continue  # 纯年款/修饰词，不是亮点
-        if _RE_PRICE.fullmatch(seg):
-            continue  # 与"价格"亮点重复
         highlights.append({"title": seg, "detail": None,
                            "source": SOURCE_ID, "fetched_at": fetched_at})
     if parsed["price"]:
@@ -408,17 +497,6 @@ def _build_car(parsed, ent, fetched_at):
         highlights.insert(0, {"title": "续航", "detail": parsed["range"],
                               "source": SOURCE_ID, "fetched_at": fetched_at})
 
-    timeline = [{
-        "type": etype,
-        "date": date,
-        "date_text": date_text,
-        "confirmed": confirmed,
-        "source": SOURCE_ID,
-        "source_url": article_url,
-        "fetched_at": fetched_at,
-        "note": note,
-    }]
-    stage = compute_stage(timeline, today)
     name = "%s %s" % (brand, model) if brand else model
     car = {
         "id": car_id(brand, model),
@@ -427,7 +505,8 @@ def _build_car(parsed, ent, fetched_at):
         "name": name,
         "image_url": image or None,
         "images": [image] if image else [],
-        "stage": stage,
+        "stage": compute_stage(timeline, today),
+        "next_event": next_event(timeline, today),
         "highlights": highlights,
         "specs": None,
         "timeline": timeline,

@@ -5,7 +5,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from normalize import (STAGES, car_id, car_key, clean_model,
-                       compute_stage, merge_cars, normalize_name)
+                       compute_stage, merge_cars, next_event, normalize_name)
 
 
 class TestNormalizeName(unittest.TestCase):
@@ -62,32 +62,69 @@ class TestCleanModelAndKey(unittest.TestCase):
 
 
 class TestComputeStage(unittest.TestCase):
-    def _entry(self, typ, date=None, confirmed=False):
+    def _entry(self, typ, date=None, confirmed=False, date_text=""):
         return {"type": typ, "date": date, "confirmed": confirmed,
                 "source": "test", "source_url": "", "fetched_at": "",
-                "note": "", "date_text": ""}
+                "note": "", "date_text": date_text}
 
     def test_past_listed(self):
         tl = [self._entry("listed", "2026-10-26")]
         self.assertEqual(compute_stage(tl, date(2026, 10, 30)), "listed")
 
-    def test_future_listed_is_launch_event(self):
+    def test_future_listed_is_teaser(self):
         tl = [self._entry("listed", "2026-11-15")]
+        self.assertEqual(compute_stage(tl, date(2026, 10, 30)), "teaser")
+
+    def test_future_presale_is_launch_event(self):
+        tl = [self._entry("presale", "2026-11-15")]
         self.assertEqual(compute_stage(tl, date(2026, 10, 30)), "launch_event")
 
-    def test_listed_no_date(self):
-        tl = [self._entry("listed", None)]
+    def test_future_launch_event_is_teaser(self):
+        tl = [self._entry("launch_event", "2026-11-15")]
+        self.assertEqual(compute_stage(tl, date(2026, 10, 30)), "teaser")
+
+    def test_listed_no_date_is_achieved(self):
+        tl = [self._entry("listed", None, date_text="限时售13.98万起 X上市")]
         self.assertEqual(compute_stage(tl, date(2026, 10, 30)), "listed")
+
+    def test_future_no_date_by_yujiang(self):
+        tl = [self._entry("listed", None, date_text="2026年11月 · 将于11月上市")]
+        self.assertEqual(compute_stage(tl, date(2026, 10, 30)), "teaser")
 
     def test_miit_then_upcoming_launch(self):
         tl = [self._entry("miit", "2026-10-16"),
               self._entry("listed", "2026-11-15")]
-        self.assertEqual(compute_stage(tl, date(2026, 10, 30)), "launch_event")
+        self.assertEqual(compute_stage(tl, date(2026, 10, 30)), "miit")
 
-    def test_presale_after_miit(self):
-        tl = [self._entry("miit", "2026-10-16"),
-              self._entry("presale", "2026-10-20")]
+    def test_presale_achieved_then_future_listed(self):
+        tl = [self._entry("presale", "2026-10-20"),
+              self._entry("listed", "2026-11-15")]
         self.assertEqual(compute_stage(tl, date(2026, 10, 30)), "presale")
+
+
+class TestNextEvent(unittest.TestCase):
+    def _entry(self, typ, date=None, confirmed=False, date_text=""):
+        return {"type": typ, "date": date, "confirmed": confirmed,
+                "source": "test", "source_url": "", "fetched_at": "",
+                "note": "", "date_text": date_text}
+
+    def test_next_event_future_date(self):
+        tl = [self._entry("listed", "2026-10-20"),
+              self._entry("listed", "2026-11-15", True),
+              self._entry("presale", "2026-11-05", True)]
+        nx = next_event(tl, date(2026, 10, 30))
+        self.assertEqual(nx, {"type": "presale", "date": "2026-11-05",
+                              "confirmed": True})
+
+    def test_next_event_none(self):
+        tl = [self._entry("listed", "2026-10-20")]
+        self.assertIsNone(next_event(tl, date(2026, 10, 30)))
+
+    def test_next_event_no_date_future(self):
+        tl = [self._entry("listed", None, date_text="2026年11月 · 将于11月上市")]
+        nx = next_event(tl, date(2026, 10, 30))
+        self.assertEqual(nx, {"type": "listed", "date": None,
+                              "confirmed": False})
 
 
 def date(y, m, d):
@@ -123,6 +160,7 @@ class TestMergeCars(unittest.TestCase):
         self.assertEqual(len(out[0]["timeline"]), 2)
         self.assertEqual(len(out[0]["highlights"]), 2)
         self.assertEqual(out[0]["stage"], "listed")
+        self.assertIsNone(out[0]["next_event"])
 
     def test_brand_dup_form_merged(self):
         a = self._car("红旗", "G919", "listed", "2026-10-27")
@@ -148,6 +186,8 @@ class TestMergeCars(unittest.TestCase):
         upcoming = self._car("小鹏", "G9", "listed", "2026-11-20")
         out = self._merge([past, upcoming])
         self.assertEqual(out[0]["brand"], "小鹏")
+        self.assertEqual(out[0]["stage"], "teaser")
+        self.assertEqual(out[0]["next_event"]["date"], "2026-11-20")
 
 
 if __name__ == "__main__":
