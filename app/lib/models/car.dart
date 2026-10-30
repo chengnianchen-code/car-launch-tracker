@@ -84,17 +84,17 @@ class TimelineEvent {
   }
 
   Map<String, dynamic> toJson() => {
-        'type': type,
-        'date': formatDate(date),
-        'date_text': dateText,
-        'confirmed': confirmed,
-        'source': source,
-        'source_url': sourceUrl,
-        'fetched_at': fetchedAt,
-        'note': note,
-        'event_kind': eventKind,
-        'title': title,
-      };
+    'type': type,
+    'date': formatDate(date),
+    'date_text': dateText,
+    'confirmed': confirmed,
+    'source': source,
+    'source_url': sourceUrl,
+    'fetched_at': fetchedAt,
+    'note': note,
+    'event_kind': eventKind,
+    'title': title,
+  };
 
   TimelineEvent copyWith({
     String? type,
@@ -139,18 +139,18 @@ class Highlight {
   final String? fetchedAt;
 
   factory Highlight.fromJson(Map<String, dynamic> json) => Highlight(
-        title: json['title'] as String? ?? '',
-        detail: json['detail'] as String?,
-        source: json['source'] as String? ?? '',
-        fetchedAt: json['fetched_at'] as String?,
-      );
+    title: json['title'] as String? ?? '',
+    detail: json['detail'] as String?,
+    source: json['source'] as String? ?? '',
+    fetchedAt: json['fetched_at'] as String?,
+  );
 
   Map<String, dynamic> toJson() => {
-        'title': title,
-        'detail': detail,
-        'source': source,
-        'fetched_at': fetchedAt,
-      };
+    'title': title,
+    'detail': detail,
+    'source': source,
+    'fetched_at': fetchedAt,
+  };
 }
 
 /// 参数（工信部来源含 vehicle_type / company / catalog_no）。
@@ -162,16 +162,16 @@ class Specs {
   final String? catalogNo;
 
   factory Specs.fromJson(Map<String, dynamic> json) => Specs(
-        vehicleType: json['vehicle_type'] as String?,
-        company: json['company'] as String?,
-        catalogNo: json['catalog_no'] as String?,
-      );
+    vehicleType: json['vehicle_type'] as String?,
+    company: json['company'] as String?,
+    catalogNo: json['catalog_no'] as String?,
+  );
 
   Map<String, dynamic> toJson() => {
-        'vehicle_type': vehicleType,
-        'company': company,
-        'catalog_no': catalogNo,
-      };
+    'vehicle_type': vehicleType,
+    'company': company,
+    'catalog_no': catalogNo,
+  };
 }
 
 /// 字段来源追溯。
@@ -182,14 +182,11 @@ class FieldSource {
   final String? fetchedAt;
 
   factory FieldSource.fromJson(Map<String, dynamic> json) => FieldSource(
-        source: json['source'] as String? ?? '',
-        fetchedAt: json['fetched_at'] as String?,
-      );
+    source: json['source'] as String? ?? '',
+    fetchedAt: json['fetched_at'] as String?,
+  );
 
-  Map<String, dynamic> toJson() => {
-        'source': source,
-        'fetched_at': fetchedAt,
-      };
+  Map<String, dynamic> toJson() => {'source': source, 'fetched_at': fetchedAt};
 }
 
 /// 车辆基本参数（scraper/SCHEMA.md v2 的 params 字段）。
@@ -228,22 +225,22 @@ class CarParam {
   String? get textValue => value?.toString();
 
   factory CarParam.fromJson(Map<String, dynamic> json) => CarParam(
-        value: json['value'],
-        source: json['source'] as String? ?? '',
-        fetchedAt: json['fetched_at'] as String?,
-        sourceUrl: json['source_url'] as String?,
-        subType: json['sub_type'] as String?,
-        kind: json['kind'] as String?,
-      );
+    value: json['value'],
+    source: json['source'] as String? ?? '',
+    fetchedAt: json['fetched_at'] as String?,
+    sourceUrl: json['source_url'] as String?,
+    subType: json['sub_type'] as String?,
+    kind: json['kind'] as String?,
+  );
 
   Map<String, dynamic> toJson() => {
-        'value': value,
-        'source': source,
-        'fetched_at': fetchedAt,
-        'source_url': sourceUrl,
-        if (subType != null) 'sub_type': subType,
-        if (kind != null) 'kind': kind,
-      };
+    'value': value,
+    'source': source,
+    'fetched_at': fetchedAt,
+    'source_url': sourceUrl,
+    if (subType != null) 'sub_type': subType,
+    if (kind != null) 'kind': kind,
+  };
 }
 
 /// 能源三分类归一化（schema v4）：`bev`/`hybrid`/`ice` 原样返回；
@@ -311,28 +308,28 @@ class MiitInfo {
   }
 
   factory MiitInfo.fromJson(Map<String, dynamic> json) => MiitInfo(
-        batch: json['batch'] as int?,
-        modelCode: json['model_code'] as String?,
-        productName: json['product_name'] as String?,
-        brand: json['brand'] as String?,
-        company: json['company'] as String?,
-        photoUrl: json['photo_url'] as String?,
-        curbWeightKg: json['curb_weight_kg'] as num?,
-        engineModel: json['engine_model'] as String?,
-        motorModel: json['motor_model'] as String?,
-      );
+    batch: json['batch'] as int?,
+    modelCode: json['model_code'] as String?,
+    productName: json['product_name'] as String?,
+    brand: json['brand'] as String?,
+    company: json['company'] as String?,
+    photoUrl: json['photo_url'] as String?,
+    curbWeightKg: json['curb_weight_kg'] as num?,
+    engineModel: json['engine_model'] as String?,
+    motorModel: json['motor_model'] as String?,
+  );
 
   Map<String, dynamic> toJson() => {
-        'batch': batch,
-        'model_code': modelCode,
-        'product_name': productName,
-        'brand': brand,
-        'company': company,
-        'photo_url': photoUrl,
-        'curb_weight_kg': curbWeightKg,
-        'engine_model': engineModel,
-        'motor_model': motorModel,
-      };
+    'batch': batch,
+    'model_code': modelCode,
+    'product_name': productName,
+    'brand': brand,
+    'company': company,
+    'photo_url': photoUrl,
+    'curb_weight_kg': curbWeightKg,
+    'engine_model': engineModel,
+    'motor_model': motorModel,
+  };
 }
 
 /// 一台车。
@@ -394,7 +391,9 @@ class Car {
   /// energy_type 三分类：`bev` / `hybrid` / `ice` / null（未知）。
   /// 旧版 `nev` 按 sub_type 自动映射（见 [normalizeEnergyType]）。
   String? get energyType => normalizeEnergyType(
-      params['energy_type']?.textValue, params['energy_type']?.subType);
+    params['energy_type']?.textValue,
+    params['energy_type']?.subType,
+  );
 
   /// 能源细分：bev/phev/reev/erev/fcev/hev。
   String? get energySubType => params['energy_type']?.subType;
@@ -415,8 +414,10 @@ class Car {
     final events = timeline
         .where((e) => e.eventKind != null && kinds.contains(e.eventKind))
         .toList();
-    events.sort((a, b) => kinds.indexOf(a.eventKind!)
-        .compareTo(kinds.indexOf(b.eventKind!)));
+    events.sort(
+      (a, b) =>
+          kinds.indexOf(a.eventKind!).compareTo(kinds.indexOf(b.eventKind!)),
+    );
     return events;
   }
 
@@ -438,8 +439,7 @@ class Car {
   String? get priceText => params['price_text']?.textValue;
 
   /// 有车身尺寸三围（列表页"4780×1895×1460"精简行用）。
-  bool get hasDims =>
-      lengthMm != null && widthMm != null && heightMm != null;
+  bool get hasDims => lengthMm != null && widthMm != null && heightMm != null;
 
   /// 卡片/详情页实际使用的图片地址。
   /// [dataBaseUrl] 为数据服务根地址（如 http://192.168.29.119:8787），
@@ -462,13 +462,15 @@ class Car {
       model: json['model'] as String? ?? '',
       name: json['name'] as String? ?? json['model'] as String? ?? '',
       imageUrl: json['image_url'] as String?,
-      images: (json['images'] as List?)?.whereType<String>().toList() ?? const [],
+      images:
+          (json['images'] as List?)?.whereType<String>().toList() ?? const [],
       localImage: json['local_image'] as String?,
       stage: json['stage'] as String?,
       nextEvent: json['next_event'] is Map<String, dynamic>
           ? TimelineEvent.fromJson(json['next_event'] as Map<String, dynamic>)
           : null,
-      highlights: (json['highlights'] as List?)
+      highlights:
+          (json['highlights'] as List?)
               ?.whereType<Map<String, dynamic>>()
               .map(Highlight.fromJson)
               .toList() ??
@@ -480,7 +482,8 @@ class Car {
           ? MiitInfo.fromJson(json['miit'] as Map<String, dynamic>)
           : null,
       params: _parseParams(json['params']),
-      timeline: (json['timeline'] as List?)
+      timeline:
+          (json['timeline'] as List?)
               ?.whereType<Map<String, dynamic>>()
               .map(TimelineEvent.fromJson)
               .toList() ??
@@ -491,25 +494,24 @@ class Car {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'brand': brand,
-        'model': model,
-        'name': name,
-        'image_url': imageUrl,
-        'images': images,
-        'local_image': localImage,
-        'stage': stage,
-        'next_event': nextEvent?.toJson(),
-        'highlights': highlights.map((h) => h.toJson()).toList(),
-        'specs': specs?.toJson(),
-        'miit': miit?.toJson(),
-        if (params.isNotEmpty)
-          'params': params.map((k, v) => MapEntry(k, v.toJson())),
-        'timeline': timeline.map((t) => t.toJson()).toList(),
-        'field_sources':
-            fieldSources.map((k, v) => MapEntry(k, v.toJson())),
-        'series_url': seriesUrl,
-      };
+    'id': id,
+    'brand': brand,
+    'model': model,
+    'name': name,
+    'image_url': imageUrl,
+    'images': images,
+    'local_image': localImage,
+    'stage': stage,
+    'next_event': nextEvent?.toJson(),
+    'highlights': highlights.map((h) => h.toJson()).toList(),
+    'specs': specs?.toJson(),
+    'miit': miit?.toJson(),
+    if (params.isNotEmpty)
+      'params': params.map((k, v) => MapEntry(k, v.toJson())),
+    'timeline': timeline.map((t) => t.toJson()).toList(),
+    'field_sources': fieldSources.map((k, v) => MapEntry(k, v.toJson())),
+    'series_url': seriesUrl,
+  };
 
   Car copyWith({
     String? id,
@@ -559,6 +561,7 @@ Map<String, CarParam> _parseParams(Object? raw) {
   });
   return result;
 }
+
 class SourceStatus {
   SourceStatus({
     required this.id,
@@ -579,24 +582,24 @@ class SourceStatus {
   final String? error;
 
   factory SourceStatus.fromJson(Map<String, dynamic> json) => SourceStatus(
-        id: json['id'] as String? ?? '',
-        name: json['name'] as String? ?? '',
-        url: json['url'] as String? ?? '',
-        fetchedAt: json['fetched_at'] as String?,
-        ok: json['ok'] as bool? ?? false,
-        count: json['count'] as int? ?? 0,
-        error: json['error'] as String?,
-      );
+    id: json['id'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    url: json['url'] as String? ?? '',
+    fetchedAt: json['fetched_at'] as String?,
+    ok: json['ok'] as bool? ?? false,
+    count: json['count'] as int? ?? 0,
+    error: json['error'] as String?,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'url': url,
-        'fetched_at': fetchedAt,
-        'ok': ok,
-        'count': count,
-        'error': error,
-      };
+    'id': id,
+    'name': name,
+    'url': url,
+    'fetched_at': fetchedAt,
+    'ok': ok,
+    'count': count,
+    'error': error,
+  };
 }
 
 /// 工信部公告批次（顶层 miit_batches，v4；按批次号降序，最近 10 批）。
@@ -636,15 +639,15 @@ class MiitBatch {
   final bool truncated;
 
   factory MiitBatch.fromJson(Map<String, dynamic> json) => MiitBatch(
-        batch: json['batch'] as int?,
-        title: json['title'] as String?,
-        publishedAt: parseDate(json['published_at'] as String?),
-        sourceUrl: json['source_url'] as String?,
-        fetchedAt: json['fetched_at'] as String?,
-        count: json['count'] as int? ?? 0,
-        withPhoto: json['with_photo'] as int? ?? 0,
-        truncated: json['truncated'] as bool? ?? false,
-      );
+    batch: json['batch'] as int?,
+    title: json['title'] as String?,
+    publishedAt: parseDate(json['published_at'] as String?),
+    sourceUrl: json['source_url'] as String?,
+    fetchedAt: json['fetched_at'] as String?,
+    count: json['count'] as int? ?? 0,
+    withPhoto: json['with_photo'] as int? ?? 0,
+    truncated: json['truncated'] as bool? ?? false,
+  );
 }
 
 /// data/cars.json 整体结构。
@@ -666,24 +669,27 @@ class CarsData {
   final List<MiitBatch> miitBatches;
 
   factory CarsData.fromJson(Map<String, dynamic> json) => CarsData(
-        schemaVersion: json['schema_version'] as int?,
-        generatedAt: json['generated_at'] as String?,
-        sources: (json['sources'] as List?)
-                ?.whereType<Map<String, dynamic>>()
-                .map(SourceStatus.fromJson)
-                .toList() ??
-            const [],
-        cars: (json['cars'] as List?)
-                ?.whereType<Map<String, dynamic>>()
-                .map(Car.fromJson)
-                .toList() ??
-            const [],
-        miitBatches: (json['miit_batches'] as List?)
-                ?.whereType<Map<String, dynamic>>()
-                .map(MiitBatch.fromJson)
-                .toList() ??
-            const [],
-      );
+    schemaVersion: json['schema_version'] as int?,
+    generatedAt: json['generated_at'] as String?,
+    sources:
+        (json['sources'] as List?)
+            ?.whereType<Map<String, dynamic>>()
+            .map(SourceStatus.fromJson)
+            .toList() ??
+        const [],
+    cars:
+        (json['cars'] as List?)
+            ?.whereType<Map<String, dynamic>>()
+            .map(Car.fromJson)
+            .toList() ??
+        const [],
+    miitBatches:
+        (json['miit_batches'] as List?)
+            ?.whereType<Map<String, dynamic>>()
+            .map(MiitBatch.fromJson)
+            .toList() ??
+        const [],
+  );
 
   static CarsData parse(String jsonStr) =>
       CarsData.fromJson(jsonDecode(jsonStr) as Map<String, dynamic>);

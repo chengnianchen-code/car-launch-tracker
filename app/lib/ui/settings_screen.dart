@@ -57,9 +57,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     await AppScope.of(context).settings.setDataUrl(url);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('已保存，返回首页下拉刷新生效')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('已保存，返回首页下拉刷新生效')));
   }
 
   @override
@@ -85,8 +84,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   decoration: const InputDecoration(
                     hintText: 'http://192.168.29.119:8787/cars.json',
                     helperText: 'App 启动和下拉刷新时从这里拉取 cars.json',
-                    helperStyle:
-                        TextStyle(color: AppTheme.textTertiary, fontSize: 11.5),
+                    helperStyle: TextStyle(
+                      color: AppTheme.textTertiary,
+                      fontSize: 11.5,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -103,7 +104,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(width: 10),
                     TextButton(
                       onPressed: () => setState(
-                          () => _urlCtrl.text = SettingsStore.defaultDataUrl),
+                        () => _urlCtrl.text = SettingsStore.defaultDataUrl,
+                      ),
                       child: const Text('恢复默认'),
                     ),
                   ],

@@ -32,7 +32,8 @@ class CarImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = AppScope.of(context);
-    final u = url ?? car.imageUrlFor(dataBaseUrl: scope.repository.imageBaseUrl);
+    final u =
+        url ?? car.imageUrlFor(dataBaseUrl: scope.repository.imageBaseUrl);
     if (u == null || u.isEmpty) {
       return CarImagePlaceholder(car: car, width: width, height: height);
     }
@@ -52,7 +53,10 @@ class CarImage extends StatelessWidget {
           // 加载中显示浅色底（不用转圈动画，避免滚动时满屏 spinner）
           if (progress == null) return child;
           return Container(
-              width: width, height: height, color: AppTheme.imageBg);
+            width: width,
+            height: height,
+            color: AppTheme.imageBg,
+          );
         },
       ),
     );
@@ -62,7 +66,12 @@ class CarImage extends StatelessWidget {
 /// 无图占位：渐变底 + 品牌名首字 + 型号。
 /// 工信部批次信息由卡片/详情页自行展示（见 [miitBatch]）。
 class CarImagePlaceholder extends StatelessWidget {
-  const CarImagePlaceholder({super.key, required this.car, this.width, this.height});
+  const CarImagePlaceholder({
+    super.key,
+    required this.car,
+    this.width,
+    this.height,
+  });
 
   final Car car;
   final double? width;
@@ -124,14 +133,15 @@ class CarImagePlaceholder extends StatelessWidget {
                       if (!small) ...[
                         const SizedBox(height: 2),
                         Padding(
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
                           child: Text(
                             car.model,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                                color: Colors.white54, fontSize: 11),
+                              color: Colors.white54,
+                              fontSize: 11,
+                            ),
                           ),
                         ),
                       ],

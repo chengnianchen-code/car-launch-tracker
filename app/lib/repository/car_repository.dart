@@ -44,8 +44,8 @@ class CarRepository {
     required this.settings,
     http.Client? client,
     Future<Directory> Function()? cacheDirProvider,
-  })  : _client = client ?? http.Client(),
-        _cacheDirProvider = cacheDirProvider ?? getApplicationSupportDirectory;
+  }) : _client = client ?? http.Client(),
+       _cacheDirProvider = cacheDirProvider ?? getApplicationSupportDirectory;
 
   final SettingsStore settings;
   final http.Client _client;
@@ -130,12 +130,14 @@ class CarRepository {
     final manual = await settings.loadManual();
     final nowIso = AppClock.now().toIso8601String();
     if (carId == null) {
-      final id =
-          'manual-${AppClock.now().millisecondsSinceEpoch}';
+      final id = 'manual-${AppClock.now().millisecondsSinceEpoch}';
       manual.manualCars[id] = _buildManualCar(id, changes, nowIso);
     } else if (manual.manualCars.containsKey(carId)) {
-      manual.manualCars[carId] =
-          _applyChangesToManualCar(manual.manualCars[carId]!, changes, nowIso);
+      manual.manualCars[carId] = _applyChangesToManualCar(
+        manual.manualCars[carId]!,
+        changes,
+        nowIso,
+      );
     } else {
       final overrides = manual.fieldOverrides.putIfAbsent(carId, () => {});
       overrides.addAll(changes);
@@ -194,17 +196,22 @@ class CarRepository {
     for (final car in byId.values) {
       final stage = computeStage(car.timeline, today) ?? car.stage;
       final next = computeNextEvent(car.timeline, today) ?? car.nextEvent;
-      merged.add(car.copyWith(
-        stage: stage,
-        nextEvent: next,
-        clearNextEvent: next == null,
-      ));
+      merged.add(
+        car.copyWith(
+          stage: stage,
+          nextEvent: next,
+          clearNextEvent: next == null,
+        ),
+      );
     }
     return merged;
   }
 
   Car _applyFieldOverrides(
-      Car car, Map<String, dynamic> overrides, DateTime today) {
+    Car car,
+    Map<String, dynamic> overrides,
+    DateTime today,
+  ) {
     // stage/next_event 不在这里重算，_mergeManual 末尾会对所有车统一重算
     var c = car;
     final sources = Map<String, FieldSource>.of(car.fieldSources);
@@ -224,7 +231,8 @@ class CarRepository {
           // 手动参数逐字段覆盖：手动值（含手动清空的 null）永远优先，
           // 服务器新值只作用于没有手动值的字段。
           c = c.copyWith(
-              params: _mergeManualParams(c.params, _parseParams(value)));
+            params: _mergeManualParams(c.params, _parseParams(value)),
+          );
         case 'timeline':
           c = c.copyWith(timeline: _parseTimeline(value));
       }
@@ -260,7 +268,9 @@ class CarRepository {
   /// （包括手动清空的 value=null），服务器新值只作用于没有手动值的字段；
   /// 服务器空值不覆盖本地已有值（scraper 端已保证数据文件里旧值保留）。
   Map<String, CarParam> _mergeManualParams(
-      Map<String, CarParam> server, Map<String, CarParam> manual) {
+    Map<String, CarParam> server,
+    Map<String, CarParam> manual,
+  ) {
     final merged = Map<String, CarParam>.of(server);
     manual.forEach((key, param) {
       merged[key] = param;
@@ -270,7 +280,10 @@ class CarRepository {
 
   /// 从编辑页 changes 构建一辆手动新车的完整 JSON。
   Map<String, dynamic> _buildManualCar(
-      String id, Map<String, dynamic> changes, String nowIso) {
+    String id,
+    Map<String, dynamic> changes,
+    String nowIso,
+  ) {
     final name = changes['name'] as String? ?? '';
     final brand = changes['brand'] as String?;
     var model = name;
@@ -288,7 +301,7 @@ class CarRepository {
         'image_url',
         'highlights',
         'params',
-        'timeline'
+        'timeline',
       ])
         f: {'source': 'manual', 'fetched_at': nowIso},
     };
@@ -313,7 +326,10 @@ class CarRepository {
   }
 
   Map<String, dynamic> _applyChangesToManualCar(
-      Map<String, dynamic> carJson, Map<String, dynamic> changes, String nowIso) {
+    Map<String, dynamic> carJson,
+    Map<String, dynamic> changes,
+    String nowIso,
+  ) {
     final result = Map<String, dynamic>.of(carJson);
     changes.forEach((field, value) {
       switch (field) {
@@ -332,14 +348,14 @@ class CarRepository {
           final merged = Map<String, CarParam>.of(oldParams);
           newParams.forEach((k, v) => merged[k] = v);
           if (merged.isNotEmpty) {
-            result['params'] =
-                merged.map((k, v) => MapEntry(k, v.toJson()));
+            result['params'] = merged.map((k, v) => MapEntry(k, v.toJson()));
           }
         case 'timeline':
           result['timeline'] = value;
       }
       final sources = Map<String, dynamic>.of(
-          (result['field_sources'] as Map?)?.cast<String, dynamic>() ?? {});
+        (result['field_sources'] as Map?)?.cast<String, dynamic>() ?? {},
+      );
       sources[field] = {'source': 'manual', 'fetched_at': nowIso};
       result['field_sources'] = sources;
     });
@@ -376,9 +392,7 @@ Map<String, dynamic> manualEventJson({
   return {
     'type': type,
     'date': formatDate(date),
-    'date_text': date != null
-        ? '${formatDateCn(date)} · 手动记录'
-        : '手动记录（日期未定）',
+    'date_text': date != null ? '${formatDateCn(date)} · 手动记录' : '手动记录（日期未定）',
     'confirmed': confirmed,
     'source': 'manual',
     'source_url': null,
@@ -388,7 +402,10 @@ Map<String, dynamic> manualEventJson({
 }
 
 /// 手动亮点的 JSON。
-Map<String, dynamic> manualHighlightJson({required String title, String? detail}) {
+Map<String, dynamic> manualHighlightJson({
+  required String title,
+  String? detail,
+}) {
   return {
     'title': title,
     'detail': (detail == null || detail.isEmpty) ? null : detail,

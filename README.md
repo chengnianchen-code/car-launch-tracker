@@ -84,9 +84,15 @@ app/tool/update_snapshot.sh    # 把 ../data/cars.json 复制进 assets/snapshot
 ```sh
 cd app
 flutter pub get                # 首次或依赖变化时
-flutter test                   # 跑测试（含截图测试，输出到 app/screenshots/）
+flutter test                   # 跑测试
 flutter build apk --release                       # 通用 APK（约 55MB，各架构都含）
 flutter build apk --release --split-per-abi       # 按架构拆分，推荐手机装 arm64 的
+```
+
+界面截图重新生成（输出到 `app/screenshots/`，改 UI 后手动跑一次）：
+
+```sh
+RUN_SCREENSHOTS=1 flutter test test/screenshot_test.dart
 ```
 
 APK 输出在 `app/build/app/outputs/flutter-apk/`：
@@ -136,6 +142,22 @@ APK 输出在 `app/build/app/outputs/flutter-apk/`：
   油电混合 细分小字），未知时不显示。
 - **旧版数据兼容**：无 `params` 字段的旧版 cars.json 也能读（参数区全部显示"—"）。
 - **视觉**：iOS 深色风格（系统级灰阶 #1C1C1E/#2C2C2E、Apple 红 #FF3B30、大圆角 22–28）。
+
+### 界面与动画（任务4C/4D）
+
+- **能源三分类**：纯电（绿）/ 混动（蓝）/ 燃油（灰）三色徽标（schema v4 的 `bev/hybrid/ice`，
+  旧版 `nev` 按细分自动映射）；已上市详情页底部"查看官网"按钮（无链接置灰）。
+- **工信部**：分类页先展示最近 10 批公告（大圆角行），点批次进入该批车辆列表
+  （白底图位 + 名称 + 型号 + 企业 + 能源标识），详情页为"公告信息 + 查看公告原文"。
+- **待发布**：卡片下方展示发布会三类事件（预售发布会/技术发布会/上市发布会，日期+新闻标题），
+  详情页保留"宣发节奏"时间线；缺参数显示"参数待公布"。
+- **车图统一 BoxFit.contain + 浅色底**，不裁切。
+- **动画（200–350ms）**：点卡片进详情车图 Hero 共享元素过渡（tag `car-photo-<id>`）；
+  统一 PressableScale 按压缩放（0.97，松手回弹）；分类页首屏卡片自下而上依次淡入
+  （前 8 张，40ms 错开）；日历左右滑动/箭头切月横向滑动过渡、选中日期圆圈弹跳
+  （1→1.15→1）；加载中显示灰色骨架卡片（日历/分类入口/列表，不显示 0/空白）；
+  批次列表→车辆列表 CupertinoPageRoute 平滑过渡；下拉刷新改为
+  CupertinoSliverRefreshControl（iOS 风格），完成时轻震动反馈。
 
 ### 数据与手动修改
 

@@ -5,9 +5,12 @@
 // 供测试注入（test/screenshot_test.dart 里加载）。
 //
 // 选车规则与 screenshot_test.dart 的 fixture 覆盖断言保持一致（改动时两处要同步）：
-// - 首页当天列表：today（默认 2026-10-16，33 个节点）前 3 台；
-// - 三个分类：各分类按分类规则排序后的前 4 台（有图车）；
-// - 详情/编辑用车：新能源 吉利银河-tt、燃油 福特-锐界l（参数较全）。
+// - 首页当天列表：today（2026-10-31，1 个节点）前 3 台；
+// - 首页分类拼贴缩略图：三个分类各按分类规则排序后的前 3 台有图车；
+// - 待发布列表首屏：排序后前 4 台（首屏可见前 2.5 张卡）；
+// - 已上市列表：搜索词'通'命中的 3 台（恰好纯电/混动/燃油各一台）；
+// - 详情用车：福特-锐界l（已上市+官网按钮）、大众-idera8x（待发布发布会事件）
+//   （工信部详情车无图走占位，无需 fixture）。
 //
 // 用法: dart tool/fetch_fixtures.dart
 import 'dart:convert';
@@ -16,8 +19,9 @@ import 'dart:io';
 const snapshotPath = 'assets/snapshot/cars.json';
 const outDir = 'test/fixtures/images';
 const today = '2026-10-31'; // 与 screenshot_test.dart 注入的"今天"一致
-const nevDetailCarId = '吉利银河-tt';
-const iceDetailCarId = '福特-锐界l';
+const listedDetailCarId = '福特-锐界l';
+const pendingDetailCarId = '大众-idera8x';
+const listedSearchKeyword = '通';
 
 /// 与 scraper/SCHEMA.md 阶段规则 1 一致。
 bool isHappened(String? date, String? dateText) {
@@ -187,17 +191,45 @@ Future<void> main() async {
     addIfImage(c);
   }
 
-  // 2. 三个分类的前 4 台（截图断言 sorted.take(3) + take(4)）
+  // 2. 首页分类拼贴缩略图：各分类排序后前 3 台有图车
   for (final cat in ['pending', 'listed', 'miit']) {
     final inCat = cars.where((c) => categoryOf(c) == cat).toList()
       ..sort((a, b) => compareCategory(cat, a, b));
+    var added = 0;
+    for (final c in inCat) {
+      if (c['image_url'] != null) {
+        addIfImage(c);
+        added++;
+        if (added >= 3) break;
+      }
+    }
+  }
+
+  // 3. 待发布列表首屏前 4 台
+  {
+    final inCat = cars.where((c) => categoryOf(c) == 'pending').toList()
+      ..sort((a, b) => compareCategory('pending', a, b));
     for (final c in inCat.take(4)) {
       addIfImage(c);
     }
   }
 
-  // 3. 详情/编辑用车（新能源 + 燃油）
-  for (final id in [nevDetailCarId, iceDetailCarId]) {
+  // 4. 已上市列表：搜索词命中的车（三种能源标识各一台）
+  {
+    final inCat = cars.where((c) => categoryOf(c) == 'listed').toList()
+      ..sort((a, b) => compareCategory('listed', a, b));
+    for (final c in inCat) {
+      final name = c['name'] as String;
+      final brand = c['brand'] as String? ?? '';
+      if (name.contains(listedSearchKeyword) ||
+          brand.contains(listedSearchKeyword)) {
+        addIfImage(c);
+      }
+    }
+  }
+
+  // 5. 详情用车（已上市 + 待发布；工信部详情车无图走占位）
+  for (final id in [listedDetailCarId, pendingDetailCarId]) {
     final c = cars.cast<Map<String, dynamic>?>()
         .firstWhere((c) => c!['id'] == id, orElse: () => null);
     if (c == null) {

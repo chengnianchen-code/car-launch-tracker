@@ -4,10 +4,12 @@ import '../../models/car.dart';
 import '../../models/categories.dart';
 import '../theme.dart';
 import 'car_image.dart';
+import 'pressable_scale.dart';
 
 /// 首页分类入口卡片：一行 = 图标 + 分类名 + 数量 + 右侧 2–3 张重叠小圆角
 /// 车图缩略图（无图分类用占位缩略图）+ 箭头。
 /// 数量为 null 时（加载中）显示"…"，不显示"0 辆"。
+/// 交互：PressableScale 按压缩放。
 class CategoryCard extends StatelessWidget {
   const CategoryCard({
     super.key,
@@ -28,60 +30,64 @@ class CategoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppTheme.surface,
-      borderRadius: BorderRadius.circular(22),
-      child: InkWell(
-        onTap: onTap,
+    return PressableScale(
+      child: Material(
+        color: AppTheme.surface,
         borderRadius: BorderRadius.circular(22),
-        child: SizedBox(
-          height: 76,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: category.color.withValues(alpha: 0.16),
-                    shape: BoxShape.circle,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(22),
+          child: SizedBox(
+            height: 76,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: category.color.withValues(alpha: 0.16),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(category.icon, size: 16, color: category.color),
                   ),
-                  child: Icon(category.icon,
-                      size: 16, color: category.color),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    category.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppTheme.textPrimary,
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w700,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      category.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppTheme.textPrimary,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  count == null ? '…' : '$count 辆',
-                  style: TextStyle(
-                    color: count == null
-                        ? AppTheme.textTertiary
-                        : AppTheme.textSecondary,
-                    fontSize: 13,
-                    fontWeight: count == null
-                        ? FontWeight.w400
-                        : FontWeight.w600,
+                  const SizedBox(width: 8),
+                  Text(
+                    count == null ? '…' : '$count 辆',
+                    style: TextStyle(
+                      color: count == null
+                          ? AppTheme.textTertiary
+                          : AppTheme.textSecondary,
+                      fontSize: 13,
+                      fontWeight: count == null
+                          ? FontWeight.w400
+                          : FontWeight.w600,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                _ThumbStack(cars: thumbCars.take(3).toList()),
-                const SizedBox(width: 6),
-                const Icon(Icons.chevron_right,
-                    size: 18, color: AppTheme.textTertiary),
-              ],
+                  const SizedBox(width: 12),
+                  _ThumbStack(cars: thumbCars.take(3).toList()),
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: AppTheme.textTertiary,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -101,7 +107,9 @@ class _ThumbStack extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (cars.isEmpty) return const SizedBox(width: _thumbSize, height: _thumbSize);
+    if (cars.isEmpty) {
+      return const SizedBox(width: _thumbSize, height: _thumbSize);
+    }
     return SizedBox(
       width: _thumbSize + (cars.length - 1) * _overlap,
       height: _thumbSize,
@@ -118,8 +126,11 @@ class _ThumbStack extends StatelessWidget {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: CarImage(car: cars[i],
-                      width: _thumbSize - 4, height: _thumbSize - 4),
+                  child: CarImage(
+                    car: cars[i],
+                    width: _thumbSize - 4,
+                    height: _thumbSize - 4,
+                  ),
                 ),
               ),
             ),

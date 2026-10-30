@@ -37,8 +37,8 @@ class _TimelineDraft {
     String date = '',
     this.confirmed = true,
     String note = '',
-  })  : dateCtrl = TextEditingController(text: date),
-        noteCtrl = TextEditingController(text: note);
+  }) : dateCtrl = TextEditingController(text: date),
+       noteCtrl = TextEditingController(text: note);
 
   String type;
   final TextEditingController dateCtrl;
@@ -75,8 +75,7 @@ class _EditScreenState extends State<EditScreen> {
     _nameCtrl = TextEditingController(text: car?.name ?? '');
     _brandCtrl = TextEditingController(text: car?.brand ?? '');
     _imageUrlCtrl = TextEditingController(text: car?.imageUrl ?? '');
-    _officialUrlCtrl =
-        TextEditingController(text: car?.officialUrl ?? '');
+    _officialUrlCtrl = TextEditingController(text: car?.officialUrl ?? '');
     _energyType = car?.energyType; // 已按三分类归一化（含旧 nev）
     _energySubType = car?.energySubType;
     _paramDrafts = {
@@ -111,7 +110,8 @@ class _EditScreenState extends State<EditScreen> {
 
   /// 保存时构建 params 覆盖：只含改动过的字段（数值非法返回错误信息）。
   String? _buildParamsChanges(Map<String, dynamic> changes) {
-    bool dirty(String key) => _paramDrafts[key]!.ctrl.text.trim() !=
+    bool dirty(String key) =>
+        _paramDrafts[key]!.ctrl.text.trim() !=
         _paramDrafts[key]!.initial.trim();
     final nowIso = AppClock.now().toIso8601String();
 
@@ -130,9 +130,7 @@ class _EditScreenState extends State<EditScreen> {
         continue;
       }
       final isNum = kNumericParamKeys.contains(key);
-      final num? v = isNum
-          ? double.tryParse(text)
-          : null;
+      final num? v = isNum ? double.tryParse(text) : null;
       if (isNum && v == null) {
         return '${kParamFieldLabels[key]} 应为数字，或留空清除';
       }
@@ -145,8 +143,7 @@ class _EditScreenState extends State<EditScreen> {
     }
 
     // 官网链接改动才提交（manual 优先；清空 = 手动置空）
-    if (_officialUrlCtrl.text.trim() !=
-        (widget.car?.officialUrl ?? '')) {
+    if (_officialUrlCtrl.text.trim() != (widget.car?.officialUrl ?? '')) {
       final urlText = _officialUrlCtrl.text.trim();
       params['official_url'] = {
         'value': urlText.isEmpty ? null : urlText,
@@ -182,10 +179,10 @@ class _EditScreenState extends State<EditScreen> {
     return switch (type) {
       'bev' => sub == 'fcev' ? '燃料电池' : '纯电动',
       'hybrid' => switch (sub) {
-          'phev' => '插电式混合动力',
-          'reev' || 'erev' => '增程式',
-          _ => '混合动力',
-        },
+        'phev' => '插电式混合动力',
+        'reev' || 'erev' => '增程式',
+        _ => '混合动力',
+      },
       'ice' => sub == 'hev' ? '油电混合' : '汽油',
       _ => null,
     };
@@ -195,9 +192,8 @@ class _EditScreenState extends State<EditScreen> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请填写车名')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('请填写车名')));
       return;
     }
     final dateFormatError = _timeline.any((t) {
@@ -205,9 +201,8 @@ class _EditScreenState extends State<EditScreen> {
       return text.isNotEmpty && parseDate(text) == null;
     });
     if (dateFormatError) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('日期格式应为 YYYY-MM-DD，或留空')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('日期格式应为 YYYY-MM-DD，或留空')));
       return;
     }
 
@@ -326,8 +321,7 @@ class _EditScreenState extends State<EditScreen> {
               child: Text(
                 '只保存改动过的字段；清空某字段 = 手动置空（显示"—"）。'
                 '手动值优先，刷新抓取数据时不被覆盖。',
-                style:
-                    TextStyle(color: AppTheme.textTertiary, fontSize: 12),
+                style: TextStyle(color: AppTheme.textTertiary, fontSize: 12),
               ),
             ),
             _buildEnergySelector(),
@@ -352,10 +346,14 @@ class _EditScreenState extends State<EditScreen> {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                onPressed: () => setState(() => _timeline.add(_TimelineDraft(
+                onPressed: () => setState(
+                  () => _timeline.add(
+                    _TimelineDraft(
                       type: LaunchStages.launchEvent,
                       date: formatDate(AppClock.now()) ?? '',
-                    ))),
+                    ),
+                  ),
+                ),
                 icon: const Icon(Icons.add, size: 18, color: AppTheme.accent),
                 label: const Text(
                   '添加节点',
@@ -383,8 +381,7 @@ class _EditScreenState extends State<EditScreen> {
       children: [
         const Text(
           '能源类型',
-          style: TextStyle(
-              color: AppTheme.textSecondary, fontSize: 13),
+          style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
         ),
         const SizedBox(height: 8),
         SegmentedButton<String?>(
@@ -401,8 +398,7 @@ class _EditScreenState extends State<EditScreen> {
             if (_energyType == null) {
               _energySubType = null;
             }
-            if (_energyType == 'bev' &&
-                _energySubType != 'fcev') {
+            if (_energyType == 'bev' && _energySubType != 'fcev') {
               _energySubType = null;
             }
             if (_energyType == 'hybrid' &&
@@ -430,8 +426,7 @@ class _EditScreenState extends State<EditScreen> {
                   label: Text(label),
                   selected: _energySubType == value,
                   showCheckmark: false,
-                  onSelected: (_) =>
-                      setState(() => _energySubType = value),
+                  onSelected: (_) => setState(() => _energySubType = value),
                 ),
             ],
           ),
@@ -479,8 +474,10 @@ class _EditScreenState extends State<EditScreen> {
                     for (final t in LaunchStages.order)
                       DropdownMenuItem(
                         value: t,
-                        child: Text(LaunchStages.typeLabel(t),
-                            style: const TextStyle(fontSize: 13.5)),
+                        child: Text(
+                          LaunchStages.typeLabel(t),
+                          style: const TextStyle(fontSize: 13.5),
+                        ),
                       ),
                   ],
                   onChanged: (v) =>
@@ -490,8 +487,11 @@ class _EditScreenState extends State<EditScreen> {
               IconButton(
                 tooltip: '删除节点',
                 onPressed: () => setState(() => _timeline.removeAt(index)),
-                icon: const Icon(Icons.delete_outline,
-                    size: 19, color: AppTheme.textSecondary),
+                icon: const Icon(
+                  Icons.delete_outline,
+                  size: 19,
+                  color: AppTheme.textSecondary,
+                ),
               ),
             ],
           ),
@@ -512,8 +512,11 @@ class _EditScreenState extends State<EditScreen> {
               IconButton(
                 tooltip: '选择日期',
                 onPressed: () => _pickDate(draft),
-                icon: const Icon(Icons.calendar_today_outlined,
-                    size: 17, color: AppTheme.accent),
+                icon: const Icon(
+                  Icons.calendar_today_outlined,
+                  size: 17,
+                  color: AppTheme.accent,
+                ),
               ),
             ],
           ),
@@ -527,11 +530,11 @@ class _EditScreenState extends State<EditScreen> {
                 style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
               ),
               subtitle: Text(
-                draft.confirmed
-                    ? '日期为官方明确给出'
-                    : '推测/未确认（显示"待确认"标签）',
-                style:
-                    const TextStyle(color: AppTheme.textTertiary, fontSize: 11),
+                draft.confirmed ? '日期为官方明确给出' : '推测/未确认（显示"待确认"标签）',
+                style: const TextStyle(
+                  color: AppTheme.textTertiary,
+                  fontSize: 11,
+                ),
               ),
               contentPadding: EdgeInsets.zero,
               dense: true,

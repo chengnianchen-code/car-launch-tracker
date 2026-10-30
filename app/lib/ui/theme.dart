@@ -48,15 +48,15 @@ class AppTheme {
 
   /// 阶段徽标颜色（iOS 系统色）。
   static Color stageColor(String? stage) => switch (stage) {
-        LaunchStages.miit => gray,
-        LaunchStages.officialImages => purple,
-        LaunchStages.teaser => blue,
-        LaunchStages.launchEvent => orange,
-        LaunchStages.presale => const Color(0xFFFF375F),
-        LaunchStages.listed => blue,
-        LaunchStages.onSale => green,
-        _ => gray,
-      };
+    LaunchStages.miit => gray,
+    LaunchStages.officialImages => purple,
+    LaunchStages.teaser => blue,
+    LaunchStages.launchEvent => orange,
+    LaunchStages.presale => const Color(0xFFFF375F),
+    LaunchStages.listed => blue,
+    LaunchStages.onSale => green,
+    _ => gray,
+  };
 
   /// 无图占位的渐变色对（按车 id 散列选取；深色系、低饱和）。
   static const _placeholderGradients = <List<Color>>[
@@ -100,11 +100,13 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: fam(const TextStyle(
-          color: textPrimary,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-        )),
+        titleTextStyle: fam(
+          const TextStyle(
+            color: textPrimary,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         iconTheme: const IconThemeData(color: textPrimary),
       ),
       dividerTheme: const DividerThemeData(color: border, thickness: 0.5),
@@ -116,8 +118,9 @@ class AppTheme {
     return base.copyWith(
       // 让所有主题文本样式都带上中文字体回退
       textTheme: base.textTheme.apply(fontFamilyFallback: fallback),
-      primaryTextTheme:
-          base.primaryTextTheme.apply(fontFamilyFallback: fallback),
+      primaryTextTheme: base.primaryTextTheme.apply(
+        fontFamilyFallback: fallback,
+      ),
       chipTheme: base.chipTheme.copyWith(
         backgroundColor: surfaceHi,
         selectedColor: accent.withValues(alpha: 0.24),
@@ -132,8 +135,10 @@ class AppTheme {
         hintStyle: fam(const TextStyle(color: textTertiary, fontSize: 14)),
         labelStyle: fam(const TextStyle(color: textSecondary, fontSize: 14)),
         helperStyle: fam(const TextStyle(color: textTertiary, fontSize: 11.5)),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 13,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: border),
@@ -149,7 +154,9 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: surfaceHi,
-        contentTextStyle: fam(const TextStyle(color: textPrimary, fontSize: 14)),
+        contentTextStyle: fam(
+          const TextStyle(color: textPrimary, fontSize: 14),
+        ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
@@ -160,13 +167,10 @@ class AppTheme {
               : textSecondary,
         ),
         trackColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? green
-              : surfaceHi,
+          (states) => states.contains(WidgetState.selected) ? green : surfaceHi,
         ),
       ),
-      progressIndicatorTheme:
-          const ProgressIndicatorThemeData(color: accent),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(color: accent),
     );
   }
 }

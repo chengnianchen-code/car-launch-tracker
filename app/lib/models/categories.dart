@@ -107,7 +107,8 @@ List<Car> sortForCategory(List<Car> cars, CarCategory category) {
   DateTime? latestDate(Car c) {
     DateTime? latest;
     for (final e in c.timeline) {
-      if (e.type == LaunchStages.listed && e.date != null &&
+      if (e.type == LaunchStages.listed &&
+          e.date != null &&
           (latest == null || e.date!.isAfter(latest))) {
         latest = e.date;
       }

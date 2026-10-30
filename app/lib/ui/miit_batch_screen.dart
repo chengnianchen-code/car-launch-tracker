@@ -5,11 +5,15 @@ import '../models/categories.dart';
 import 'app_scope.dart';
 import 'detail_screen.dart';
 import 'theme.dart';
+import 'widgets/entrance.dart';
 import 'widgets/miit_car_card.dart';
+import 'widgets/skeleton.dart';
 
 /// 某一批工信部公告的车辆列表：标题"第X批 · N 款"，
 /// 卡片 = 白底图位 + 名称（品牌+产品名称）+ 型号 + 生产企业 + 能源标识 +
 /// 有值的公告参数行；点进该车的工信部详情页。
+///
+/// 动画：加载中显示骨架卡片；首屏卡片自下而上依次淡入（见 EntranceItem）。
 class MiitBatchScreen extends StatefulWidget {
   const MiitBatchScreen({
     super.key,
@@ -29,6 +33,7 @@ class MiitBatchScreen extends StatefulWidget {
 class _MiitBatchScreenState extends State<MiitBatchScreen> {
   List<Car> _cars = const [];
   bool _loaded = false;
+  bool _loading = false;
 
   @override
   void didChangeDependencies() {
@@ -41,6 +46,7 @@ class _MiitBatchScreenState extends State<MiitBatchScreen> {
 
   Future<void> _load() async {
     final repository = AppScope.of(context).repository;
+    setState(() => _loading = true);
     final result = await repository.load(refreshFromRemote: false);
     if (!mounted) return;
     final inBatch = result.cars
@@ -50,13 +56,18 @@ class _MiitBatchScreenState extends State<MiitBatchScreen> {
       final c = a.name.compareTo(b.name);
       return c != 0 ? c : a.id.compareTo(b.id);
     });
-    setState(() => _cars = inBatch);
+    setState(() {
+      _loading = false;
+      _cars = inBatch;
+    });
   }
 
   void _openDetail(Car car) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => DetailScreen(car: car, miitBatches: widget.miitBatches),
-    ));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DetailScreen(car: car, miitBatches: widget.miitBatches),
+      ),
+    );
   }
 
   @override
@@ -65,12 +76,13 @@ class _MiitBatchScreenState extends State<MiitBatchScreen> {
       appBar: AppBar(
         title: Text('第${widget.batch.batch}批 · ${_cars.length} 款'),
       ),
-      body: _cars.isEmpty
+      body: _loading
+          ? const SkeletonCarList()
+          : _cars.isEmpty
           ? const Center(
               child: Text(
                 '该批次暂无车辆',
-                style:
-                    TextStyle(color: AppTheme.textTertiary, fontSize: 13),
+                style: TextStyle(color: AppTheme.textTertiary, fontSize: 13),
               ),
             )
           : ListView.builder(
@@ -78,9 +90,10 @@ class _MiitBatchScreenState extends State<MiitBatchScreen> {
               itemCount: _cars.length,
               itemBuilder: (context, i) {
                 final car = _cars[i];
-                return MiitCarCard(
-                  car: car,
-                  onTap: () => _openDetail(car),
+                // 首屏卡片自下而上依次淡入（前 8 张）
+                return EntranceItem(
+                  index: i,
+                  child: MiitCarCard(car: car, onTap: () => _openDetail(car)),
                 );
               },
             ),

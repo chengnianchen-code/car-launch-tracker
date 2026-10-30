@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 
 import '../models/car.dart';
@@ -7,12 +8,18 @@ import 'detail_screen.dart';
 import 'miit_batch_screen.dart';
 import 'theme.dart';
 import 'widgets/car_list_card.dart';
+import 'widgets/entrance.dart';
+import 'widgets/pressable_scale.dart';
+import 'widgets/skeleton.dart';
 
 /// 分类列表页：标题为分类名+数量；车型卡片完全展开、纵向列表；
 /// 顶部有简单搜索框；排序按分类规则（见 lib/models/categories.dart）。
 ///
 /// "工信部"分类特殊：先展示批次列表页（最近 10 批，大圆角行），
-/// 点进某批才是该批车辆列表（见 MiitBatchScreen）。
+/// 点进某批才是该批车辆列表（见 MiitBatchScreen，CupertinoPageRoute
+/// 平滑过渡）。
+///
+/// 动画：加载中显示骨架卡片；首屏卡片自下而上依次淡入（见 EntranceItem）。
 class CategoryScreen extends StatefulWidget {
   const CategoryScreen({super.key, required this.category});
 
@@ -27,6 +34,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
   List<Car> _all = const [];
   List<MiitBatch> _batches = const [];
   bool _loaded = false;
+  bool _loading = false;
 
   @override
   void didChangeDependencies() {
@@ -48,12 +56,14 @@ class _CategoryScreenState extends State<CategoryScreen> {
 
   Future<void> _load() async {
     final repository = AppScope.of(context).repository;
+    setState(() => _loading = true);
     final result = await repository.load(refreshFromRemote: false);
     if (!mounted) return;
     final inCategory = result.cars
         .where((c) => categoryOf(c)?.id == widget.category.id)
         .toList();
     setState(() {
+      _loading = false;
       _batches = result.miitBatches;
       _all = sortForCategory(inCategory, widget.category);
     });
@@ -67,18 +77,23 @@ class _CategoryScreenState extends State<CategoryScreen> {
 
   void _openDetail(Car car) {
     Navigator.of(context)
-        .push(MaterialPageRoute<void>(
-          builder: (_) => DetailScreen(car: car, miitBatches: _batches),
-        ))
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) => DetailScreen(car: car, miitBatches: _batches),
+          ),
+        )
         .then((_) => _load());
   }
 
+  /// 批次列表 → 该批车辆列表：iOS 平滑过渡（右滑返回手势）。
   void _openBatch(MiitBatch batch) {
     Navigator.of(context)
-        .push(MaterialPageRoute<void>(
-          builder: (_) =>
-              MiitBatchScreen(batch: batch, miitBatches: _batches),
-        ))
+        .push(
+          CupertinoPageRoute<void>(
+            builder: (_) =>
+                MiitBatchScreen(batch: batch, miitBatches: _batches),
+          ),
+        )
         .then((_) => _load());
   }
 
@@ -89,14 +104,14 @@ class _CategoryScreenState extends State<CategoryScreen> {
     final cars = keyword.isEmpty
         ? _all
         : _all
-            .where((c) =>
-                c.name.contains(keyword) ||
-                (c.brand ?? '').contains(keyword))
-            .toList();
+              .where(
+                (c) =>
+                    c.name.contains(keyword) ||
+                    (c.brand ?? '').contains(keyword),
+              )
+              .toList();
     return Scaffold(
-      appBar: AppBar(
-        title: Text('${widget.category.name} · ${cars.length}辆'),
-      ),
+      appBar: AppBar(title: Text('${widget.category.name} · ${cars.length}辆')),
       body: Column(
         children: [
           Padding(
@@ -106,28 +121,38 @@ class _CategoryScreenState extends State<CategoryScreen> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 hintText: '搜索 ${widget.category.name} 里的车',
-                prefixIcon: const Icon(Icons.search,
-                    size: 19, color: AppTheme.textTertiary),
+                prefixIcon: const Icon(
+                  Icons.search,
+                  size: 19,
+                  color: AppTheme.textTertiary,
+                ),
                 isDense: true,
                 suffixIcon: keyword.isEmpty
                     ? null
                     : IconButton(
                         tooltip: '清空',
-                        icon: const Icon(Icons.close,
-                            size: 17, color: AppTheme.textTertiary),
-                        onPressed: () =>
-                            setState(() => _searchCtrl.clear()),
+                        icon: const Icon(
+                          Icons.close,
+                          size: 17,
+                          color: AppTheme.textTertiary,
+                        ),
+                        onPressed: () => setState(() => _searchCtrl.clear()),
                       ),
               ),
             ),
           ),
           Expanded(
-            child: cars.isEmpty
+            child: _loading
+                // 加载中：骨架卡片，不显示 0/空白
+                ? const SkeletonCarList()
+                : cars.isEmpty
                 ? Center(
                     child: Text(
                       keyword.isEmpty ? '该分类暂无车辆' : '没有匹配的车辆',
                       style: const TextStyle(
-                          color: AppTheme.textTertiary, fontSize: 13),
+                        color: AppTheme.textTertiary,
+                        fontSize: 13,
+                      ),
                     ),
                   )
                 : ListView.builder(
@@ -135,9 +160,13 @@ class _CategoryScreenState extends State<CategoryScreen> {
                     itemCount: cars.length,
                     itemBuilder: (context, i) {
                       final car = cars[i];
-                      return CarListCard(
-                        car: car,
-                        onTap: () => _openDetail(car),
+                      // 首屏卡片自下而上依次淡入（前 8 张）
+                      return EntranceItem(
+                        index: i,
+                        child: CarListCard(
+                          car: car,
+                          onTap: () => _openDetail(car),
+                        ),
                       );
                     },
                   ),
@@ -151,15 +180,14 @@ class _CategoryScreenState extends State<CategoryScreen> {
   Widget _buildMiitBatches() {
     final batches = _batches.take(10).toList();
     return Scaffold(
-      appBar: AppBar(
-        title: Text('工信部 · ${batches.length}批'),
-      ),
-      body: batches.isEmpty
+      appBar: AppBar(title: Text('工信部 · ${batches.length}批')),
+      body: _loading
+          ? const SkeletonBatchRows()
+          : batches.isEmpty
           ? const Center(
               child: Text(
                 '暂无工信部公告批次',
-                style:
-                    TextStyle(color: AppTheme.textTertiary, fontSize: 13),
+                style: TextStyle(color: AppTheme.textTertiary, fontSize: 13),
               ),
             )
           : ListView.builder(
@@ -167,9 +195,9 @@ class _CategoryScreenState extends State<CategoryScreen> {
               itemCount: batches.length,
               itemBuilder: (context, i) {
                 final b = batches[i];
-                return _MiitBatchRow(
-                  batch: b,
-                  onTap: () => _openBatch(b),
+                return EntranceItem(
+                  index: i,
+                  child: _MiitBatchRow(batch: b, onTap: () => _openBatch(b)),
                 );
               },
             ),
@@ -193,55 +221,63 @@ class _MiitBatchRow extends StatelessWidget {
         : (batch.fetchedAt ?? '').substring(0, 10);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      child: Material(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          onTap: onTap,
+      child: PressableScale(
+        child: Material(
+          color: AppTheme.surface,
           borderRadius: BorderRadius.circular(20),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: const BoxDecoration(
-                    color: Color(0x338E8E93),
-                    shape: BoxShape.circle,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: const BoxDecoration(
+                      color: Color(0x338E8E93),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.assignment_outlined,
+                      size: 17,
+                      color: AppTheme.gray,
+                    ),
                   ),
-                  child: const Icon(Icons.assignment_outlined,
-                      size: 17, color: AppTheme.gray),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '第${batch.batch}批 · $dateText · ${batch.count} 款',
-                        style: const TextStyle(
-                          color: AppTheme.textPrimary,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      if (batch.truncated) ...[
-                        const SizedBox(height: 3),
-                        const Text(
-                          '仅显示前 40 款乘用车',
-                          style: TextStyle(
-                            color: AppTheme.textTertiary,
-                            fontSize: 11.5,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '第${batch.batch}批 · $dateText · ${batch.count} 款',
+                          style: const TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
+                        if (batch.truncated) ...[
+                          const SizedBox(height: 3),
+                          const Text(
+                            '仅显示前 40 款乘用车',
+                            style: TextStyle(
+                              color: AppTheme.textTertiary,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                const Icon(Icons.chevron_right,
-                    size: 18, color: AppTheme.textTertiary),
-              ],
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: AppTheme.textTertiary,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

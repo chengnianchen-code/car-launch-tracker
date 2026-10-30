@@ -1,4 +1,6 @@
+import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app_clock.dart';
 import '../models/car.dart';
@@ -13,6 +15,7 @@ import 'settings_screen.dart';
 import 'theme.dart';
 import 'widgets/calendar.dart';
 import 'widgets/category_card.dart';
+import 'widgets/skeleton.dart';
 
 /// 首页：苹果日历卡片（月视图 + 当天节点列表） + 三大分类入口。
 class HomeScreen extends StatefulWidget {
@@ -24,7 +27,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   CarLoadResult? _result;
-  bool _loading = false;
   DateTime? _selectedDate;
 
   DateTime get _today => AppClock.now();
@@ -48,46 +50,52 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _refresh() async {
     final repository = AppScope.of(context).repository;
-    setState(() => _loading = true);
     final result = await repository.load();
     if (!mounted) return;
-    setState(() {
-      _result = result;
-      _loading = false;
-    });
+    setState(() => _result = result);
+  }
+
+  /// 下拉刷新（iOS 风格 CupertinoSliverRefreshControl）回调：
+  /// 刷新完成后轻震动反馈。
+  Future<void> _refreshWithHaptic() async {
+    await _refresh();
+    if (!mounted) return;
+    HapticFeedback.lightImpact();
   }
 
   void _openDetail(Car car) {
     Navigator.of(context)
-        .push(MaterialPageRoute<void>(
-          builder: (_) => DetailScreen(
-            car: car,
-            miitBatches: _result?.miitBatches ?? const [],
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) => DetailScreen(
+              car: car,
+              miitBatches: _result?.miitBatches ?? const [],
+            ),
           ),
-        ))
+        )
         .then((_) => _refresh()); // 详情页编辑后回来自动刷新
   }
 
   void _openCategory(CarCategory category) {
     Navigator.of(context)
-        .push(MaterialPageRoute<void>(
-          builder: (_) => CategoryScreen(category: category),
-        ))
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) => CategoryScreen(category: category),
+          ),
+        )
         .then((_) => _refresh());
   }
 
   void _openEdit() async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(builder: (_) => const EditScreen()),
-    );
+    final saved = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute<bool>(builder: (_) => const EditScreen()));
     if (saved == true && mounted) _refresh();
   }
 
   void _openSettings() {
     Navigator.of(context)
-        .push(MaterialPageRoute<void>(
-          builder: (_) => const SettingsScreen(),
-        ))
+        .push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()))
         .then((_) => _refresh());
   }
 
@@ -117,38 +125,49 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        color: AppTheme.accent,
-        backgroundColor: AppTheme.surfaceHi,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics()),
-          padding: const EdgeInsets.only(top: 4, bottom: 24),
-          children: [
-            _buildStatusLine(result),
-            const SizedBox(height: 10),
-            LaunchCalendarCard(
-              eventDates: eventDates,
-              initialMonth: today,
-              selectedDate: selected,
-              today: today,
-              dayCars: dayCars,
-              loading: !loaded && _loading,
-              onSelectDate: (d) => setState(() => _selectedDate = d),
-              onTapCar: _openDetail,
-            ),
-            const SizedBox(height: 16),
-            _buildCategoryEntries(cars, loaded),
-          ],
+      body: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
         ),
+        slivers: [
+          // iOS 风格下拉刷新（替代 RefreshIndicator），完成时轻震动
+          CupertinoSliverRefreshControl(onRefresh: _refreshWithHaptic),
+          SliverPadding(
+            padding: const EdgeInsets.only(top: 4, bottom: 24),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                _buildStatusLine(result),
+                const SizedBox(height: 10),
+                if (loaded)
+                  LaunchCalendarCard(
+                    eventDates: eventDates,
+                    initialMonth: today,
+                    selectedDate: selected,
+                    today: today,
+                    dayCars: dayCars,
+                    onSelectDate: (d) => setState(() => _selectedDate = d),
+                    onTapCar: _openDetail,
+                  )
+                else
+                  // 加载中：骨架日历卡（不显示 0/空白）
+                  const SkeletonCalendarCard(),
+                const SizedBox(height: 16),
+                if (loaded)
+                  _buildCategoryEntries(cars)
+                else
+                  // 加载中：骨架分类入口行
+                  const SkeletonCategoryRows(),
+              ]),
+            ),
+          ),
+        ],
       ),
     );
   }
 
   /// 三大分类入口：三张等高的一行卡片（图标+名称+数量+重叠缩略图+箭头），
-  /// 纵向排列。加载中数量显示"…"，不显示"0 辆"。
-  Widget _buildCategoryEntries(List<Car> cars, bool loaded) {
+  /// 纵向排列。
+  Widget _buildCategoryEntries(List<Car> cars) {
     final byCategory = <String, List<Car>>{};
     for (final car in cars) {
       final cat = categoryOf(car);
@@ -161,7 +180,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         children: [
           for (final cat in carCategories) ...[
-            _categoryRow(cat, byCategory[cat.id] ?? const [], loaded),
+            _categoryRow(cat, byCategory[cat.id] ?? const []),
             if (cat.id != carCategories.last.id) const SizedBox(height: 12),
           ],
         ],
@@ -169,11 +188,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _categoryRow(CarCategory category, List<Car> cars, bool loaded) {
+  Widget _categoryRow(CarCategory category, List<Car> cars) {
     final sorted = sortForCategory(cars, category);
     return CategoryCard(
       category: category,
-      count: loaded ? sorted.length : null,
+      count: sorted.length,
       thumbCars: _thumbCars(sorted),
       onTap: () => _openCategory(category),
     );

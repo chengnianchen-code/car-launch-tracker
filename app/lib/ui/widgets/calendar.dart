@@ -4,6 +4,7 @@ import '../../models/car.dart';
 import '../../models/stage.dart';
 import '../theme.dart';
 import 'car_image.dart';
+import 'pressable_scale.dart';
 
 bool _sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
@@ -14,6 +15,9 @@ bool _sameDay(DateTime a, DateTime b) =>
 ///
 /// 视觉：今天 = Apple 红 #FF3B30 实心圆 + 白字；有事件的日期下方一个小圆点；
 /// 选中日期 = 深灰圆底。
+///
+/// 动画：左右滑动或点箭头切月时月份网格横向滑动过渡；
+/// 选中日期变化时选中圆底轻微弹跳（1→1.15→1）。
 class LaunchCalendarCard extends StatefulWidget {
   const LaunchCalendarCard({
     super.key,
@@ -24,7 +28,6 @@ class LaunchCalendarCard extends StatefulWidget {
     required this.dayCars,
     required this.onSelectDate,
     required this.onTapCar,
-    this.loading = false,
   });
 
   /// date('YYYY-MM-DD') 集合（有节点的日期）。
@@ -42,15 +45,15 @@ class LaunchCalendarCard extends StatefulWidget {
   final ValueChanged<DateTime> onSelectDate;
   final ValueChanged<Car> onTapCar;
 
-  /// 数据加载中：当天列表区显示"加载中…"而不是"当天没有新车节点"。
-  final bool loading;
-
   @override
   State<LaunchCalendarCard> createState() => _LaunchCalendarCardState();
 }
 
 class _LaunchCalendarCardState extends State<LaunchCalendarCard> {
   late DateTime _month;
+
+  /// 本次切月方向（-1 上月 / +1 下月），决定滑动进入方向。
+  int _slideDir = 1;
 
   @override
   void initState() {
@@ -60,8 +63,19 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard> {
 
   void _changeMonth(int delta) {
     setState(() {
+      _slideDir = delta.sign;
       _month = DateTime(_month.year, _month.month + delta);
     });
+  }
+
+  void _onSwipe(DragEndDetails details) {
+    final v = details.primaryVelocity ?? 0;
+    // 左滑 → 下月，右滑 → 上月（速度不足时不切，避免误触）
+    if (v < -250) {
+      _changeMonth(1);
+    } else if (v > 250) {
+      _changeMonth(-1);
+    }
   }
 
   @override
@@ -85,9 +99,31 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard> {
               padding: EdgeInsets.symmetric(horizontal: 10),
               child: _WeekdayRow(),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: _buildGrid(),
+            // 月份网格：左右滑动（横向手势）或点箭头切月，横向滑动过渡
+            GestureDetector(
+              onHorizontalDragEnd: _onSwipe,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) {
+                    final offset = Tween<Offset>(
+                      begin: Offset(_slideDir * 0.25, 0),
+                      end: Offset.zero,
+                    ).animate(animation);
+                    return FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(position: offset, child: child),
+                    );
+                  },
+                  child: KeyedSubtree(
+                    key: ValueKey('${_month.year}-${_month.month}'),
+                    child: _buildGrid(),
+                  ),
+                ),
+              ),
             ),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
@@ -134,8 +170,7 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard> {
                       ? const SizedBox(height: 44)
                       : _DayCell(
                           date: day,
-                          hasEvent: widget.eventDates
-                              .contains(formatDate(day)),
+                          hasEvent: widget.eventDates.contains(formatDate(day)),
                           isToday: _sameDay(day, widget.today),
                           isSelected: _sameDay(day, widget.selectedDate),
                           onTap: () => widget.onSelectDate(day),
@@ -168,17 +203,14 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard> {
               Text(
                 '${dayCars.length}辆',
                 style: const TextStyle(
-                    color: AppTheme.textTertiary, fontSize: 12),
+                  color: AppTheme.textTertiary,
+                  fontSize: 12,
+                ),
               ),
           ],
         ),
         const SizedBox(height: 8),
-        if (widget.loading)
-          const Text(
-            '加载中…',
-            style: TextStyle(color: AppTheme.textTertiary, fontSize: 13),
-          )
-        else if (dayCars.isEmpty)
+        if (dayCars.isEmpty)
           const Text(
             '当天没有新车节点',
             style: TextStyle(color: AppTheme.textTertiary, fontSize: 13),
@@ -191,8 +223,10 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard> {
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               '还有 ${dayCars.length - maxShow} 辆…',
-              style:
-                  const TextStyle(color: AppTheme.textTertiary, fontSize: 11.5),
+              style: const TextStyle(
+                color: AppTheme.textTertiary,
+                fontSize: 11.5,
+              ),
             ),
           ),
       ],
@@ -254,8 +288,10 @@ class _WeekdayRow extends StatelessWidget {
             child: Text(
               w,
               textAlign: TextAlign.center,
-              style:
-                  const TextStyle(color: AppTheme.textTertiary, fontSize: 11),
+              style: const TextStyle(
+                color: AppTheme.textTertiary,
+                fontSize: 11,
+              ),
             ),
           ),
       ],
@@ -263,7 +299,7 @@ class _WeekdayRow extends StatelessWidget {
   }
 }
 
-class _DayCell extends StatelessWidget {
+class _DayCell extends StatefulWidget {
   const _DayCell({
     required this.date,
     required this.hasEvent,
@@ -279,7 +315,52 @@ class _DayCell extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_DayCell> createState() => _DayCellState();
+}
+
+class _DayCellState extends State<_DayCell>
+    with SingleTickerProviderStateMixin {
+  /// 选中弹跳：选中状态由 false → true 时播 1→1.15→1。
+  late final AnimationController _bounce = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+  );
+
+  late final Animation<double> _scale = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.0,
+        end: 1.15,
+      ).chain(CurveTween(curve: Curves.easeOut)),
+      weight: 50,
+    ),
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.15,
+        end: 1.0,
+      ).chain(CurveTween(curve: Curves.easeIn)),
+      weight: 50,
+    ),
+  ]).animate(_bounce);
+
+  @override
+  void didUpdateWidget(_DayCell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isSelected && widget.isSelected) {
+      _bounce.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _bounce.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final isToday = widget.isToday;
+    final isSelected = widget.isSelected;
     // 今天：红色实心圆 + 白字；选中：深灰圆底；其余透明。
     final Color? circleColor;
     final Color textColor;
@@ -294,35 +375,39 @@ class _DayCell extends StatelessWidget {
       textColor = AppTheme.textPrimary;
     }
     return InkWell(
-      onTap: onTap,
+      onTap: widget.onTap,
       customBorder: const CircleBorder(),
       child: SizedBox(
         height: 44,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 30,
-              height: 30,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: circleColor,
-              ),
-              child: Text(
-                '${date.day}',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight:
-                      isToday || isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: textColor,
+            ScaleTransition(
+              scale: _scale,
+              child: Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: circleColor,
+                ),
+                child: Text(
+                  '${widget.date.day}',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: isToday || isSelected
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color: textColor,
+                  ),
                 ),
               ),
             ),
             const SizedBox(height: 2),
             SizedBox(
               height: 5,
-              child: hasEvent
+              child: widget.hasEvent
                   ? Container(
                       key: const Key('cal-event-dot'),
                       width: 4.5,
@@ -359,40 +444,51 @@ class DayCarTile extends StatelessWidget {
       for (final t in LaunchStages.order)
         if (types.contains(t)) LaunchStages.typeLabel(t),
     ].join(' · ');
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: CarImage(car: car, width: 40, height: 40),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                car.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppTheme.textPrimary,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
+    return PressableScale(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              // Hero 共享元素：点当天车辆行 → 详情页大图过渡
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Hero(
+                  tag: 'car-photo-${car.id}',
+                  child: CarImage(car: car, width: 40, height: 40),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              labels,
-              style: const TextStyle(
-                  color: AppTheme.textSecondary, fontSize: 12),
-            ),
-            const SizedBox(width: 2),
-            const Icon(Icons.chevron_right,
-                size: 16, color: AppTheme.textTertiary),
-          ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  car.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppTheme.textPrimary,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                labels,
+                style: const TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(width: 2),
+              const Icon(
+                Icons.chevron_right,
+                size: 16,
+                color: AppTheme.textTertiary,
+              ),
+            ],
+          ),
         ),
       ),
     );

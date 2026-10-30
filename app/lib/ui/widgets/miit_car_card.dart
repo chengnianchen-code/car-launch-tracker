@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import '../../models/car.dart';
 import '../theme.dart';
 import 'car_image.dart';
+import 'pressable_scale.dart';
 import 'tags.dart';
 
 /// 工信部批次内车辆卡片：白底图位（photo_url 为 null 用占位图）→
 /// 名称（品牌 + 产品名称）→ 型号 + 生产企业 + 能源标识 →
 /// 有值的公告参数行（没有的行不显示）。
+/// 交互：PressableScale 按压缩放；车图 Hero 共享元素进详情页。
 class MiitCarCard extends StatelessWidget {
   const MiitCarCard({super.key, required this.car, this.onTap});
 
@@ -43,78 +45,80 @@ class MiitCarCard extends StatelessWidget {
     final lines = paramLines(car);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-      child: Material(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(24),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 白底图位：photo_url 为 null 用占位图（BoxFit.contain + 浅色底）
-              AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Hero(
-                  tag: 'car-image-${car.id}',
-                  child: CarImage(car: car, url: miit?.photoUrl),
+      child: PressableScale(
+        child: Material(
+          color: AppTheme.surface,
+          borderRadius: BorderRadius.circular(24),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 白底图位：photo_url 为 null 用占位图（BoxFit.contain + 浅色底）
+                AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Hero(
+                    tag: 'car-photo-${car.id}',
+                    child: CarImage(car: car, url: miit?.photoUrl),
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            displayName(car),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.textPrimary,
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w700,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              displayName(car),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppTheme.textPrimary,
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        EnergyBadge(
+                          const SizedBox(width: 8),
+                          EnergyBadge(
                             energyType: car.energyType,
-                            subType: car.energySubType),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      [
-                        if (miit?.modelCode != null)
-                          '型号 ${miit!.modelCode}',
-                        if (miit?.company != null) miit!.company!,
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppTheme.textSecondary,
-                        fontSize: 12,
+                            subType: car.energySubType,
+                          ),
+                        ],
                       ),
-                    ),
-                    for (final (label, value) in lines) ...[
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       Text(
-                        '$label $value',
+                        [
+                          if (miit?.modelCode != null) '型号 ${miit!.modelCode}',
+                          if (miit?.company != null) miit!.company!,
+                        ].join(' · '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: AppTheme.textSecondary,
-                          fontSize: 12.5,
+                          fontSize: 12,
                         ),
                       ),
+                      for (final (label, value) in lines) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          '$label $value',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppTheme.textSecondary,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

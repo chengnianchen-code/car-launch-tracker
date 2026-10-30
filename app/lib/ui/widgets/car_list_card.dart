@@ -7,6 +7,7 @@ import '../../models/stage.dart';
 import '../app_scope.dart';
 import '../theme.dart';
 import 'car_image.dart';
+import 'pressable_scale.dart';
 import 'tags.dart';
 
 /// 分类列表页的展开车型卡片（不层叠、完全展开），按分类展示：
@@ -15,6 +16,7 @@ import 'tags.dart';
 ///   点击浏览器打开 source_url；没有任何三类事件显示"发布会时间待公布"）；
 /// - 已上市：车图 → 车名 + 能源徽标 + 阶段 → 参数精简行。
 /// 车图统一 BoxFit.contain + 浅色底，不裁切。
+/// 交互：PressableScale 按压缩放；车图 Hero 共享元素进详情页。
 class CarListCard extends StatelessWidget {
   const CarListCard({super.key, required this.car, this.onTap});
 
@@ -26,43 +28,45 @@ class CarListCard extends StatelessWidget {
     final cat = categoryOf(car)?.id;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-      child: Material(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(24),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Hero(
-                  tag: 'car-image-${car.id}',
-                  child: CarImage(car: car),
+      child: PressableScale(
+        child: Material(
+          color: AppTheme.surface,
+          borderRadius: BorderRadius.circular(24),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Hero(
+                    tag: 'car-photo-${car.id}',
+                    child: CarImage(car: car),
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _nameRow(cat),
-                    const SizedBox(height: 8),
-                    Text(
-                      paramsSummary(car),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppTheme.textSecondary,
-                        fontSize: 12.5,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _nameRow(cat),
+                      const SizedBox(height: 8),
+                      Text(
+                        paramsSummary(car),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 12.5,
+                        ),
                       ),
-                    ),
-                    if (cat == 'pending') _buildPendingEvents(),
-                  ],
+                      if (cat == 'pending') _buildPendingEvents(),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -109,9 +113,7 @@ class CarListCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Column(
-        children: [
-          for (final e in events) _LaunchEventRow(event: e),
-        ],
+        children: [for (final e in events) _LaunchEventRow(event: e)],
       ),
     );
   }
@@ -164,17 +166,18 @@ class _LaunchEventRow extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: url == null
-                      ? AppTheme.textTertiary
-                      : AppTheme.blue,
+                  color: url == null ? AppTheme.textTertiary : AppTheme.blue,
                   fontSize: 12,
                 ),
               ),
             ),
             if (url != null) ...[
               const SizedBox(width: 4),
-              const Icon(Icons.open_in_new,
-                  size: 12, color: AppTheme.textTertiary),
+              const Icon(
+                Icons.open_in_new,
+                size: 12,
+                color: AppTheme.textTertiary,
+              ),
             ],
           ],
         ),

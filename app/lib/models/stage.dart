@@ -31,47 +31,47 @@ class LaunchStages {
 
   /// 节点类型中文名。
   static String typeLabel(String type) => switch (type) {
-        miit => '工信部申报/公告',
-        officialImages => '官图/曝光',
-        teaser => '预热',
-        launchEvent => '发布会',
-        presale => '预售',
-        listed => '上市',
-        onSale => '开售/交付',
-        _ => type,
-      };
+    miit => '工信部申报/公告',
+    officialImages => '官图/曝光',
+    teaser => '预热',
+    launchEvent => '发布会',
+    presale => '预售',
+    listed => '上市',
+    onSale => '开售/交付',
+    _ => type,
+  };
 
   /// 阶段徽标中文名。
   static String stageLabel(String type) => switch (type) {
-        miit => '已上工信部',
-        officialImages => '官图发布',
-        teaser => '预热中',
-        launchEvent => '发布会',
-        presale => '预售中',
-        listed => '已上市',
-        onSale => '已开售',
-        _ => type,
-      };
+    miit => '已上工信部',
+    officialImages => '官图发布',
+    teaser => '预热中',
+    launchEvent => '发布会',
+    presale => '预售中',
+    listed => '已上市',
+    onSale => '已开售',
+    _ => type,
+  };
 
   /// 来源 id → 中文名。
   static String sourceName(String id) => switch (id) {
-        'miit' => '工信部',
-        'autohome' => '汽车之家',
-        'autohome_upcoming' => '汽车之家即将上市',
-        'autohome_params' => '汽车之家参数配置',
-        'dongchedi' => '懂车帝',
-        'wikidata' => 'Wikidata',
-        'manual' => '手动',
-        _ => id,
-      };
+    'miit' => '工信部',
+    'autohome' => '汽车之家',
+    'autohome_upcoming' => '汽车之家即将上市',
+    'autohome_params' => '汽车之家参数配置',
+    'dongchedi' => '懂车帝',
+    'wikidata' => 'Wikidata',
+    'manual' => '手动',
+    _ => id,
+  };
 
   /// 发布会三类（event_kind）中文名。
   static String eventKindLabel(String kind) => switch (kind) {
-        'presale_event' => '预售发布会',
-        'tech_event' => '技术发布会',
-        'launch_event_conf' => '上市发布会',
-        _ => kind,
-      };
+    'presale_event' => '预售发布会',
+    'tech_event' => '技术发布会',
+    'launch_event_conf' => '上市发布会',
+    _ => kind,
+  };
 }
 
 /// 从 date_text 解析"年月"（如 "2026年09月 · 将于9月上市" → 2026年9月）。
@@ -123,11 +123,14 @@ bool isHappened(TimelineEvent e, DateTime today) {
 /// 3. 无节点 → null。
 String? computeStage(List<TimelineEvent> timeline, DateTime today) {
   if (timeline.isEmpty) return null;
-  final happened =
-      timeline.where((e) => isHappened(e, today)).toList(growable: false);
+  final happened = timeline
+      .where((e) => isHappened(e, today))
+      .toList(growable: false);
   if (happened.isNotEmpty) {
-    happened.sort((a, b) =>
-        LaunchStages.indexOf(a.type).compareTo(LaunchStages.indexOf(b.type)));
+    happened.sort(
+      (a, b) =>
+          LaunchStages.indexOf(a.type).compareTo(LaunchStages.indexOf(b.type)),
+    );
     return happened.last.type;
   }
   final future = _earliestFuture(timeline, today);
@@ -137,14 +140,14 @@ String? computeStage(List<TimelineEvent> timeline, DateTime today) {
 
 /// 未来的前一合理状态（PRE_STAGE）。
 String? _preStage(String type) => switch (type) {
-      LaunchStages.onSale => LaunchStages.listed,
-      LaunchStages.listed => LaunchStages.teaser,
-      LaunchStages.presale => LaunchStages.launchEvent,
-      LaunchStages.launchEvent => LaunchStages.teaser,
-      LaunchStages.teaser => LaunchStages.officialImages,
-      LaunchStages.officialImages => LaunchStages.miit,
-      _ => null,
-    };
+  LaunchStages.onSale => LaunchStages.listed,
+  LaunchStages.listed => LaunchStages.teaser,
+  LaunchStages.presale => LaunchStages.launchEvent,
+  LaunchStages.launchEvent => LaunchStages.teaser,
+  LaunchStages.teaser => LaunchStages.officialImages,
+  LaunchStages.officialImages => LaunchStages.miit,
+  _ => null,
+};
 
 /// 日期最早的未来节点（date=null 的未来节点排最后）；没有则 null。
 TimelineEvent? _earliestFuture(List<TimelineEvent> timeline, DateTime today) {
@@ -152,8 +155,7 @@ TimelineEvent? _earliestFuture(List<TimelineEvent> timeline, DateTime today) {
       .where((e) => !isHappened(e, today))
       .toList(growable: false);
   if (futures.isEmpty) return null;
-  final dated =
-      futures.where((e) => e.date != null).toList(growable: false);
+  final dated = futures.where((e) => e.date != null).toList(growable: false);
   if (dated.isEmpty) return futures.first;
   dated.sort((a, b) => a.date!.compareTo(b.date!));
   return dated.first;

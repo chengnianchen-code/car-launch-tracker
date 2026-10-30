@@ -17,7 +17,9 @@ class StageBadge extends StatelessWidget {
     final label = stage == null ? '阶段未知' : LaunchStages.stageLabel(stage!);
     return Container(
       padding: EdgeInsets.symmetric(
-          horizontal: small ? 6 : 8, vertical: small ? 1.5 : 2.5),
+        horizontal: small ? 6 : 8,
+        vertical: small ? 1.5 : 2.5,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(999),
@@ -140,8 +142,9 @@ class UnconfirmedTag extends StatelessWidget {
         color: const Color(0xFFFFD60A).withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
-            color: const Color(0xFFFFD60A).withValues(alpha: 0.4),
-            width: 0.8),
+          color: const Color(0xFFFFD60A).withValues(alpha: 0.4),
+          width: 0.8,
+        ),
       ),
       child: const Text(
         '待确认',

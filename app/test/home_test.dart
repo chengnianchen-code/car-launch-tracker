@@ -21,6 +21,7 @@ import 'package:car_launch_tracker/ui/category_screen.dart';
 import 'package:car_launch_tracker/ui/theme.dart';
 import 'package:car_launch_tracker/ui/widgets/calendar.dart';
 import 'package:car_launch_tracker/ui/widgets/category_card.dart';
+import 'package:car_launch_tracker/ui/widgets/skeleton.dart';
 
 /// 1x1 透明 PNG（避免网络图片，测试只看布局与交互）。
 final Uint8List kTinyPng = Uint8List.fromList([
@@ -120,20 +121,27 @@ void main() {
     expect(find.textContaining('已连接数据源'), findsOneWidget);
   });
 
-  testWidgets('加载中显示"…"而非"0 辆"；完成后数量与 categoryOf 统计一致且 >0',
+  testWidgets('加载中显示骨架卡片（非 0/空白）；完成后数量与 categoryOf 统计一致且 >0',
       (tester) async {
     final completer = Completer<http.Response>();
     await pumpApp(tester, client: MockClient((_) => completer.future));
 
-    // 加载中：数量位置显示"…"，没有"0 辆"；当天列表显示"加载中…"
-    expect(find.text('…'), findsNWidgets(3));
+    // 加载中：日历与分类入口都是骨架，没有"0 辆"、没有真实卡片
+    expect(find.byType(SkeletonCalendarCard), findsOneWidget);
+    expect(find.byType(SkeletonCategoryRows), findsOneWidget);
+    expect(find.byType(LaunchCalendarCard), findsNothing);
+    expect(find.byType(CategoryCard), findsNothing);
     expect(find.textContaining('0 辆'), findsNothing);
-    expect(find.text('加载中…'), findsOneWidget);
 
     // 完成加载
     completer.complete(http.Response(snapshot, 200,
         headers: {'content-type': 'application/json; charset=utf-8'}));
     await tester.pumpAndSettle();
+
+    // 骨架消失，出现真实内容
+    expect(find.byType(SkeletonCalendarCard), findsNothing);
+    expect(find.byType(SkeletonCategoryRows), findsNothing);
+    expect(find.byType(LaunchCalendarCard), findsOneWidget);
 
     // 数量与 categoryOf 统计一致且 > 0（用与仓库相同的重算逻辑）
     final data = CarsData.parse(snapshot);
@@ -237,8 +245,8 @@ void main() {
     }));
     expect(calls, 1);
 
-    // 下拉超过触发阈值 → 触发 RefreshIndicator
-    await tester.drag(find.byType(ListView).first, const Offset(0, 350));
+    // 下拉超过触发阈值 → 触发 CupertinoSliverRefreshControl
+    await tester.drag(find.byType(CustomScrollView).first, const Offset(0, 350));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1)); // 指示器动画
     await tester.pumpAndSettle();

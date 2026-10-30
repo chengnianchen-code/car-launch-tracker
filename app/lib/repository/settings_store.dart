@@ -6,17 +6,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// - [fieldOverrides]：对抓取车按字段级别的覆盖（刷新抓取数据时不被覆盖）；
 /// - [manualCars]：手动新增的车（完整 car JSON，刷新时保留）。
 class ManualData {
-  ManualData({Map<String, Map<String, dynamic>>? fieldOverrides, Map<String, Map<String, dynamic>>? manualCars})
-      : fieldOverrides = fieldOverrides ?? {},
-        manualCars = manualCars ?? {};
+  ManualData({
+    Map<String, Map<String, dynamic>>? fieldOverrides,
+    Map<String, Map<String, dynamic>>? manualCars,
+  }) : fieldOverrides = fieldOverrides ?? {},
+       manualCars = manualCars ?? {};
 
   final Map<String, Map<String, dynamic>> fieldOverrides;
   final Map<String, Map<String, dynamic>> manualCars;
 
   Map<String, dynamic> toJson() => {
-        'field_overrides': fieldOverrides,
-        'manual_cars': manualCars,
-      };
+    'field_overrides': fieldOverrides,
+    'manual_cars': manualCars,
+  };
 
   static ManualData fromJson(Map<String, dynamic> json) {
     Map<String, Map<String, dynamic>> toMap(Object? v) {
@@ -46,10 +48,9 @@ class SettingsStore {
 
   final SharedPreferences? _prefsOverride;
 
-  Future<SharedPreferences> get _prefs =>
-      _prefsOverride != null
-          ? Future.value(_prefsOverride)
-          : SharedPreferences.getInstance();
+  Future<SharedPreferences> get _prefs => _prefsOverride != null
+      ? Future.value(_prefsOverride)
+      : SharedPreferences.getInstance();
 
   Future<String> dataUrl() async {
     final prefs = await _prefs;
