@@ -45,7 +45,8 @@ class CarImage extends StatelessWidget {
   }
 }
 
-/// 无图占位：渐变底 + 品牌名首字 + 型号（工信部条目带批次角标）。
+/// 无图占位：渐变底 + 品牌名首字 + 型号。
+/// 工信部批次信息由卡片/详情页自行展示（见 [miitBatch]）。
 class CarImagePlaceholder extends StatelessWidget {
   const CarImagePlaceholder({super.key, required this.car, this.width, this.height});
 
@@ -53,7 +54,7 @@ class CarImagePlaceholder extends StatelessWidget {
   final double? width;
   final double? height;
 
-  /// 从工信部节点备注/原文里提取批次（如 "第411批"）。
+  /// 从工信部节点备注/原文里提取批次（如 "工信部第411批"）。
   static String? miitBatch(Car car) {
     for (final e in car.timeline) {
       if (e.type != LaunchStages.miit) continue;
@@ -67,7 +68,6 @@ class CarImagePlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final seed = car.brand ?? car.model;
-    final batch = miitBatch(car);
     final first = (seed.isNotEmpty ? seed : car.name).characters.first;
     return Container(
       width: width,
@@ -79,51 +79,28 @@ class CarImagePlaceholder extends StatelessWidget {
           colors: AppTheme.placeholderGradient(seed),
         ),
       ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  first,
-                  style: const TextStyle(
-                    color: Colors.white54,
-                    fontSize: 34,
-                    fontWeight: FontWeight.w700,
-                    height: 1.1,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  car.model,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          if (batch != null)
-            Positioned(
-              left: 10,
-              bottom: 10,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  batch,
-                  style: const TextStyle(
-                      color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600),
-                ),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              first,
+              style: const TextStyle(
+                color: Colors.white54,
+                fontSize: 34,
+                fontWeight: FontWeight.w700,
+                height: 1.1,
               ),
             ),
-        ],
+            const SizedBox(height: 4),
+            Text(
+              car.model,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+          ],
+        ),
       ),
     );
   }

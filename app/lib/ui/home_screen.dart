@@ -155,12 +155,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               SliverFixedExtentList(
-                itemExtent: kCardImageHeight,
+                itemExtent: kCardTopBand,
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
                     final car = sorted[index + 1];
-                    // 每项只占"图片一条"的高度；卡片以完整高度布局、
-                    // 顶部对齐后裁掉下半部分（钱包式层叠）。
+                    // 每项只占顶部信息条的高度；卡片以完整高度布局、
+                    // 顶部对齐后裁掉下半部分（钱包式层叠，露出的条
+                    // 上有车名+阶段徽标，可辨认车型）。
                     return ClipRect(
                       child: OverflowBox(
                         alignment: Alignment.topCenter,

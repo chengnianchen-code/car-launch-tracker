@@ -6,13 +6,14 @@ import '../theme.dart';
 import 'car_image.dart';
 import 'tags.dart';
 
-/// 卡片几何：首页钱包式层叠用（露出的"顶部一条"= 整张图片区）。
-const kCardImageHeight = 100.0;
-const kCardBandHeight = 90.0;
-const kCardHeight = kCardImageHeight + kCardBandHeight;
+/// 卡片几何：首页钱包式层叠用。
+/// 车图铺满整卡；顶部一条（车名+阶段徽标）是层叠时露出的部分，
+/// 底部渐变叠品牌/批次与下一个节点。
+const kCardTopBand = 84.0;
+const kCardHeight = 200.0;
 const kCardGap = 8.0;
 
-/// 首页车辆卡片：大图 + 车名/品牌/阶段徽标 + 下一个节点日期。
+/// 首页车辆卡片（Wallet 风格）。
 class CarCard extends StatelessWidget {
   const CarCard({super.key, required this.car, this.onTap});
 
@@ -22,6 +23,8 @@ class CarCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final next = car.nextEvent;
+    final batch = CarImagePlaceholder.miitBatch(car);
+    final subLabel = batch ?? (car.brand?.isNotEmpty == true ? car.brand! : '');
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Container(
@@ -43,63 +46,91 @@ class CarCard extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             onTap: onTap,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                SizedBox(
-                  height: kCardImageHeight,
-                  width: double.infinity,
-                  child: Hero(
-                    tag: 'car-image-${car.id}',
-                    child: CarImage(car: car),
-                  ),
+                // 车图铺满整卡（无图时为渐变占位）
+                Hero(
+                  tag: 'car-image-${car.id}',
+                  child: CarImage(car: car),
                 ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                car.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AppTheme.textPrimary,
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Row(
-                                children: [
-                                  if (car.brand != null &&
-                                      car.brand!.isNotEmpty)
-                                    Flexible(
-                                      child: Text(
-                                        car.brand!,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: AppTheme.textSecondary,
-                                          fontSize: 11.5,
-                                        ),
-                                      ),
-                                    ),
-                                  const SizedBox(width: 8),
-                                  StageBadge(stage: car.stage, small: true),
+                // 顶部信息条：层叠时露出，能辨认车型
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: kCardTopBand,
+                  child: IgnorePointer(
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xE6000000), Color(0x00000000)],
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              car.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                shadows: [
+                                  Shadow(color: Colors.black54, blurRadius: 6),
                                 ],
                               ),
-                            ],
+                            ),
                           ),
+                          const SizedBox(width: 8),
+                          StageBadge(stage: car.stage, small: true),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                // 底部渐变：品牌/批次 + 下一个节点
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  height: 60,
+                  child: IgnorePointer(
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(14, 20, 14, 10),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x00000000), Color(0xE6000000)],
                         ),
-                        if (next != null) _NextEventChip(event: next),
-                      ],
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              subLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                                shadows: [
+                                  Shadow(color: Colors.black54, blurRadius: 4),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (next != null) _NextEventChip(event: next),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -120,44 +151,30 @@ class _NextEventChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final date = event.date;
-    final dateLabel = date == null
-        ? '日期未定'
-        : '${date.month}月${date.day}日';
+    final dateLabel = date == null ? '日期未定' : '${date.month}月${date.day}日';
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
       decoration: BoxDecoration(
-        color: AppTheme.accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
+        color: Colors.black.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(999),
         border: Border.all(
-            color: AppTheme.accent.withValues(alpha: 0.3), width: 0.8),
+            color: AppTheme.accent.withValues(alpha: 0.4), width: 0.8),
       ),
-      child: Column(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Text(
-            '下一个节点',
-            style: TextStyle(
-              color: AppTheme.textTertiary,
-              fontSize: 9.5,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 1),
           Text(
             dateLabel,
             style: const TextStyle(
               color: AppTheme.accent,
-              fontSize: 12.5,
+              fontSize: 11.5,
               fontWeight: FontWeight.w700,
             ),
           ),
+          const SizedBox(width: 5),
           Text(
             LaunchStages.typeLabel(event.type),
-            style: const TextStyle(
-              color: AppTheme.textSecondary,
-              fontSize: 9.5,
-            ),
+            style: const TextStyle(color: Colors.white70, fontSize: 10.5),
           ),
         ],
       ),

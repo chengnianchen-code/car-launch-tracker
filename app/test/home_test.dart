@@ -10,8 +10,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:car_launch_tracker/app_clock.dart';
 import 'package:car_launch_tracker/main.dart';
+import 'package:car_launch_tracker/models/car.dart';
+import 'package:car_launch_tracker/models/stage.dart';
 import 'package:car_launch_tracker/repository/car_repository.dart';
 import 'package:car_launch_tracker/repository/settings_store.dart';
+import 'package:car_launch_tracker/ui/detail_screen.dart';
 import 'package:car_launch_tracker/ui/widgets/car_card.dart';
 import 'package:car_launch_tracker/ui/widgets/car_image.dart';
 import 'package:car_launch_tracker/ui/widgets/calendar.dart';
@@ -42,6 +45,7 @@ void main() {
     WidgetTester tester, {
     required http.Client client,
     Map<String, Object> prefs = const {},
+    Widget? home,
   }) async {
     SharedPreferences.setMockInitialValues(prefs);
     AppClock.now = () => DateTime(2026, 10, 12); // 最密集月份里有发布会的日子
@@ -61,6 +65,7 @@ void main() {
       repository: repository,
       settings: settings,
       imageProviderFactory: (url) => MemoryImage(kTinyPng),
+      home: home,
     ));
     await tester.pumpAndSettle();
     addTearDown(() => AppClock.now = DateTime.now);
@@ -194,6 +199,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('功能亮点'), findsOneWidget);
     expect(find.text('宣发时间线'), findsOneWidget);
+  });
+
+  testWidgets('详情页时间线：已发生/未发生/待确认 状态正确', (tester) async {
+    // 选一台同时有已发生节点、未来节点、未确认节点的车（容错数据变化）
+    final data = CarsData.parse(snapshot);
+    final today = DateTime(2026, 10, 12);
+    Car? target;
+    for (final c in data.cars) {
+      final happened = c.timeline.where((e) => isHappened(e, today));
+      final future = c.timeline.where((e) => !isHappened(e, today));
+      if (happened.isNotEmpty &&
+          future.isNotEmpty &&
+          c.timeline.any((e) => !e.confirmed)) {
+        target = c;
+        break;
+      }
+    }
+    if (target == null) return; // 数据变化后可能没有
+    await pumpApp(
+      tester,
+      client: MockClient((req) async => http.Response(snapshot, 200,
+          headers: {'content-type': 'application/json; charset=utf-8'})),
+      home: DetailScreen(car: target),
+    );
+    expect(find.text('功能亮点'), findsOneWidget);
+    expect(find.text('宣发时间线'), findsOneWidget);
+    // 已发生节点实心、未来节点空心（灰色+未发生），未确认带"待确认"标签
+    expect(find.text('已发生'), findsWidgets);
+    expect(find.text('未发生'), findsWidgets);
+    expect(find.text('待确认'), findsWidgets);
   });
 
   testWidgets('设置入口可打开设置页', (tester) async {

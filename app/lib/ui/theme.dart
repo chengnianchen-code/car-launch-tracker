@@ -46,6 +46,14 @@ class AppTheme {
   }
 
   static ThemeData dark({String? fontFamily}) {
+    final family = fontFamily;
+    // 显式 TextStyle 不会自动继承 ThemeData.fontFamily（如 AppBar 标题、
+    // Chip 标签是直接包在 DefaultTextStyle 里的），这里统一补上字体族与回退，
+    // 否则测试（未加载默认字体）或换字体族时会出现方块字。
+    final fallback = family == null ? null : <String>[family];
+    TextStyle? fam(TextStyle? s) =>
+        s?.copyWith(fontFamily: family, fontFamilyFallback: fallback);
+
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
@@ -61,17 +69,17 @@ class AppTheme {
         error: Color(0xFFFF453A),
       ),
       splashFactory: InkSparkle.splashFactory,
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: bg,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: TextStyle(
+        titleTextStyle: fam(const TextStyle(
           color: textPrimary,
           fontSize: 18,
           fontWeight: FontWeight.w700,
-        ),
-        iconTheme: IconThemeData(color: textPrimary),
+        )),
+        iconTheme: const IconThemeData(color: textPrimary),
       ),
       dividerTheme: const DividerThemeData(color: border, thickness: 1),
       textTheme: const TextTheme(
@@ -80,10 +88,14 @@ class AppTheme {
       ),
     );
     return base.copyWith(
+      // 让所有主题文本样式都带上中文字体回退
+      textTheme: base.textTheme.apply(fontFamilyFallback: fallback),
+      primaryTextTheme:
+          base.primaryTextTheme.apply(fontFamilyFallback: fallback),
       chipTheme: base.chipTheme.copyWith(
         backgroundColor: surface,
         selectedColor: accent.withValues(alpha: 0.22),
-        labelStyle: const TextStyle(color: textSecondary, fontSize: 12.5),
+        labelStyle: fam(const TextStyle(color: textSecondary, fontSize: 12.5)),
         side: const BorderSide(color: border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -91,8 +103,9 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: surface,
-        hintStyle: const TextStyle(color: textTertiary, fontSize: 14),
-        labelStyle: const TextStyle(color: textSecondary, fontSize: 14),
+        hintStyle: fam(const TextStyle(color: textTertiary, fontSize: 14)),
+        labelStyle: fam(const TextStyle(color: textSecondary, fontSize: 14)),
+        helperStyle: fam(const TextStyle(color: textTertiary, fontSize: 11.5)),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         border: OutlineInputBorder(
@@ -110,7 +123,7 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: surfaceHi,
-        contentTextStyle: const TextStyle(color: textPrimary, fontSize: 14),
+        contentTextStyle: fam(const TextStyle(color: textPrimary, fontSize: 14)),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),

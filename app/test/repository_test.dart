@@ -335,6 +335,28 @@ void main() {
       expect(found.highlights.single.title, '卖点');
     });
 
+    test('普通车也按"今天"从时间线重算 next_event（JSON 值是抓取时的旧值）', () async {
+      final (dir, settings) = await setup();
+      AppClock.now = () => DateTime(2026, 10, 12);
+      final data = CarsData.parse(snapshot);
+      // 找一台 JSON next_event 为空、但按 10-12 算时间线有未来节点的车
+      final target = data.cars
+          .where((c) =>
+              c.nextEvent == null &&
+              computeNextEvent(c.timeline, AppClock.now()) != null)
+          .toList();
+      if (target.isEmpty) return; // 快照数据变化后可能没有这种车
+      final client = MockClient((req) async => http.Response(snapshot, 200,
+          headers: {'content-type': 'application/json; charset=utf-8'}));
+      final result = await repo(
+              cacheDir: dir, settings: settings, client: client)
+          .load();
+      final car = result.cars.firstWhere((c) => c.id == target.first.id);
+      expect(car.nextEvent, isNotNull);
+      expect(car.nextEvent!.date, isNotNull);
+      expect(car.nextEvent!.date, computeNextEvent(car.timeline, AppClock.now())!.date);
+    });
+
     test('载入时不破坏原始字段（未覆盖字段保持抓取值）', () async {
       final (dir, settings) = await setup();
       await settings.saveManual(ManualData(

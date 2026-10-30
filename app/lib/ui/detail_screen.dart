@@ -134,6 +134,8 @@ class _DetailScreenState extends State<DetailScreen> {
                         if (car.specs!.company != null) car.specs!.company!,
                         if (car.specs!.vehicleType != null)
                           car.specs!.vehicleType!,
+                        if (CarImagePlaceholder.miitBatch(car) != null)
+                          CarImagePlaceholder.miitBatch(car)!,
                       ].join(' · '),
                       style: const TextStyle(
                           color: AppTheme.textTertiary, fontSize: 12),

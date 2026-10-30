@@ -168,7 +168,11 @@ class CarRepository {
 
   Future<String> _loadSnapshot() => rootBundle.loadString(_snapshotAsset);
 
-  /// 合并手动数据，并对受影响的车重算 stage / next_event。
+  /// 合并手动数据，并对所有车按"今天"重算 stage / next_event。
+  ///
+  /// JSON 里的 stage/next_event 是抓取时算的，过几天就旧了；
+  /// 这里统一按 SCHEMA 阶段规则用 App 的"今天"重算（时间线算不出时
+  /// 回退 JSON 值），保证"最近动态"排序与日历提醒随时正确。
   List<Car> _mergeManual(List<Car> base, ManualData manual) {
     final today = AppClock.now();
     final byId = <String, Car>{for (final c in base) c.id: c};
@@ -179,23 +183,26 @@ class CarRepository {
       byId[entry.key] = _applyFieldOverrides(car, entry.value, today);
     }
     for (final entry in manual.manualCars.entries) {
-      final car = Car.fromJson(entry.value);
-      final stage = computeStage(car.timeline, today);
-      final next = computeNextEvent(car.timeline, today);
-      byId[entry.key] = car.copyWith(
+      byId[entry.key] = Car.fromJson(entry.value);
+    }
+    final merged = <Car>[];
+    for (final car in byId.values) {
+      final stage = computeStage(car.timeline, today) ?? car.stage;
+      final next = computeNextEvent(car.timeline, today) ?? car.nextEvent;
+      merged.add(car.copyWith(
         stage: stage,
         nextEvent: next,
         clearNextEvent: next == null,
-      );
+      ));
     }
-    return byId.values.toList();
+    return merged;
   }
 
   Car _applyFieldOverrides(
       Car car, Map<String, dynamic> overrides, DateTime today) {
+    // stage/next_event 不在这里重算，_mergeManual 末尾会对所有车统一重算
     var c = car;
-    var sources = Map<String, FieldSource>.of(car.fieldSources);
-    var timelineChanged = false;
+    final sources = Map<String, FieldSource>.of(car.fieldSources);
     final nowIso = today.toIso8601String();
 
     overrides.forEach((field, value) {
@@ -210,20 +217,10 @@ class CarRepository {
           c = c.copyWith(highlights: _parseHighlights(value));
         case 'timeline':
           c = c.copyWith(timeline: _parseTimeline(value));
-          timelineChanged = true;
       }
       sources[field] = FieldSource(source: 'manual', fetchedAt: nowIso);
     });
 
-    if (timelineChanged) {
-      final stage = computeStage(c.timeline, today);
-      final next = computeNextEvent(c.timeline, today);
-      c = c.copyWith(
-        stage: stage ?? c.stage,
-        nextEvent: next,
-        clearNextEvent: next == null,
-      );
-    }
     return c.copyWith(fieldSources: sources);
   }
 

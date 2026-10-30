@@ -1,9 +1,15 @@
 // 截图测试用图片 fixture 下载工具（dart:io，无外部依赖）。
 //
-// 从 assets/snapshot/cars.json 里按首页"最近动态"排序（today 取快照中
-// 节点最密集月份里有发布会的日子）选出最靠前的若干台有图车，加上
-// 详情页/当天列表用车，把主图下载到 test/fixtures/images/，
-// 并生成 url -> 文件名 映射 test/fixtures/images/map.json 供测试注入。
+// 从 assets/snapshot/cars.json 里选出截图测试实际会用到的车，把主图下载到
+// test/fixtures/images/，并生成 url -> 文件名 映射 test/fixtures/images/map.json
+// 供测试注入（test/screenshot_test.dart 里加载）。
+//
+// 选车规则与 screenshot_test.dart 保持一致（改动时两处要同步）：
+// - 首页 topN：按"最近动态"排序（today 取快照中节点最密集月份里有发布会
+//   的日子，默认 2026-10-12）最靠前的有图车；
+// - 详情页候选：卖点关键词打分最高的前 3 台（test 里从 map 覆盖的车中
+//   按同规则选分最高的一台）；
+// - 当天列表：today 当天有节点的车。
 //
 // 用法: dart tool/fetch_fixtures.dart
 import 'dart:convert';
@@ -12,8 +18,7 @@ import 'dart:io';
 const snapshotPath = 'assets/snapshot/cars.json';
 const outDir = 'test/fixtures/images';
 const today = '2026-10-12'; // 2026-10 是有发布会的最密集月份
-const topN = 10;
-const extraIds = ['比亚迪-秦max', 'smart-精灵2'];
+const topN = 12;
 
 /// 与 scraper/SCHEMA.md 阶段规则 1 一致。
 bool isHappened(String? date, String? dateText) {
@@ -58,20 +63,98 @@ List<Object?> _sortKey(Map<String, dynamic> car) {
   return [1, 0, last == null ? '9999-99-99' : _invert(last), car['name']];
 }
 
+int _compare(List<Object?> a, List<Object?> b) {
+  for (var i = 0; i < a.length && i < b.length; i++) {
+    final x = a[i], y = b[i];
+    if (x is String && y is String) {
+      final c = x.compareTo(y);
+      if (c != 0) return c;
+    } else if (x is int && y is int) {
+      final c = x.compareTo(y);
+      if (c != 0) return c;
+    }
+  }
+  return 0;
+}
+
+/// 详情页截图候选打分（与 screenshot_test.dart 的 pickDetailCar 同步）：
+/// 亮点越像卖点（续航/价格/动力/智驾…）分越高，含"预扣款/现款"等
+/// 非卖点噪音条目的扣分；需要 有图 + 时间线≥2 + 亮点≥2。
+const _sellingCategories = <List<String>>[
+  ['续航'],
+  ['价格', '售价', '预售', '预订价'],
+  ['动力', '插混', '混动', '纯电', '双电机', '电机', '马力', '最大功率'],
+  ['智驾', '辅助驾驶', '激光雷达', '智能驾驶'],
+  ['油耗'],
+  ['轴距'],
+];
+const _noiseKeywords = ['预扣款', '现款', '配置或迎来升级', '细节升级'];
+
+int detailScore(Map<String, dynamic> car) {
+  final timeline = car['timeline'] as List? ?? const [];
+  final highlights = car['highlights'] as List? ?? const [];
+  if (car['image_url'] == null ||
+      timeline.length < 2 ||
+      highlights.length < 2) {
+    return -1;
+  }
+  var score = 0;
+  for (final h in highlights.cast<Map<String, dynamic>>()) {
+    final text = '${h['title'] ?? ''} ${h['detail'] ?? ''}';
+    for (final cat in _sellingCategories) {
+      if (cat.any((k) => text.contains(k))) {
+        score += 20; // 每命中一个类别
+        break;
+      }
+    }
+    for (final cat in _sellingCategories) {
+      score += cat.where((k) => text.contains(k)).length * 10;
+    }
+    if (h['detail'] != null && (h['detail'] as String).isNotEmpty) score += 5;
+    for (final k in _noiseKeywords) {
+      if (text.contains(k)) score -= 25;
+    }
+  }
+  if (timeline.any((e) => !((e as Map<String, dynamic>)['confirmed'] as bool? ?? false))) {
+    score += 10; // 含"待确认"节点更利于展示
+  }
+  final types = timeline
+      .map((e) => (e as Map<String, dynamic>)['type'] as String)
+      .toSet();
+  score += types.length * 2 + timeline.length;
+  return score;
+}
+
 Future<void> main() async {
   final carsJson = jsonDecode(File(snapshotPath).readAsStringSync());
   final cars = (carsJson['cars'] as List).cast<Map<String, dynamic>>();
-  final byId = {for (final c in cars) c['id'] as String: c};
   final ordered = [...cars]..sort((a, b) => _compare(_sortKey(a), _sortKey(b)));
 
+  // 1. 首页 topN 有图车
   final targets = <Map<String, dynamic>>[];
   for (final c in ordered) {
     if (targets.length >= topN) break;
     if (c['image_url'] != null) targets.add(c);
   }
-  for (final id in extraIds) {
-    final c = byId[id];
-    if (c != null && c['image_url'] != null && !targets.contains(c)) {
+
+  // 2. 详情页候选 top3（与测试的 pickDetailCar 同规则）
+  final scored = <(int, Map<String, dynamic>)>[
+    for (final c in cars)
+      if (detailScore(c) >= 0) (detailScore(c), c),
+  ]..sort((a, b) => b.$1.compareTo(a.$1));
+  stdout.writeln('详情页候选:');
+  for (final (s, c) in scored.take(5)) {
+    stdout.writeln('  score=$s ${c['name']}');
+  }
+  for (final (_, c) in scored.take(3)) {
+    if (!targets.contains(c)) targets.add(c);
+  }
+
+  // 3. today 当天列表的车
+  for (final c in cars) {
+    final onToday = (c['timeline'] as List? ?? const []).any((e) =>
+        (e as Map<String, dynamic>)['date'] == today);
+    if (onToday && c['image_url'] != null && !targets.contains(c)) {
       targets.add(c);
     }
   }
@@ -105,9 +188,9 @@ Future<void> main() async {
       dest.writeAsBytesSync(bytes);
       mapping[url] = fname;
       ok++;
-      stdout.writeln('OK   ${id.padRight(28)} ${bytes.length}B');
+      stdout.writeln('OK   ${id.padRight(30)} ${bytes.length}B');
     } catch (e) {
-      stdout.writeln('FAIL ${id.padRight(28)} $e');
+      stdout.writeln('FAIL ${id.padRight(30)} $e');
     }
   }
   client.close();
@@ -116,18 +199,4 @@ Future<void> main() async {
       .writeAsStringSync(const JsonEncoder.withIndent('  ').convert(mapping));
   stdout.writeln('\n下载成功 $ok/${targets.length}，映射写入 $outDir/map.json');
   if (ok < targets.length) exitCode = 1;
-}
-
-int _compare(List<Object?> a, List<Object?> b) {
-  for (var i = 0; i < a.length && i < b.length; i++) {
-    final x = a[i], y = b[i];
-    if (x is String && y is String) {
-      final c = x.compareTo(y);
-      if (c != 0) return c;
-    } else if (x is int && y is int) {
-      final c = x.compareTo(y);
-      if (c != 0) return c;
-    }
-  }
-  return 0;
 }
