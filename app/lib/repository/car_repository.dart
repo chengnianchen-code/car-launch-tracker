@@ -215,6 +215,11 @@ class CarRepository {
           c = c.copyWith(imageUrl: value as String?);
         case 'highlights':
           c = c.copyWith(highlights: _parseHighlights(value));
+        case 'params':
+          // 手动参数逐字段覆盖：手动值（含手动清空的 null）永远优先，
+          // 服务器新值只作用于没有手动值的字段。
+          c = c.copyWith(
+              params: _mergeManualParams(c.params, _parseParams(value)));
         case 'timeline':
           c = c.copyWith(timeline: _parseTimeline(value));
       }
@@ -238,6 +243,26 @@ class CarRepository {
           .toList() ??
       const [];
 
+  Map<String, CarParam> _parseParams(Object? value) {
+    final result = <String, CarParam>{};
+    (value as Map<String, dynamic>?)?.forEach((k, v) {
+      if (v is Map<String, dynamic>) result[k] = CarParam.fromJson(v);
+    });
+    return result;
+  }
+
+  /// 合并服务器 params 与手动 params 覆盖：手动记录整条覆盖
+  /// （包括手动清空的 value=null），服务器新值只作用于没有手动值的字段；
+  /// 服务器空值不覆盖本地已有值（scraper 端已保证数据文件里旧值保留）。
+  Map<String, CarParam> _mergeManualParams(
+      Map<String, CarParam> server, Map<String, CarParam> manual) {
+    final merged = Map<String, CarParam>.of(server);
+    manual.forEach((key, param) {
+      merged[key] = param;
+    });
+    return merged;
+  }
+
   /// 从编辑页 changes 构建一辆手动新车的完整 JSON。
   Map<String, dynamic> _buildManualCar(
       String id, Map<String, dynamic> changes, String nowIso) {
@@ -249,9 +274,17 @@ class CarRepository {
     }
     final timeline = _parseTimeline(changes['timeline']);
     final highlights = _parseHighlights(changes['highlights']);
+    final params = _parseParams(changes['params']);
     final today = AppClock.now();
     final fieldSources = <String, Map<String, dynamic>>{
-      for (final f in ['name', 'brand', 'image_url', 'highlights', 'timeline'])
+      for (final f in [
+        'name',
+        'brand',
+        'image_url',
+        'highlights',
+        'params',
+        'timeline'
+      ])
         f: {'source': 'manual', 'fetched_at': nowIso},
     };
     return {
@@ -266,6 +299,8 @@ class CarRepository {
       'next_event': computeNextEvent(timeline, today)?.toJson(),
       'highlights': highlights.map((h) => h.toJson()).toList(),
       'specs': null,
+      if (params.isNotEmpty)
+        'params': params.map((k, v) => MapEntry(k, v.toJson())),
       'timeline': timeline.map((t) => t.toJson()).toList(),
       'field_sources': fieldSources,
       'series_url': null,
@@ -285,6 +320,16 @@ class CarRepository {
           result['image_url'] = value;
         case 'highlights':
           result['highlights'] = value;
+        case 'params':
+          // 手动车整体更新：params 合并（手动新值覆盖旧手动值）
+          final oldParams = _parseParams(result['params']);
+          final newParams = _parseParams(value);
+          final merged = Map<String, CarParam>.of(oldParams);
+          newParams.forEach((k, v) => merged[k] = v);
+          if (merged.isNotEmpty) {
+            result['params'] =
+                merged.map((k, v) => MapEntry(k, v.toJson()));
+          }
         case 'timeline':
           result['timeline'] = value;
       }
@@ -303,6 +348,7 @@ Map<String, dynamic> buildEditChanges({
   String? brand,
   String? imageUrl,
   List<Map<String, dynamic>>? highlights,
+  Map<String, dynamic>? params,
   List<Map<String, dynamic>>? timeline,
 }) {
   final changes = <String, dynamic>{};
@@ -310,6 +356,7 @@ Map<String, dynamic> buildEditChanges({
   if (brand != null) changes['brand'] = brand;
   if (imageUrl != null) changes['image_url'] = imageUrl;
   if (highlights != null) changes['highlights'] = highlights;
+  if (params != null) changes['params'] = params;
   if (timeline != null) changes['timeline'] = timeline;
   return changes;
 }

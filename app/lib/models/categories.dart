@@ -1,0 +1,156 @@
+import 'package:flutter/material.dart';
+
+import 'car.dart';
+import 'stage.dart';
+
+/// 首页分类定义（配置驱动：以后增删分类、调整 stage 归属只改这里）。
+///
+/// 当前三类：
+/// - 工信部：stage == miit；以及 stage 为 null 且只有工信部来源的条目
+///   （specs != null 即工信部准入条目，媒体车没有 specs）。
+/// - 待发布：official_images / teaser / launch_event / presale；
+///   以及 stage 为 null 的非工信部车（无节点信息，视为还没发布——
+///   隐藏会让人找不到，归入"待发布"，README 有说明）。
+/// - 已上市：listed / on_sale。
+class CarCategory {
+  const CarCategory({
+    required this.id,
+    required this.name,
+    required this.stages,
+    required this.icon,
+    required this.color,
+  });
+
+  final String id;
+  final String name;
+
+  /// 该分类包含的 stage 集合（stage 为 null 的特殊规则见 [categoryOf]）。
+  final Set<String> stages;
+  final IconData icon;
+  final Color color;
+}
+
+/// 分类配置列表（首页按此顺序展示）。
+const carCategories = <CarCategory>[
+  CarCategory(
+    id: 'pending',
+    name: '待发布',
+    stages: {
+      LaunchStages.officialImages,
+      LaunchStages.teaser,
+      LaunchStages.launchEvent,
+      LaunchStages.presale,
+    },
+    icon: Icons.schedule,
+    color: Color(0xFFFF9F0A), // iOS orange
+  ),
+  CarCategory(
+    id: 'listed',
+    name: '已上市',
+    stages: {LaunchStages.listed, LaunchStages.onSale},
+    icon: Icons.check_circle_outline,
+    color: Color(0xFF30D158), // iOS green
+  ),
+  CarCategory(
+    id: 'miit',
+    name: '工信部',
+    stages: {LaunchStages.miit},
+    icon: Icons.assignment_outlined,
+    color: Color(0xFF8E8E93), // iOS gray
+  ),
+];
+
+CarCategory? categoryById(String id) {
+  for (final c in carCategories) {
+    if (c.id == id) return c;
+  }
+  return null;
+}
+
+/// 工信部专用条目：specs 只由工信部来源写入（SCHEMA.md）。
+bool _isMiitEntry(Car car) => car.specs != null;
+
+/// 车辆所属分类。stage 为 null 时：工信部条目 → 工信部，其余 → 待发布。
+CarCategory? categoryOf(Car car) {
+  final stage = car.stage;
+  if (stage == null) {
+    if (_isMiitEntry(car)) return categoryById('miit');
+    return categoryById('pending');
+  }
+  for (final cat in carCategories) {
+    if (cat.stages.contains(stage)) return cat;
+  }
+  return null; // 未知 stage：不展示
+}
+
+/// 工信部批次号（从 miit 节点备注/原文提取"第411批"），没有则 null。
+int? miitBatchNumber(Car car) {
+  for (final e in car.timeline) {
+    if (e.type != LaunchStages.miit) continue;
+    final m = RegExp(r'第(\d+)批')
+        .firstMatch('${e.note ?? ''} ${e.dateText ?? ''}');
+    if (m != null) return int.tryParse(m.group(1) ?? '');
+  }
+  return null;
+}
+
+/// 分类内排序：
+/// - 待发布：按下一个节点日期升序（无日期排最后），再按车名；
+/// - 已上市：按上市（listed）日期降序（无 listed 节点用最近节点日期），再按车名；
+/// - 工信部：按批次号降序，再按车名。
+List<Car> sortForCategory(List<Car> cars, CarCategory category) {
+  final list = [...cars];
+  DateTime? nextDate(Car c) => c.nextEvent?.date;
+  DateTime? latestDate(Car c) {
+    DateTime? latest;
+    for (final e in c.timeline) {
+      if (e.type == LaunchStages.listed && e.date != null &&
+          (latest == null || e.date!.isAfter(latest))) {
+        latest = e.date;
+      }
+    }
+    return latest ?? latestEventDate(c);
+  }
+
+  int byName(Car a, Car b) {
+    final c = a.name.compareTo(b.name);
+    return c != 0 ? c : a.id.compareTo(b.id);
+  }
+
+  switch (category.id) {
+    case 'pending':
+      list.sort((a, b) {
+        final da = nextDate(a);
+        final db = nextDate(b);
+        if ((da == null) != (db == null)) return da != null ? -1 : 1;
+        if (da != null && db != null) {
+          final c = da.compareTo(db);
+          if (c != 0) return c;
+        }
+        return byName(a, b);
+      });
+    case 'listed':
+      list.sort((a, b) {
+        final da = latestDate(a);
+        final db = latestDate(b);
+        if ((da == null) != (db == null)) return da != null ? -1 : 1;
+        if (da != null && db != null) {
+          final c = db.compareTo(da); // 降序
+          if (c != 0) return c;
+        }
+        return byName(a, b);
+      });
+    case 'miit':
+      list.sort((a, b) {
+        final ba = miitBatchNumber(a);
+        final bb = miitBatchNumber(b);
+        if ((ba == null) != (bb == null)) return ba != null ? -1 : 1;
+        if (ba != null && bb != null) {
+          final c = bb.compareTo(ba); // 批次降序
+          if (c != 0) return c;
+        }
+        return byName(a, b);
+      });
+  }
+  return list;
+}

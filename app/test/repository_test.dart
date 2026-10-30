@@ -19,13 +19,24 @@ Future<String> snapshotJson() async {
   return rootBundle.loadString('assets/snapshot/cars.json');
 }
 
-/// 把快照 JSON 改一下（改掉某车车名），用于验证手动覆盖不被刷新覆盖。
-String tweakedJson(String original, {required String carId, String? newName}) {
+/// 把快照 JSON 改一下（改掉某车车名 / 改 params），用于验证手动覆盖不被刷新覆盖。
+String tweakedJson(
+  String original, {
+  required String carId,
+  String? newName,
+  void Function(Map<String, dynamic> params)? paramsPatch,
+}) {
   final data = jsonDecode(original) as Map<String, dynamic>;
   for (final c in (data['cars'] as List)) {
     final m = c as Map<String, dynamic>;
     if (m['id'] == carId) {
       if (newName != null) m['name'] = newName;
+      if (paramsPatch != null) {
+        final params =
+            Map<String, dynamic>.of((m['params'] as Map?)?.cast<String, dynamic>() ?? {});
+        paramsPatch(params);
+        m['params'] = params;
+      }
       m['generated_at'] = '2099-01-01T00:00:00+08:00';
     }
   }
@@ -208,7 +219,7 @@ void main() {
       expect(car.nextEvent?.date, DateTime(2027, 1, 1));
     });
 
-    test('亮点覆盖：手动亮点替换抓取亮点', () async {
+    test('亮点覆盖（旧版手动数据兼容）：手动亮点替换抓取亮点', () async {
       final (dir, settings) = await setup();
       await settings.saveManual(ManualData(
         fieldOverrides: {
@@ -233,6 +244,136 @@ void main() {
       final car = result.cars.firstWhere((c) => c.id == firstCarId);
       expect(car.highlights, hasLength(1));
       expect(car.highlights.single.title, '手动亮点');
+    });
+
+    test('参数手动覆盖：手动值优先不被覆盖；无手动值的字段用服务器新值', () async {
+      final (dir, settings) = await setup();
+      final data = CarsData.parse(snapshot);
+      // 找一台有 battery_kwh 参数的车
+      final target = data.cars
+          .firstWhere((c) => c.params.containsKey('battery_kwh'));
+      // 手动把 length_mm 改成 4780（服务器值是别的数）
+      await settings.saveManual(ManualData(
+        fieldOverrides: {
+          target.id: {
+            'params': {
+              'length_mm': {
+                'value': 4780,
+                'source': 'manual',
+                'fetched_at': '2026-10-30T12:00:00+08:00',
+                'source_url': null,
+              },
+            },
+          },
+        },
+      ));
+      // 服务器数据：length 与 battery 都改成新值
+      final v2 = tweakedJson(snapshot,
+          carId: target.id,
+          paramsPatch: (p) {
+            p['length_mm'] = {
+              'value': 4999,
+              'source': 'autohome_params',
+              'fetched_at': '2026-10-31T00:40:00+08:00',
+              'source_url': 'u',
+            };
+            p['battery_kwh'] = {
+              'value': 88.8,
+              'source': 'autohome_params',
+              'fetched_at': '2026-10-31T00:40:00+08:00',
+              'source_url': 'u',
+            };
+          });
+      final client = MockClient((req) async => http.Response(v2, 200,
+          headers: {'content-type': 'application/json; charset=utf-8'}));
+      final result = await repo(
+              cacheDir: dir, settings: settings, client: client)
+          .load();
+      final car = result.cars.firstWhere((c) => c.id == target.id);
+      expect(car.lengthMm, 4780); // 手动值优先，不被服务器 4999 覆盖
+      expect(car.params['length_mm']?.source, 'manual');
+      expect(car.batteryKwh, 88.8); // 无手动值 → 服务器新值生效
+      expect(car.params['battery_kwh']?.source, 'autohome_params');
+      expect(car.fieldSources['params']?.source, 'manual');
+    });
+
+    test('手动清空参数（value=null）：服务器有值也不恢复', () async {
+      final (dir, settings) = await setup();
+      final data = CarsData.parse(snapshot);
+      final target = data.cars
+          .firstWhere((c) => c.params.containsKey('range_km'));
+      expect(target.rangeKm, isNotNull); // 服务器本有续航
+      await settings.saveManual(ManualData(
+        fieldOverrides: {
+          target.id: {
+            'params': {
+              'range_km': {
+                'value': null,
+                'source': 'manual',
+                'fetched_at': '2026-10-30T12:00:00+08:00',
+                'source_url': null,
+              },
+            },
+          },
+        },
+      ));
+      final client = MockClient(
+          (req) async => http.Response(snapshot, 200,
+              headers: {'content-type': 'application/json; charset=utf-8'}));
+      final result = await repo(
+              cacheDir: dir, settings: settings, client: client)
+          .load();
+      final car = result.cars.firstWhere((c) => c.id == target.id);
+      expect(car.rangeKm, isNull); // 手动清空优先
+      expect(car.params.containsKey('range_km'), isTrue);
+      expect(car.params['range_km']?.value, isNull);
+    });
+
+    test('服务器某字段为空（省略）：手动值保留', () async {
+      final (dir, settings) = await setup();
+      final data = CarsData.parse(snapshot);
+      final target = data.cars
+          .firstWhere((c) => c.params.containsKey('price_text'));
+      await settings.saveManual(ManualData(
+        fieldOverrides: {
+          target.id: {
+            'params': {
+              'price_text': {
+                'value': '手动价 19.99万',
+                'source': 'manual',
+                'fetched_at': '2026-10-30T12:00:00+08:00',
+                'source_url': null,
+              },
+            },
+          },
+        },
+      ));
+      // 服务器新版数据里 price_text 被去掉（空值不覆盖本地已有值）
+      final v2 = tweakedJson(snapshot,
+          carId: target.id,
+          paramsPatch: (p) => p.remove('price_text'));
+      final client = MockClient((req) async => http.Response(v2, 200,
+          headers: {'content-type': 'application/json; charset=utf-8'}));
+      final result = await repo(
+              cacheDir: dir, settings: settings, client: client)
+          .load();
+      final car = result.cars.firstWhere((c) => c.id == target.id);
+      expect(car.priceText, '手动价 19.99万');
+    });
+
+    test('旧版 schema（无 params 字段）也能加载', () async {
+      final (dir, settings) = await setup();
+      final old = jsonDecode(snapshot) as Map<String, dynamic>;
+      for (final c in (old['cars'] as List)) {
+        (c as Map<String, dynamic>).remove('params');
+      }
+      final client = MockClient((req) async => http.Response(jsonEncode(old), 200,
+          headers: {'content-type': 'application/json; charset=utf-8'}));
+      final result = await repo(
+              cacheDir: dir, settings: settings, client: client)
+          .load();
+      expect(result.cars.length, greaterThan(200));
+      expect(result.cars.every((c) => c.params.isEmpty), isTrue);
     });
 
     test('手动新增车：刷新后保留，stage 按时间线计算', () async {
@@ -308,9 +449,21 @@ void main() {
         changes: buildEditChanges(
           name: '全新手动车',
           brand: '测试品牌',
-          highlights: [
-            manualHighlightJson(title: '卖点', detail: '详情'),
-          ],
+          params: {
+            'length_mm': {
+              'value': 4300,
+              'source': 'manual',
+              'fetched_at': '2026-10-30T12:00:00+08:00',
+              'source_url': null,
+            },
+            'energy_type': {
+              'value': 'nev',
+              'sub_type': 'bev',
+              'source': 'manual',
+              'fetched_at': '2026-10-30T12:00:00+08:00',
+              'source_url': null,
+            },
+          },
           timeline: [
             manualEventJson(
                 type: LaunchStages.listed,
@@ -325,14 +478,18 @@ void main() {
       expect(newCar['name'], '全新手动车');
       expect(newCar['id'], startsWith('manual-'));
       expect((newCar['timeline'] as List).single['source'], 'manual');
+      expect(((newCar['params'] as Map)['length_mm']
+          as Map)['value'], 4300);
 
-      // 加载后能取到手动新车
+      // 加载后能取到手动新车（含参数）
       final result = await r.load();
       final ids = result.cars.map((c) => c.id).toSet();
       expect(ids.contains(newCar['id']), isTrue);
       final found = result.cars.firstWhere((c) => c.id == newCar['id']);
       expect(found.name, '全新手动车');
-      expect(found.highlights.single.title, '卖点');
+      expect(found.lengthMm, 4300);
+      expect(found.energyType, 'nev');
+      expect(found.energySubType, 'bev');
     });
 
     test('普通车也按"今天"从时间线重算 next_event（JSON 值是抓取时的旧值）', () async {

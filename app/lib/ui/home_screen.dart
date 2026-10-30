@@ -2,17 +2,19 @@ import 'package:flutter/material.dart';
 
 import '../app_clock.dart';
 import '../models/car.dart';
+import '../models/categories.dart';
 import '../models/stage.dart';
 import '../repository/car_repository.dart';
 import 'app_scope.dart';
+import 'category_screen.dart';
 import 'detail_screen.dart';
 import 'edit_screen.dart';
 import 'settings_screen.dart';
 import 'theme.dart';
 import 'widgets/calendar.dart';
-import 'widgets/car_card.dart';
+import 'widgets/category_card.dart';
 
-/// 首页：发布日历（可切月、点日期看当天车） + 最近动态卡片（钱包式层叠）+ 筛选。
+/// 首页：苹果日历卡片（月视图 + 当天节点列表） + 三大分类入口。
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -22,8 +24,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   CarLoadResult? _result;
-  bool _loading = false;
-  CarFilter _filter = CarFilter.all;
   DateTime? _selectedDate;
 
   DateTime get _today => AppClock.now();
@@ -47,13 +47,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _refresh() async {
     final repository = AppScope.of(context).repository;
-    setState(() => _loading = true);
     final result = await repository.load();
     if (!mounted) return;
-    setState(() {
-      _result = result;
-      _loading = false;
-    });
+    setState(() => _result = result);
   }
 
   void _openDetail(Car car) {
@@ -62,6 +58,14 @@ class _HomeScreenState extends State<HomeScreen> {
           builder: (_) => DetailScreen(car: car),
         ))
         .then((_) => _refresh()); // 详情页编辑后回来自动刷新
+  }
+
+  void _openCategory(CarCategory category) {
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(
+          builder: (_) => CategoryScreen(category: category),
+        ))
+        .then((_) => _refresh());
   }
 
   void _openEdit() async {
@@ -84,25 +88,23 @@ class _HomeScreenState extends State<HomeScreen> {
     final result = _result;
     final cars = result?.cars ?? const <Car>[];
     final today = _today;
-    final selected = _selectedDate;
-    final marks = buildCalendarMarks(cars);
-    final sorted = sortByRecentActivity(
-        cars.where(_filter.matches).toList(), today);
-    final dayCars = selected == null ? const <Car>[] : carsOnDate(cars, selected);
+    final selected = _selectedDate ?? today;
+    final eventDates = buildCalendarEventDates(cars);
+    final dayCars = carsOnDate(cars, selected);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('新车宣发'),
         actions: [
           IconButton(
-            tooltip: '设置',
-            onPressed: _openSettings,
-            icon: const Icon(Icons.settings_outlined, size: 22),
-          ),
-          IconButton(
             tooltip: '新增车辆',
             onPressed: _openEdit,
             icon: const Icon(Icons.add_circle_outline, size: 24),
+          ),
+          IconButton(
+            tooltip: '设置',
+            onPressed: _openSettings,
+            icon: const Icon(Icons.settings_outlined, size: 22),
           ),
         ],
       ),
@@ -110,169 +112,113 @@ class _HomeScreenState extends State<HomeScreen> {
         onRefresh: _refresh,
         color: AppTheme.accent,
         backgroundColor: AppTheme.surfaceHi,
-        child: CustomScrollView(
+        child: ListView(
           physics: const AlwaysScrollableScrollPhysics(
               parent: BouncingScrollPhysics()),
-          slivers: [
-            SliverToBoxAdapter(
-              child: LaunchCalendar(
-                marks: marks,
-                initialMonth: today,
-                selectedDate: selected ?? today,
-                today: today,
-                onSelectDate: (d) =>
-                    setState(() => _selectedDate = d),
-              ),
+          padding: const EdgeInsets.only(top: 4, bottom: 24),
+          children: [
+            _buildStatusLine(result),
+            const SizedBox(height: 10),
+            LaunchCalendarCard(
+              eventDates: eventDates,
+              initialMonth: today,
+              selectedDate: selected,
+              today: today,
+              dayCars: dayCars,
+              onSelectDate: (d) => setState(() => _selectedDate = d),
+              onTapCar: _openDetail,
             ),
-            if (selected != null)
-              SliverToBoxAdapter(child: _buildDaySection(selected, dayCars)),
-            SliverToBoxAdapter(child: _buildFilterBar()),
-            SliverToBoxAdapter(child: _buildStatusLine(result)),
-            if (result == null && _loading)
-              const SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (sorted.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                  child: Text(
-                    '没有符合筛选的车辆',
-                    style: TextStyle(color: AppTheme.textSecondary),
-                  ),
-                ),
-              )
-            else ...[
-              // 第一张完整展示，其余只露出顶部图片一条（钱包式层叠）
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: CarCard(
-                    car: sorted.first,
-                    onTap: () => _openDetail(sorted.first),
-                  ),
-                ),
-              ),
-              SliverFixedExtentList(
-                itemExtent: kCardTopBand,
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final car = sorted[index + 1];
-                    // 每项只占顶部信息条的高度；卡片以完整高度布局、
-                    // 顶部对齐后裁掉下半部分（钱包式层叠，露出的条
-                    // 上有车名+阶段徽标，可辨认车型）。
-                    return ClipRect(
-                      child: OverflowBox(
-                        alignment: Alignment.topCenter,
-                        maxHeight: kCardHeight,
-                        child: SizedBox(
-                          height: kCardHeight,
-                          width: double.infinity,
-                          child: CarCard(
-                            car: car,
-                            onTap: () => _openDetail(car),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                  childCount: sorted.length - 1,
-                ),
-              ),
-              const SliverToBoxAdapter(child: SizedBox(height: 16)),
-            ],
+            const SizedBox(height: 18),
+            _buildCategoryEntries(cars),
           ],
         ),
       ),
     );
   }
 
-  /// 日历下方：当天发布的车辆列表。
-  Widget _buildDaySection(DateTime selected, List<Car> dayCars) {
-    const maxShow = 12;
-    final shown = dayCars.take(maxShow).toList();
+  /// 三大分类入口：待发布 + 已上市 并排，工信部 通栏（2+1 布局）。
+  Widget _buildCategoryEntries(List<Car> cars) {
+    final byCategory = <String, List<Car>>{};
+    for (final car in cars) {
+      final cat = categoryOf(car);
+      if (cat != null) {
+        byCategory.putIfAbsent(cat.id, () => []).add(car);
+      }
+    }
+    final pending = categoryById('pending')!;
+    final listed = categoryById('listed')!;
+    final miit = categoryById('miit')!;
+    final pendingCars =
+        sortForCategory(byCategory[pending.id] ?? const [], pending);
+    final listedCars =
+        sortForCategory(byCategory[listed.id] ?? const [], listed);
+    final miitCars = sortForCategory(byCategory[miit.id] ?? const [], miit);
+
     return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 12, 6),
-            child: Row(
-              children: [
-                Text(
-                  '${formatDateCn(selected)} · 当天发布',
-                  style: const TextStyle(
-                    color: AppTheme.textPrimary,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                  ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _fixedHeightCategory(
+                  category: pending,
+                  cars: pendingCars,
+                  height: 128,
                 ),
-                if (dayCars.isNotEmpty)
-                  Text(
-                    '（${dayCars.length}辆）',
-                    style: const TextStyle(
-                        color: AppTheme.textTertiary, fontSize: 12),
-                  ),
-                const Spacer(),
-                InkWell(
-                  onTap: () => setState(() => _selectedDate = null),
-                  borderRadius: BorderRadius.circular(999),
-                  child: const Padding(
-                    padding: EdgeInsets.all(4),
-                    child: Icon(Icons.close,
-                        size: 15, color: AppTheme.textTertiary),
-                  ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _fixedHeightCategory(
+                  category: listed,
+                  cars: listedCars,
+                  height: 128,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          if (dayCars.isEmpty)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
-              child: Text(
-                '当天暂无发布节点',
-                style: TextStyle(color: AppTheme.textTertiary, fontSize: 12),
-              ),
-            )
-          else
-            for (final car in shown)
-              DayCarRow(car: car, onTap: () => _openDetail(car)),
-          if (dayCars.length > maxShow)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 2),
-              child: Text(
-                '还有 ${dayCars.length - maxShow} 辆…',
-                style:
-                    const TextStyle(color: AppTheme.textTertiary, fontSize: 11.5),
-              ),
-            ),
+          const SizedBox(height: 12),
+          CategoryCard(
+            category: miit,
+            count: miitCars.length,
+            thumbCars: _thumbCars(miitCars),
+            onTap: () => _openCategory(miit),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildFilterBar() {
+  Widget _fixedHeightCategory({
+    required CarCategory category,
+    required List<Car> cars,
+    required double height,
+  }) {
     return SizedBox(
-      height: 46,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        children: [
-          for (final f in CarFilter.values)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(f.label),
-                selected: _filter == f,
-                showCheckmark: false,
-                onSelected: (_) => setState(() => _filter = f),
-              ),
-            ),
-        ],
+      height: height,
+      child: CategoryCard(
+        category: category,
+        count: cars.length,
+        thumbCars: _thumbCars(cars),
+        onTap: () => _openCategory(category),
       ),
     );
+  }
+
+  /// 拼贴缩略图：分类内排序靠前的有图车（最多 3 张）；
+  /// 无图分类（工信部）用无图车的占位缩略图补满，保持三张卡视觉一致。
+  List<Car> _thumbCars(List<Car> sorted) {
+    final result = <Car>[];
+    for (final car in sorted) {
+      if (car.imageUrl != null) result.add(car);
+      if (result.length >= 3) break;
+    }
+    for (final car in sorted) {
+      if (result.length >= 3) break;
+      if (car.imageUrl == null) result.add(car);
+    }
+    return result;
   }
 
   Widget _buildStatusLine(CarLoadResult? result) {
@@ -289,7 +235,7 @@ class _HomeScreenState extends State<HomeScreen> {
         : null;
     final error = result.error;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
       child: Text(
         [
           '$sourceText · 共 $n 辆',

@@ -7,8 +7,11 @@ import '../repository/car_repository.dart';
 import 'app_scope.dart';
 import 'theme.dart';
 
-/// 编辑页：新增车 / 修改已有车（车名、品牌、图片URL、亮点、时间线节点）。
-/// 手动修改按字段级覆盖保存，刷新抓取数据时不被覆盖。
+/// 编辑页：新增车 / 修改已有车（车名、品牌、图片URL、车辆基本参数、时间线）。
+///
+/// 参数字段（数字输入，可清空）：只把**改动过**的字段存进手动覆盖
+/// （source=manual，手动值优先、刷新不被覆盖）；清空 = 手动置空（显示"—"）。
+/// 能源类型用 未知/新能源/燃油 三段选择 + 细分（纯电/插混/增程/燃料电池/油电混合）。
 class EditScreen extends StatefulWidget {
   const EditScreen({super.key, this.car});
 
@@ -19,18 +22,12 @@ class EditScreen extends StatefulWidget {
   State<EditScreen> createState() => _EditScreenState();
 }
 
-class _HighlightDraft {
-  _HighlightDraft({String title = '', String detail = ''})
-      : titleCtrl = TextEditingController(text: title),
-        detailCtrl = TextEditingController(text: detail);
+/// 数字参数字段的草稿：记录原始文本，保存时只提交改动过的。
+class _ParamDraft {
+  _ParamDraft(String initial) : ctrl = TextEditingController(text: initial);
 
-  final TextEditingController titleCtrl;
-  final TextEditingController detailCtrl;
-
-  void dispose() {
-    titleCtrl.dispose();
-    detailCtrl.dispose();
-  }
+  final TextEditingController ctrl;
+  String get initial => ctrl.text;
 }
 
 class _TimelineDraft {
@@ -58,8 +55,14 @@ class _EditScreenState extends State<EditScreen> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _brandCtrl;
   late final TextEditingController _imageUrlCtrl;
-  late final List<_HighlightDraft> _highlights;
   late final List<_TimelineDraft> _timeline;
+
+  // 参数草稿（key = params 字段名）
+  late final Map<String, _ParamDraft> _paramDrafts;
+
+  // 能源类型选择：'nev' / 'ice' / null（未知）
+  String? _energyType;
+  String? _energySubType;
 
   bool get _isNew => widget.car == null;
 
@@ -70,10 +73,12 @@ class _EditScreenState extends State<EditScreen> {
     _nameCtrl = TextEditingController(text: car?.name ?? '');
     _brandCtrl = TextEditingController(text: car?.brand ?? '');
     _imageUrlCtrl = TextEditingController(text: car?.imageUrl ?? '');
-    _highlights = [
-      for (final h in car?.highlights ?? const <Highlight>[])
-        _HighlightDraft(title: h.title, detail: h.detail ?? ''),
-    ];
+    _energyType = car?.energyType;
+    _energySubType = car?.energySubType;
+    _paramDrafts = {
+      for (final key in kParamFieldKeys)
+        key: _ParamDraft(car?.params[key]?.textValue ?? ''),
+    };
     _timeline = [
       for (final e in car?.timeline ?? const <TimelineEvent>[])
         _TimelineDraft(
@@ -90,13 +95,80 @@ class _EditScreenState extends State<EditScreen> {
     _nameCtrl.dispose();
     _brandCtrl.dispose();
     _imageUrlCtrl.dispose();
-    for (final h in _highlights) {
-      h.dispose();
+    for (final d in _paramDrafts.values) {
+      d.ctrl.dispose();
     }
     for (final t in _timeline) {
       t.dispose();
     }
     super.dispose();
+  }
+
+  /// 保存时构建 params 覆盖：只含改动过的字段（数值非法返回错误信息）。
+  String? _buildParamsChanges(Map<String, dynamic> changes) {
+    bool dirty(String key) => _paramDrafts[key]!.ctrl.text.trim() !=
+        _paramDrafts[key]!.initial.trim();
+    final nowIso = AppClock.now().toIso8601String();
+
+    final params = <String, dynamic>{};
+    for (final key in kParamFieldKeys) {
+      if (!dirty(key)) continue;
+      final text = _paramDrafts[key]!.ctrl.text.trim();
+      if (text.isEmpty) {
+        // 清空 = 手动置空
+        params[key] = {
+          'value': null,
+          'source': 'manual',
+          'fetched_at': nowIso,
+          'source_url': null,
+        };
+        continue;
+      }
+      final isNum = kNumericParamKeys.contains(key);
+      final num? v = isNum
+          ? double.tryParse(text)
+          : null;
+      if (isNum && v == null) {
+        return '${kParamFieldLabels[key]} 应为数字，或留空清除';
+      }
+      params[key] = {
+        'value': isNum ? v : text,
+        'source': 'manual',
+        'fetched_at': nowIso,
+        'source_url': null,
+      };
+    }
+
+    // 能源类型选择改动才提交
+    if (_energyType != widget.car?.energyType ||
+        _energySubType != widget.car?.energySubType) {
+      params['energy_type'] = {
+        'value': _energyType,
+        'sub_type': _energySubType,
+        'source': 'manual',
+        'fetched_at': nowIso,
+        'source_url': null,
+      };
+      params['energy_detail'] = {
+        'value': _energyDetailLabel(_energyType, _energySubType),
+        'source': 'manual',
+        'fetched_at': nowIso,
+        'source_url': null,
+      };
+    }
+    if (params.isNotEmpty) changes['params'] = params;
+    return null;
+  }
+
+  static String? _energyDetailLabel(String? type, String? sub) {
+    if (type == 'nev') {
+      final label = energySubLabel(sub ?? 'bev');
+      return label.isNotEmpty ? label : '纯电动';
+    }
+    if (type == 'ice') {
+      return sub == 'hev' ? '油电混合' : '汽油';
+    }
+    return null;
   }
 
   Future<void> _save() async {
@@ -122,18 +194,6 @@ class _EditScreenState extends State<EditScreen> {
     final brand = _brandCtrl.text.trim();
     final imageUrl = _imageUrlCtrl.text.trim();
     final nowIso = AppClock.now().toIso8601String();
-    final highlights = <Map<String, dynamic>>[
-      for (final h in _highlights)
-        if (h.titleCtrl.text.trim().isNotEmpty)
-          {
-            'title': h.titleCtrl.text.trim(),
-            'detail': h.detailCtrl.text.trim().isEmpty
-                ? null
-                : h.detailCtrl.text.trim(),
-            'source': 'manual',
-            'fetched_at': nowIso,
-          },
-    ];
     final timeline = <Map<String, dynamic>>[
       for (final t in _timeline)
         {
@@ -158,9 +218,14 @@ class _EditScreenState extends State<EditScreen> {
       name: name,
       brand: brand.isEmpty ? null : brand,
       imageUrl: imageUrl.isEmpty ? null : imageUrl,
-      highlights: highlights,
       timeline: timeline,
     );
+    final paramError = _buildParamsChanges(changes);
+    if (paramError != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(paramError)));
+      return;
+    }
     final repository = AppScope.of(context).repository;
     await repository.saveManualEdits(carId: widget.car?.id, changes: changes);
     if (!mounted) return;
@@ -226,24 +291,35 @@ class _EditScreenState extends State<EditScreen> {
                 hintText: 'https://… （留空则不显示图片）',
               ),
             ),
-            _sectionTitle('功能亮点'),
-            for (var i = 0; i < _highlights.length; i++)
-              _highlightCard(i),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => setState(
-                    () => _highlights.add(_HighlightDraft())),
-                icon: const Icon(Icons.add, size: 18, color: AppTheme.accent),
-                label: const Text(
-                  '添加亮点',
-                  style: TextStyle(color: AppTheme.accent, fontSize: 13),
-                ),
+            _sectionTitle('车辆基本参数'),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: Text(
+                '只保存改动过的字段；清空某字段 = 手动置空（显示"—"）。'
+                '手动值优先，刷新抓取数据时不被覆盖。',
+                style:
+                    TextStyle(color: AppTheme.textTertiary, fontSize: 12),
               ),
             ),
+            _buildEnergySelector(),
+            const SizedBox(height: 10),
+            for (final key in kParamFieldKeys)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: TextFormField(
+                  controller: _paramDrafts[key]!.ctrl,
+                  keyboardType: kNumericParamKeys.contains(key)
+                      ? const TextInputType.numberWithOptions(decimal: true)
+                      : TextInputType.text,
+                  decoration: InputDecoration(
+                    labelText: kParamFieldLabels[key],
+                    hintText: '未改动则不覆盖',
+                    isDense: true,
+                  ),
+                ),
+              ),
             _sectionTitle('宣发时间线'),
-            for (var i = 0; i < _timeline.length; i++)
-              _timelineCard(i),
+            for (var i = 0; i < _timeline.length; i++) _timelineCard(i),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
@@ -264,6 +340,66 @@ class _EditScreenState extends State<EditScreen> {
     );
   }
 
+  Widget _buildEnergySelector() {
+    final subOptions = switch (_energyType) {
+      'nev' => const [('bev', '纯电'), ('phev', '插混'), ('reev', '增程'), ('fcev', '燃料电池')],
+      'ice' => const [(null, '汽油/柴油'), ('hev', '油电混合')],
+      _ => const <(String?, String)>[],
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          '能源类型',
+          style: TextStyle(
+              color: AppTheme.textSecondary, fontSize: 13),
+        ),
+        const SizedBox(height: 8),
+        SegmentedButton<String?>(
+          segments: const [
+            ButtonSegment(value: null, label: Text('未知')),
+            ButtonSegment(value: 'nev', label: Text('新能源')),
+            ButtonSegment(value: 'ice', label: Text('燃油')),
+          ],
+          selected: {_energyType},
+          showSelectedIcon: false,
+          onSelectionChanged: (sel) => setState(() {
+            _energyType = sel.first;
+            if (_energyType == null) {
+              _energySubType = null;
+            }
+            if (_energyType == 'nev' &&
+                (_energySubType == null || _energySubType == 'hev')) {
+              _energySubType = 'bev';
+            }
+            if (_energyType == 'ice' &&
+                _energySubType != null &&
+                _energySubType != 'hev') {
+              _energySubType = null;
+            }
+          }),
+        ),
+        if (subOptions.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (value, label) in subOptions)
+                ChoiceChip(
+                  label: Text(label),
+                  selected: _energySubType == value,
+                  showCheckmark: false,
+                  onSelected: (_) =>
+                      setState(() => _energySubType = value),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _sectionTitle(String title) {
     return Padding(
       padding: const EdgeInsets.only(top: 20, bottom: 10),
@@ -278,52 +414,6 @@ class _EditScreenState extends State<EditScreen> {
     );
   }
 
-  Widget _highlightCard(int index) {
-    final draft = _highlights[index];
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.border),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: draft.titleCtrl,
-                  decoration: const InputDecoration(
-                    labelText: '标题',
-                    hintText: '例如：价格 / 续航 / 智驾',
-                    isDense: true,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: '删除亮点',
-                onPressed: () => setState(() => _highlights.removeAt(index)),
-                icon: const Icon(Icons.delete_outline,
-                    size: 19, color: AppTheme.textSecondary),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: draft.detailCtrl,
-            decoration: const InputDecoration(
-              labelText: '详情',
-              hintText: '例如：预售27.58万起',
-              isDense: true,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _timelineCard(int index) {
     final draft = _timeline[index];
     return Container(
@@ -331,7 +421,7 @@ class _EditScreenState extends State<EditScreen> {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.border),
       ),
       child: Column(
@@ -435,3 +525,42 @@ class _EditScreenState extends State<EditScreen> {
     }
   }
 }
+
+/// 编辑页参数字段清单（与 SCHEMA.md params 字段对应）。
+const kParamFieldKeys = [
+  'length_mm',
+  'width_mm',
+  'height_mm',
+  'wheelbase_mm',
+  'battery_kwh',
+  'motor_kw',
+  'displacement_l',
+  'engine_kw',
+  'range_km',
+  'price_text',
+];
+
+const kNumericParamKeys = {
+  'length_mm',
+  'width_mm',
+  'height_mm',
+  'wheelbase_mm',
+  'battery_kwh',
+  'motor_kw',
+  'displacement_l',
+  'engine_kw',
+  'range_km',
+};
+
+const kParamFieldLabels = {
+  'length_mm': '长度 (mm)',
+  'width_mm': '宽度 (mm)',
+  'height_mm': '高度 (mm)',
+  'wheelbase_mm': '轴距 (mm)',
+  'battery_kwh': '电池容量 (kWh)',
+  'motor_kw': '电机功率 (kW)',
+  'displacement_l': '发动机排量 (L)',
+  'engine_kw': '发动机功率 (kW)',
+  'range_km': '续航 (CLTC, km)',
+  'price_text': '指导价',
+};

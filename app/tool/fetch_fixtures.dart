@@ -4,12 +4,10 @@
 // test/fixtures/images/，并生成 url -> 文件名 映射 test/fixtures/images/map.json
 // 供测试注入（test/screenshot_test.dart 里加载）。
 //
-// 选车规则与 screenshot_test.dart 保持一致（改动时两处要同步）：
-// - 首页 topN：按"最近动态"排序（today 取快照中节点最密集月份里有发布会
-//   的日子，默认 2026-10-12）最靠前的有图车；
-// - 详情页候选：卖点关键词打分最高的前 3 台（test 里从 map 覆盖的车中
-//   按同规则选分最高的一台）；
-// - 当天列表：today 当天有节点的车。
+// 选车规则与 screenshot_test.dart 的 fixture 覆盖断言保持一致（改动时两处要同步）：
+// - 首页当天列表：today（默认 2026-10-16，33 个节点）前 3 台；
+// - 三个分类：各分类按分类规则排序后的前 4 台（有图车）；
+// - 详情/编辑用车：新能源 吉利银河-tt、燃油 福特-锐界l（参数较全）。
 //
 // 用法: dart tool/fetch_fixtures.dart
 import 'dart:convert';
@@ -17,8 +15,9 @@ import 'dart:io';
 
 const snapshotPath = 'assets/snapshot/cars.json';
 const outDir = 'test/fixtures/images';
-const today = '2026-10-12'; // 2026-10 是有发布会的最密集月份
-const topN = 12;
+const today = '2026-10-16'; // 当天有 33 个节点的日子
+const nevDetailCarId = '吉利银河-tt';
+const iceDetailCarId = '福特-锐界l';
 
 /// 与 scraper/SCHEMA.md 阶段规则 1 一致。
 bool isHappened(String? date, String? dateText) {
@@ -39,6 +38,17 @@ Map<String, dynamic>? earliestFuture(Map<String, dynamic> car) {
   return dated.isNotEmpty ? dated.first : futures.first;
 }
 
+String? latestListedDate(Map<String, dynamic> car) {
+  String? latest;
+  for (final e in car['timeline'] as List? ?? const <Object?>[]) {
+    final m = e as Map<String, dynamic>;
+    if (m['type'] != 'listed') continue;
+    final d = m['date'] as String?;
+    if (d != null && (latest == null || d.compareTo(latest) > 0)) latest = d;
+  }
+  return latest;
+}
+
 String? latestDate(Map<String, dynamic> car) {
   String? latest;
   for (final e in car['timeline'] as List? ?? const <Object?>[]) {
@@ -48,115 +58,153 @@ String? latestDate(Map<String, dynamic> car) {
   return latest;
 }
 
-String _invert(String d) =>
-    '${9999 - int.parse(d.substring(0, 4))}-'
-    '${99 - int.parse(d.substring(5, 7))}-'
-    '${99 - int.parse(d.substring(8, 10))}';
-
-List<Object?> _sortKey(Map<String, dynamic> car) {
-  final fut = earliestFuture(car);
-  if (fut != null) {
-    final d = fut['date'] as String?;
-    return [0, d == null ? 1 : 0, d ?? '9999-99-99', car['name']];
-  }
-  final last = latestDate(car);
-  return [1, 0, last == null ? '9999-99-99' : _invert(last), car['name']];
-}
-
-int _compare(List<Object?> a, List<Object?> b) {
-  for (var i = 0; i < a.length && i < b.length; i++) {
-    final x = a[i], y = b[i];
-    if (x is String && y is String) {
-      final c = x.compareTo(y);
-      if (c != 0) return c;
-    } else if (x is int && y is int) {
-      final c = x.compareTo(y);
-      if (c != 0) return c;
-    }
-  }
-  return 0;
-}
-
-/// 详情页截图候选打分（与 screenshot_test.dart 的 pickDetailCar 同步）：
-/// 亮点越像卖点（续航/价格/动力/智驾…）分越高，含"预扣款/现款"等
-/// 非卖点噪音条目的扣分；需要 有图 + 时间线≥2 + 亮点≥2。
-const _sellingCategories = <List<String>>[
-  ['续航'],
-  ['价格', '售价', '预售', '预订价'],
-  ['动力', '插混', '混动', '纯电', '双电机', '电机', '马力', '最大功率'],
-  ['智驾', '辅助驾驶', '激光雷达', '智能驾驶'],
-  ['油耗'],
-  ['轴距'],
-];
-const _noiseKeywords = ['预扣款', '现款', '配置或迎来升级', '细节升级'];
-
-int detailScore(Map<String, dynamic> car) {
-  final timeline = car['timeline'] as List? ?? const [];
-  final highlights = car['highlights'] as List? ?? const [];
-  if (car['image_url'] == null ||
-      timeline.length < 2 ||
-      highlights.length < 2) {
-    return -1;
-  }
-  var score = 0;
-  for (final h in highlights.cast<Map<String, dynamic>>()) {
-    final text = '${h['title'] ?? ''} ${h['detail'] ?? ''}';
-    for (final cat in _sellingCategories) {
-      if (cat.any((k) => text.contains(k))) {
-        score += 20; // 每命中一个类别
-        break;
+/// 与 lib/models/stage.dart 的 computeStage 一致（App 端按"今天"重算 stage）。
+String? computeStage(Map<String, dynamic> car) {
+  final timeline =
+      (car['timeline'] as List? ?? const []).cast<Map<String, dynamic>>();
+  if (timeline.isEmpty) return car['stage'] as String?;
+  const order = [
+    'miit', 'official_images', 'teaser', 'launch_event',
+    'presale', 'listed', 'on_sale',
+  ];
+  final happened = timeline
+      .where((e) =>
+          isHappened(e['date'] as String?, e['date_text'] as String?))
+      .toList();
+  if (happened.isNotEmpty) {
+    var bestIdx = -1;
+    String? best;
+    for (final e in happened) {
+      final i = order.indexOf(e['type'] as String);
+      if (i > bestIdx) {
+        bestIdx = i;
+        best = e['type'] as String;
       }
     }
-    for (final cat in _sellingCategories) {
-      score += cat.where((k) => text.contains(k)).length * 10;
-    }
-    if (h['detail'] != null && (h['detail'] as String).isNotEmpty) score += 5;
-    for (final k in _noiseKeywords) {
-      if (text.contains(k)) score -= 25;
-    }
+    return best;
   }
-  if (timeline.any((e) => !((e as Map<String, dynamic>)['confirmed'] as bool? ?? false))) {
-    score += 10; // 含"待确认"节点更利于展示
+  final fut = earliestFuture(car);
+  if (fut == null) return null;
+  const pre = {
+    'on_sale': 'listed',
+    'listed': 'teaser',
+    'presale': 'launch_event',
+    'launch_event': 'teaser',
+    'teaser': 'official_images',
+    'official_images': 'miit',
+  };
+  return pre[fut['type']];
+}
+
+/// 与 lib/models/categories.dart 的 categoryOf 一致（stage 用重算后的值）。
+String? categoryOf(Map<String, dynamic> car) {
+  final stage = computeStage(car) ?? car['stage'] as String?;
+  if (stage == null) {
+    return car['specs'] != null ? 'miit' : 'pending';
   }
-  final types = timeline
-      .map((e) => (e as Map<String, dynamic>)['type'] as String)
-      .toSet();
-  score += types.length * 2 + timeline.length;
-  return score;
+  if (stage == 'miit') return 'miit';
+  if (stage == 'listed' || stage == 'on_sale') return 'listed';
+  if (stage == 'official_images' ||
+      stage == 'teaser' ||
+      stage == 'launch_event' ||
+      stage == 'presale') {
+    return 'pending';
+  }
+  return null;
+}
+
+int? miitBatch(Map<String, dynamic> car) {
+  for (final e in car['timeline'] as List? ?? const <Object?>[]) {
+    final m = e as Map<String, dynamic>;
+    if (m['type'] != 'miit') continue;
+    final match = RegExp(r'第(\d+)批')
+        .firstMatch('${m['note'] ?? ''} ${m['date_text'] ?? ''}');
+    if (match != null) return int.tryParse(match.group(1) ?? '');
+  }
+  return null;
+}
+
+/// 与 lib/models/categories.dart 的 sortForCategory 一致（按 id 分类排序）。
+int compareCategory(String cat, Map<String, dynamic> a, Map<String, dynamic> b) {
+  int byName() {
+    final c = (a['name'] as String).compareTo(b['name'] as String);
+    return c != 0 ? c : (a['id'] as String).compareTo(b['id'] as String);
+  }
+
+  switch (cat) {
+    case 'pending':
+      final fa = earliestFuture(a);
+      final fb = earliestFuture(b);
+      final da = fa?['date'] as String?;
+      final db = fb?['date'] as String?;
+      if ((da == null) != (db == null)) return da != null ? -1 : 1;
+      if (da != null && db != null) {
+        final c = da.compareTo(db);
+        if (c != 0) return c;
+      }
+      return byName();
+    case 'listed':
+      final da = latestListedDate(a) ?? latestDate(a);
+      final db = latestListedDate(b) ?? latestDate(b);
+      if ((da == null) != (db == null)) return da != null ? -1 : 1;
+      if (da != null && db != null) {
+        final c = db.compareTo(da); // 降序
+        if (c != 0) return c;
+      }
+      return byName();
+    case 'miit':
+      final ba = miitBatch(a);
+      final bb = miitBatch(b);
+      if ((ba == null) != (bb == null)) return ba != null ? -1 : 1;
+      if (ba != null && bb != null) {
+        final c = bb.compareTo(ba); // 批次降序
+        if (c != 0) return c;
+      }
+      return byName();
+  }
+  return byName();
 }
 
 Future<void> main() async {
   final carsJson = jsonDecode(File(snapshotPath).readAsStringSync());
   final cars = (carsJson['cars'] as List).cast<Map<String, dynamic>>();
-  final ordered = [...cars]..sort((a, b) => _compare(_sortKey(a), _sortKey(b)));
 
-  // 1. 首页 topN 有图车
   final targets = <Map<String, dynamic>>[];
-  for (final c in ordered) {
-    if (targets.length >= topN) break;
-    if (c['image_url'] != null) targets.add(c);
+  void addIfImage(Map<String, dynamic> c) {
+    if (c['image_url'] == null) return;
+    if (targets.any((t) => t['id'] == c['id'])) return;
+    targets.add(c);
   }
 
-  // 2. 详情页候选 top3（与测试的 pickDetailCar 同规则）
-  final scored = <(int, Map<String, dynamic>)>[
-    for (final c in cars)
-      if (detailScore(c) >= 0) (detailScore(c), c),
-  ]..sort((a, b) => b.$1.compareTo(a.$1));
-  stdout.writeln('详情页候选:');
-  for (final (s, c) in scored.take(5)) {
-    stdout.writeln('  score=$s ${c['name']}');
-  }
-  for (final (_, c) in scored.take(3)) {
-    if (!targets.contains(c)) targets.add(c);
+  // 1. 当天列表前 3 台（screenshot_test 断言 carsOnDate(today).take(3)）
+  final dayCars = cars
+      .where((c) => (c['timeline'] as List? ?? const []).any((e) =>
+          (e as Map<String, dynamic>)['date'] == today))
+      .toList()
+    ..sort((a, b) =>
+        (a['name'] as String).compareTo(b['name'] as String));
+  for (final c in dayCars.take(3)) {
+    addIfImage(c);
   }
 
-  // 3. today 当天列表的车
-  for (final c in cars) {
-    final onToday = (c['timeline'] as List? ?? const []).any((e) =>
-        (e as Map<String, dynamic>)['date'] == today);
-    if (onToday && c['image_url'] != null && !targets.contains(c)) {
-      targets.add(c);
+  // 2. 三个分类的前 4 台（截图断言 sorted.take(3) + take(4)）
+  for (final cat in ['pending', 'listed', 'miit']) {
+    final inCat = cars.where((c) => categoryOf(c) == cat).toList()
+      ..sort((a, b) => compareCategory(cat, a, b));
+    for (final c in inCat.take(4)) {
+      addIfImage(c);
     }
+  }
+
+  // 3. 详情/编辑用车（新能源 + 燃油）
+  for (final id in [nevDetailCarId, iceDetailCarId]) {
+    final c = cars.cast<Map<String, dynamic>?>()
+        .firstWhere((c) => c!['id'] == id, orElse: () => null);
+    if (c == null) {
+      stdout.writeln('WARN 详情截图用车缺失: $id');
+      continue;
+    }
+    addIfImage(c);
   }
 
   final dir = Directory(outDir);

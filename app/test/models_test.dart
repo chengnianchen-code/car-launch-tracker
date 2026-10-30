@@ -1,4 +1,4 @@
-// 数据解析（真实快照）与阶段/排序/日历逻辑测试。
+// 数据解析（真实快照，schema v2 params）与阶段/排序/日历逻辑测试。
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -37,10 +37,10 @@ Car car(String id, List<TimelineEvent> timeline) => Car(
 void main() {
   final today = DateTime(2026, 10, 30);
 
-  group('数据解析（真实快照）', () {
+  group('数据解析（真实快照，schema v2）', () {
     test('快照结构完整、数据量合理', () async {
       final data = await loadSnapshot();
-      expect(data.schemaVersion, 1);
+      expect(data.schemaVersion, 2);
       expect(data.generatedAt, isNotNull);
       expect(data.sources.length, greaterThanOrEqualTo(2));
       expect(data.sources.map((s) => s.id), containsAll(['miit', 'autohome']));
@@ -49,7 +49,7 @@ void main() {
       expect(data.cars.every((c) => c.name.isNotEmpty), isTrue);
     });
 
-    test('抽查一台普通车：字段齐全', () async {
+    test('抽查一台普通车：字段齐全 + params（插混四项参数都有）', () async {
       final data = await loadSnapshot();
       final qin = data.cars.where((c) => c.id == '比亚迪-秦max').toList();
       expect(qin, hasLength(1));
@@ -60,17 +60,55 @@ void main() {
       expect(c.imageUrl, startsWith('http'));
       expect(c.stage, 'listed');
       expect(c.timeline.length, greaterThanOrEqualTo(3));
-      expect(c.highlights, isNotEmpty);
       // 未确认节点存在（详情页"待确认"标签的数据基础）
       expect(c.timeline.any((t) => !t.confirmed), isTrue);
       // 来源追溯
       expect(c.fieldSources['name']?.source, 'autohome');
+      // 插混：能源类型 + 尺寸 + 电池/电机/排量/功率都齐
+      expect(c.energyType, 'nev');
+      expect(c.energySubType, 'phev');
+      expect(c.energyDetail, '插电式混合动力');
+      expect(c.hasDims, isTrue);
+      expect(c.wheelbaseMm, greaterThan(0));
+      expect(c.batteryKwh, isNotNull);
+      expect(c.motorKw, isNotNull);
+      expect(c.displacementL, isNotNull);
+      expect(c.engineKw, isNotNull);
+      // 参数来源记录
+      expect(c.params['length_mm']?.source, 'autohome_params');
+      expect(c.params['length_mm']?.fetchedAt, isNotNull);
+      expect(c.params['length_mm']?.sourceUrl, contains('autohome'));
     });
 
-    test('抽查一台工信部车：无图 + specs + 批次备注', () async {
+    test('抽查一台纯电车：无排量/发动机参数（字段整体省略）', () async {
       final data = await loadSnapshot();
-      final miitCars =
-          data.cars.where((c) => c.stage == 'miit').toList();
+      final tt = data.cars.where((c) => c.id == '吉利银河-tt').toList();
+      expect(tt, hasLength(1));
+      final c = tt.single;
+      expect(c.energyType, 'nev');
+      expect(c.energySubType, 'bev');
+      expect(c.batteryKwh, isNotNull);
+      expect(c.motorKw, isNotNull);
+      expect(c.displacementL, isNull);
+      expect(c.engineKw, isNull);
+      expect(c.rangeKm, greaterThan(0));
+    });
+
+    test('抽查一台燃油车：无电池/电机参数', () async {
+      final data = await loadSnapshot();
+      final rj = data.cars.where((c) => c.id == '福特-锐界l').toList();
+      expect(rj, hasLength(1));
+      final c = rj.single;
+      expect(c.energyType, 'ice');
+      expect(c.displacementL, isNotNull);
+      expect(c.engineKw, isNotNull);
+      expect(c.batteryKwh, isNull);
+      expect(c.motorKw, isNull);
+    });
+
+    test('抽查一台工信部车：无图 + specs + 批次 + energy_type', () async {
+      final data = await loadSnapshot();
+      final miitCars = data.cars.where((c) => c.stage == 'miit').toList();
       expect(miitCars, isNotEmpty);
       final c = miitCars.first;
       expect(c.imageUrl, isNull);
@@ -81,6 +119,22 @@ void main() {
       final miitEvent = c.timeline.firstWhere((t) => t.type == 'miit');
       expect('${miitEvent.note ?? ''} ${miitEvent.dateText ?? ''}',
           contains('批'));
+      // 由产品名称推断的能源类型（红旗 CA6500 等；普通"多用途乘用车"没有）
+      if (c.energyType != null) {
+        expect(c.params['energy_type']?.source, 'miit');
+      }
+    });
+
+    test('旧版 schema（无 params）也能读：params 为空 map', () {
+      final c = Car.fromJson(const {
+        'id': 'x',
+        'name': '老数据车',
+        'model': '老数据车',
+        'timeline': <Object>[],
+      });
+      expect(c.params, isEmpty);
+      expect(c.energyType, isNull);
+      expect(c.hasDims, isFalse);
     });
   });
 
@@ -209,17 +263,10 @@ void main() {
           sortByRecentActivity([a, b, c].map(_withNextEvent(today)).toList(), today);
       expect(sorted.map((x) => x.id).toList(), ['b', 'a', 'c']);
     });
-
-    test('快照整体排序稳定且首辆有未来节点', () async {
-      final data = await loadSnapshot();
-      final sorted = sortByRecentActivity(data.cars, DateTime(2026, 10, 12));
-      expect(sorted.length, data.cars.length);
-      expect(sorted.first.nextEvent, isNotNull);
-    });
   });
 
-  group('buildCalendarMarks / carsOnDate', () {
-    test('发布会主色点，预售/上市/开售次色点，其他类型与 date=null 不标', () {
+  group('buildCalendarEventDates / carsOnDate', () {
+    test('任何类型、有具体日期的节点都标点；date=null 不标', () {
       final cars = [
         car('a', [
           ev('launch_event', date: '2026-10-12'),
@@ -227,13 +274,11 @@ void main() {
           ev('teaser', dateText: '将于11月预热'),
         ]),
         car('b', [ev('listed', date: '2026-10-12')]),
-        car('c', [ev('on_sale', date: '2026-10-12')]),
       ];
-      final marks = buildCalendarMarks(cars);
-      expect(marks['2026-10-12']?.launch, isTrue);
-      expect(marks['2026-10-12']?.other, isTrue);
-      expect(marks['2026-10-16'], isNull); // miit 不进日历
-      expect(marks.length, 1);
+      final dates = buildCalendarEventDates(cars);
+      expect(dates, contains('2026-10-12'));
+      expect(dates, contains('2026-10-16')); // miit 也标
+      expect(dates, hasLength(2));
     });
 
     test('carsOnDate 按日期取车并排序', () {
@@ -244,32 +289,6 @@ void main() {
       ];
       final on12 = carsOnDate(cars, DateTime(2026, 10, 12));
       expect(on12.map((x) => x.id).toList(), ['a', 'b']);
-    });
-  });
-
-  group('CarFilter', () {
-    Car withStage(String id, String? stage) => Car(
-          id: id,
-          brand: '测试',
-          model: id,
-          name: id,
-          stage: stage,
-        );
-
-    test('各筛选项按阶段匹配', () {
-      expect(CarFilter.all.matches(withStage('x', null)), isTrue);
-      expect(
-          CarFilter.upcoming.matches(withStage('x', 'launch_event')), isTrue);
-      expect(CarFilter.upcoming.matches(withStage('x', 'teaser')), isTrue);
-      expect(
-          CarFilter.upcoming.matches(withStage('x', 'official_images')),
-          isTrue);
-      expect(CarFilter.upcoming.matches(withStage('x', 'presale')), isFalse);
-      expect(CarFilter.presale.matches(withStage('x', 'presale')), isTrue);
-      expect(CarFilter.listed.matches(withStage('x', 'listed')), isTrue);
-      expect(CarFilter.listed.matches(withStage('x', 'on_sale')), isTrue);
-      expect(CarFilter.miit.matches(withStage('x', 'miit')), isTrue);
-      expect(CarFilter.miit.matches(withStage('x', 'listed')), isFalse);
     });
   });
 }

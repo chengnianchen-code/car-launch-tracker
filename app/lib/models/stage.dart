@@ -57,6 +57,8 @@ class LaunchStages {
   static String sourceName(String id) => switch (id) {
         'miit' => '工信部',
         'autohome' => '汽车之家',
+        'autohome_upcoming' => '汽车之家即将上市',
+        'autohome_params' => '汽车之家参数配置',
         'dongchedi' => '懂车帝',
         'manual' => '手动',
         _ => id,
@@ -171,63 +173,18 @@ int _byName(Car a, Car b) {
   return a.id.compareTo(b.id);
 }
 
-/// 首页卡片筛选。
-enum CarFilter {
-  all('全部'),
-  upcoming('即将发布'),
-  presale('预售中'),
-  listed('已上市'),
-  miit('工信部');
-
-  const CarFilter(this.label);
-
-  final String label;
-
-  bool matches(Car car) => switch (this) {
-        all => true,
-        upcoming =>
-          car.stage == LaunchStages.officialImages ||
-              car.stage == LaunchStages.teaser ||
-              car.stage == LaunchStages.launchEvent,
-        presale => car.stage == LaunchStages.presale,
-        listed =>
-          car.stage == LaunchStages.listed || car.stage == LaunchStages.onSale,
-        miit => car.stage == LaunchStages.miit,
-      };
-}
-
-/// 日历某天的标记类型。
-class DayMarks {
-  DayMarks({this.launch = false, this.other = false});
-
-  /// 发布会（launch_event）主色点。
-  bool launch;
-
-  /// 预售/上市/开售 次要色点。
-  bool other;
-
-  bool get isEmpty => !launch && !other;
-}
-
-/// 汇总所有车的日历标记：date → 标记。
-/// 只标 launch_event（主色）与 presale/listed/on_sale（次色）；
-/// 其他类型与 date=null 的节点不进日历（不产生条目）。
-Map<String, DayMarks> buildCalendarMarks(Iterable<Car> cars) {
-  final marks = <String, DayMarks>{};
+/// 汇总所有车的日历事件日期：date('YYYY-MM-DD') 集合。
+/// 任何类型、有具体 date 的节点（发布会/预售/上市/开售/工信部等）都标点；
+/// date=null 的模糊节点不进日历。
+Set<String> buildCalendarEventDates(Iterable<Car> cars) {
+  final dates = <String>{};
   for (final car in cars) {
     for (final e in car.timeline) {
       final d = e.date;
-      if (d == null) continue;
-      if (e.type == LaunchStages.launchEvent) {
-        marks.putIfAbsent(formatDate(d)!, DayMarks.new).launch = true;
-      } else if (e.type == LaunchStages.presale ||
-          e.type == LaunchStages.listed ||
-          e.type == LaunchStages.onSale) {
-        marks.putIfAbsent(formatDate(d)!, DayMarks.new).other = true;
-      }
+      if (d != null) dates.add(formatDate(d)!);
     }
   }
-  return marks;
+  return dates;
 }
 
 /// 某天有宣发节点（任意类型，含工信部）的车，按车名排序。

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../models/car.dart';
 import '../../models/stage.dart';
 import '../theme.dart';
 
@@ -29,6 +30,58 @@ class StageBadge extends StatelessWidget {
           fontSize: small ? 9.5 : 11,
           fontWeight: FontWeight.w600,
         ),
+      ),
+    );
+  }
+}
+
+/// 能源徽标：新能源（绿色系，细分小字 纯电/插混/增程…）/
+/// 燃油（橙色系，油电混合细分小字）/ 未知时不显示。
+class EnergyBadge extends StatelessWidget {
+  const EnergyBadge({super.key, required this.energyType, this.subType});
+
+  final String? energyType;
+  final String? subType;
+
+  @override
+  Widget build(BuildContext context) {
+    if (energyType != 'nev' && energyType != 'ice') {
+      return const SizedBox.shrink(); // 未知：不显示
+    }
+    final nev = energyType == 'nev';
+    final color = nev ? AppTheme.nevColor : AppTheme.iceColor;
+    final subLabel = energySubLabel(subType);
+    final label = nev ? '新能源' : '燃油';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.5), width: 0.8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          if (subLabel.isNotEmpty) ...[
+            const SizedBox(width: 4),
+            Text(
+              subLabel,
+              style: TextStyle(
+                color: color.withValues(alpha: 0.85),
+                fontSize: 9.5,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

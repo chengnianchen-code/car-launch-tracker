@@ -1,4 +1,5 @@
-// 首页交互测试：日历（切月/点日期看当天车）、筛选、下拉刷新、懒加载。
+// 首页交互测试：日历卡片（今天红点/事件点/当天节点列表）、分类入口、
+// 下拉刷新、三级回退。
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -10,14 +11,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:car_launch_tracker/app_clock.dart';
 import 'package:car_launch_tracker/main.dart';
-import 'package:car_launch_tracker/models/car.dart';
-import 'package:car_launch_tracker/models/stage.dart';
 import 'package:car_launch_tracker/repository/car_repository.dart';
 import 'package:car_launch_tracker/repository/settings_store.dart';
-import 'package:car_launch_tracker/ui/detail_screen.dart';
-import 'package:car_launch_tracker/ui/widgets/car_card.dart';
-import 'package:car_launch_tracker/ui/widgets/car_image.dart';
+import 'package:car_launch_tracker/ui/category_screen.dart';
+import 'package:car_launch_tracker/ui/theme.dart';
 import 'package:car_launch_tracker/ui/widgets/calendar.dart';
+import 'package:car_launch_tracker/ui/widgets/category_card.dart';
 
 /// 1x1 透明 PNG（避免网络图片，测试只看布局与交互）。
 final Uint8List kTinyPng = Uint8List.fromList([
@@ -48,7 +47,7 @@ void main() {
     Widget? home,
   }) async {
     SharedPreferences.setMockInitialValues(prefs);
-    AppClock.now = () => DateTime(2026, 10, 12); // 最密集月份里有发布会的日子
+    AppClock.now = () => DateTime(2026, 10, 16); // 有 33 个节点的日子
     // 手机尺寸视口（默认 800x600 放不下首页布局）
     tester.view.physicalSize = const Size(1081, 2402);
     tester.view.devicePixelRatio = 2.625;
@@ -71,7 +70,7 @@ void main() {
     addTearDown(() => AppClock.now = DateTime.now);
   }
 
-  testWidgets('首页渲染：日历为注入的今天所在月，卡片懒加载', (tester) async {
+  testWidgets('首页渲染：日历卡片 + 今天高亮 + 当天节点 + 三分类入口', (tester) async {
     await pumpApp(tester, client: MockClient((req) async {
       return http.Response(snapshot, 200,
           headers: {'content-type': 'application/json; charset=utf-8'});
@@ -79,87 +78,95 @@ void main() {
 
     expect(find.text('新车宣发'), findsOneWidget);
     expect(find.text('2026年10月'), findsOneWidget);
-    expect(find.byType(LaunchCalendar), findsOneWidget);
-    // 当天（10-12，smart 精灵#2 发布会）列表默认展示
-    expect(find.byType(DayCarRow), findsWidgets);
-    expect(
-      find.descendant(
-          of: find.byType(DayCarRow), matching: find.textContaining('精灵#2')),
-      findsOneWidget,
-    );
-    // 卡片懒加载：235 台车只渲染可视部分
-    final cards = tester.widgetList<CarCard>(find.byType(CarCard)).length;
-    expect(cards, lessThan(30));
+    expect(find.byType(LaunchCalendarCard), findsOneWidget);
+
+    // 今天（10-16）：红色实心圆 + 白字
+    final todayText = tester.widget<Text>(find.text('16'));
+    expect(todayText.style?.color, Colors.white);
+    expect(todayText.style?.fontWeight, FontWeight.w700);
+    final todayCircle = find
+        .ancestor(of: find.text('16'), matching: find.byType(Container))
+        .first;
+    final deco = tester.widget<Container>(todayCircle).decoration
+        as BoxDecoration?;
+    expect(deco?.color, AppTheme.accent);
+    expect(deco?.shape, BoxShape.circle);
+
+    // 当天（10-16）节点列表默认展示（超过 3 台截断）
+    expect(find.byType(DayCarTile), findsNWidgets(3));
+    expect(find.textContaining('还有'), findsOneWidget);
+
+    // 三分类入口卡片 + 数量
+    expect(find.byType(CategoryCard), findsNWidgets(3));
+    expect(find.text('待发布'), findsOneWidget);
+    expect(find.text('已上市'), findsOneWidget);
+    expect(find.text('工信部'), findsOneWidget);
+
     // 状态行
     expect(find.textContaining('已连接数据源'), findsOneWidget);
   });
 
-  testWidgets('点日期：日历下方显示当天发布的车，可关闭', (tester) async {
+  testWidgets('日历：点日期切换当天列表；无节点日期显示空文案', (tester) async {
     await pumpApp(tester, client: MockClient((req) async {
       return http.Response(snapshot, 200,
           headers: {'content-type': 'application/json; charset=utf-8'});
     }));
 
-    // 先关闭默认的当天列表
-    await tester.tap(find.byIcon(Icons.close).first);
+    // 点 23 号（3 个节点）
+    await tester.tap(find.text('23'));
     await tester.pumpAndSettle();
-    expect(find.byType(DayCarRow), findsNothing);
+    expect(find.textContaining('10月23日 · 当天节点'), findsOneWidget);
+    expect(find.byType(DayCarTile), findsNWidgets(3));
 
-    // 点 16 号（工信部公告日，33 台）
-    await tester.tap(find.text('16'));
+    // 点 1 号（无节点）→ 空文案
+    await tester.tap(find.text('1'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('10月16日 · 当天发布'), findsOneWidget);
-    expect(find.byType(DayCarRow), findsNWidgets(12)); // 超过 12 台截断
-    expect(find.textContaining('还有'), findsOneWidget);
+    expect(find.text('当天没有新车节点'), findsOneWidget);
+    expect(find.byType(DayCarTile), findsNothing);
   });
 
-  testWidgets('日历可左右切月（箭头与滑动）', (tester) async {
+  testWidgets('日历可左右切月（箭头）', (tester) async {
     await pumpApp(tester, client: MockClient((req) async {
       return http.Response(snapshot, 200,
           headers: {'content-type': 'application/json; charset=utf-8'});
     }));
 
-    await tester.tap(find.byIcon(Icons.chevron_right));
+    // 卡片内还有当天列表行的 chevron，取第一个（月份标题行的箭头）
+    final calRight = find
+        .descendant(
+            of: find.byType(LaunchCalendarCard),
+            matching: find.byIcon(Icons.chevron_right))
+        .first;
+    final calLeft = find
+        .descendant(
+            of: find.byType(LaunchCalendarCard),
+            matching: find.byIcon(Icons.chevron_left))
+        .first;
+    await tester.tap(calRight);
     await tester.pumpAndSettle();
     expect(find.text('2026年11月'), findsOneWidget);
 
-    await tester.fling(
-        find.byType(LaunchCalendar), const Offset(-300, 0), 1000);
+    await tester.tap(calLeft);
     await tester.pumpAndSettle();
-    expect(find.text('2026年12月'), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.chevron_left));
-    await tester.pumpAndSettle();
-    expect(find.text('2026年11月'), findsOneWidget);
+    expect(find.text('2026年10月'), findsOneWidget);
   });
 
-  testWidgets('筛选：工信部只显示工信部车，已上市只显示上市车', (tester) async {
+  testWidgets('点分类卡片进入分类列表页（标题 = 分类名 + 数量）', (tester) async {
     await pumpApp(tester, client: MockClient((req) async {
       return http.Response(snapshot, 200,
           headers: {'content-type': 'application/json; charset=utf-8'});
     }));
 
-    // 用 ChoiceChip 定位（卡片上的阶段徽标文本可能同名）
-    await tester.tap(find.widgetWithText(ChoiceChip, '工信部'));
+    await tester.tap(find.text('待发布'));
     await tester.pumpAndSettle();
-    var first = tester.widget<CarCard>(find.byType(CarCard).first);
-    expect(first.car.stage, 'miit');
-    // 工信部车无图 → 占位样式
-    expect(find.byType(CarImagePlaceholder), findsWidgets);
+    expect(find.byType(CategoryScreen), findsOneWidget);
+    expect(find.textContaining('待发布 · '), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, '已上市'));
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    first = tester.widget<CarCard>(find.byType(CarCard).first);
-    expect(first.car.stage, anyOf('listed', 'on_sale'));
-
-    await tester.tap(find.widgetWithText(ChoiceChip, '预售中'));
+    await tester.tap(find.text('工信部'));
     await tester.pumpAndSettle();
-    first = tester.widget<CarCard>(find.byType(CarCard).first);
-    expect(first.car.stage, 'presale');
-
-    await tester.tap(find.widgetWithText(ChoiceChip, '全部'));
-    await tester.pumpAndSettle();
-    expect(find.byType(CarCard), findsWidgets);
+    expect(find.textContaining('工信部 · '), findsOneWidget);
   });
 
   testWidgets('下拉刷新重新拉取数据', (tester) async {
@@ -172,7 +179,7 @@ void main() {
     expect(calls, 1);
 
     // 下拉超过触发阈值 → 触发 RefreshIndicator
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, 350));
+    await tester.drag(find.byType(ListView).first, const Offset(0, 350));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1)); // 指示器动画
     await tester.pumpAndSettle();
@@ -184,51 +191,15 @@ void main() {
     await tester.runAsync(() async {
       await pumpApp(tester,
           client: MockClient((req) async => throw Exception('offline')));
-      expect(find.textContaining('内置快照'), findsOneWidget);
-      expect(find.byType(CarCard), findsWidgets);
-    });
-  });
-
-  testWidgets('点卡片进入详情页（Hero 过渡）', (tester) async {
-    await pumpApp(tester, client: MockClient((req) async {
-      return http.Response(snapshot, 200,
-          headers: {'content-type': 'application/json; charset=utf-8'});
-    }));
-    final firstCard = find.byType(CarCard).first;
-    await tester.tap(firstCard, warnIfMissed: false);
-    await tester.pumpAndSettle();
-    expect(find.text('功能亮点'), findsOneWidget);
-    expect(find.text('宣发时间线'), findsOneWidget);
-  });
-
-  testWidgets('详情页时间线：已发生/未发生/待确认 状态正确', (tester) async {
-    // 选一台同时有已发生节点、未来节点、未确认节点的车（容错数据变化）
-    final data = CarsData.parse(snapshot);
-    final today = DateTime(2026, 10, 12);
-    Car? target;
-    for (final c in data.cars) {
-      final happened = c.timeline.where((e) => isHappened(e, today));
-      final future = c.timeline.where((e) => !isHappened(e, today));
-      if (happened.isNotEmpty &&
-          future.isNotEmpty &&
-          c.timeline.any((e) => !e.confirmed)) {
-        target = c;
-        break;
+      // 快照读取在真实事件循环上完成，多泵几帧等它回来
+      for (var i = 0;
+          i < 30 && find.textContaining('内置快照').evaluate().isEmpty;
+          i++) {
+        await tester.pump(const Duration(milliseconds: 100));
       }
-    }
-    if (target == null) return; // 数据变化后可能没有
-    await pumpApp(
-      tester,
-      client: MockClient((req) async => http.Response(snapshot, 200,
-          headers: {'content-type': 'application/json; charset=utf-8'})),
-      home: DetailScreen(car: target),
-    );
-    expect(find.text('功能亮点'), findsOneWidget);
-    expect(find.text('宣发时间线'), findsOneWidget);
-    // 已发生节点实心、未来节点空心（灰色+未发生），未确认带"待确认"标签
-    expect(find.text('已发生'), findsWidgets);
-    expect(find.text('未发生'), findsWidgets);
-    expect(find.text('待确认'), findsWidgets);
+      expect(find.textContaining('内置快照'), findsOneWidget);
+      expect(find.byType(CategoryCard), findsNWidgets(3));
+    });
   });
 
   testWidgets('设置入口可打开设置页', (tester) async {

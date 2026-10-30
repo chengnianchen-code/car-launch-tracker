@@ -96,7 +96,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onPressed: _save,
                       style: FilledButton.styleFrom(
                         backgroundColor: AppTheme.accent,
-                        foregroundColor: Colors.black,
+                        foregroundColor: Colors.white,
                       ),
                       child: const Text('保存'),
                     ),

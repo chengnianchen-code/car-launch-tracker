@@ -68,7 +68,6 @@ class CarImagePlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final seed = car.brand ?? car.model;
-    final first = (seed.isNotEmpty ? seed : car.name).characters.first;
     return Container(
       width: width,
       height: height,
@@ -79,28 +78,53 @@ class CarImagePlaceholder extends StatelessWidget {
           colors: AppTheme.placeholderGradient(seed),
         ),
       ),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              first,
-              style: const TextStyle(
-                color: Colors.white54,
-                fontSize: 34,
-                fontWeight: FontWeight.w700,
-                height: 1.1,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              car.model,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white70, fontSize: 12),
-            ),
-          ],
-        ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final h = constraints.maxHeight;
+          final tiny = h.isFinite && h < 50; // 日历/拼贴小缩略图：只放图标
+          final small = h.isFinite && h < 90;
+          return Center(
+            child: tiny
+                ? Icon(
+                    Icons.directions_car_outlined,
+                    size: 20,
+                    color: Colors.white54,
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.directions_car_outlined,
+                        size: small ? 24 : 34,
+                        color: Colors.white54,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '暂无图片',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: small ? 10 : 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      if (!small) ...[
+                        const SizedBox(height: 2),
+                        Padding(
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            car.model,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Colors.white54, fontSize: 11),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+          );
+        },
       ),
     );
   }

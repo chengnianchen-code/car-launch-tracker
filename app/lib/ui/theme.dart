@@ -2,37 +2,57 @@ import 'package:flutter/material.dart';
 
 import '../models/stage.dart';
 
-/// 全局配色：近黑背景 + 苹果钱包风格的卡片配色。
+/// 全局配色：iOS 深色风格（系统级灰阶 + Apple 红）。
+/// 大圆角（22–28）、充足留白、无边框线网格。
 class AppTheme {
   AppTheme._();
 
-  static const bg = Color(0xFF0B0C0E);
-  static const surface = Color(0xFF16181D);
-  static const surfaceHi = Color(0xFF1F222A);
-  static const border = Color(0x14FFFFFF); // 白 8%
-  static const textPrimary = Color(0xFFF2F3F5);
-  static const textSecondary = Color(0xFF9AA1AB);
-  static const textTertiary = Color(0xFF626A75);
+  /// 系统背景（iOS systemBackground 深色）。
+  static const bg = Color(0xFF000000);
 
-  /// 发布会主色（日历主色点 / 强调色）。
-  static const accent = Color(0xFFFFB340);
+  /// 卡片/分组背景（iOS secondarySystemBackground 深色）。
+  static const surface = Color(0xFF1C1C1E);
 
-  /// 预售/上市/开售次色点。
-  static const blue = Color(0xFF4E9BFF);
+  /// 更高一级填充（选中圆底、输入框底等）。
+  static const surfaceHi = Color(0xFF2C2C2E);
 
-  /// 阶段徽标颜色（iOS 风格）。
+  /// 分隔线/边框（iOS separator 深色）。
+  static const border = Color(0xFF38383A);
+
+  static const textPrimary = Color(0xFFFFFFFF);
+  static const textSecondary = Color(0xFF8E8E93);
+  static const textTertiary = Color(0xFF6E6E73);
+
+  /// Apple 红：日历"今天"实心圆、主强调色。
+  static const accent = Color(0xFFFF3B30);
+
+  /// iOS 系统蓝（链接/次要强调）。
+  static const blue = Color(0xFF0A84FF);
+  static const green = Color(0xFF30D158);
+  static const orange = Color(0xFFFF9F0A);
+  static const yellow = Color(0xFFFFD60A);
+  static const purple = Color(0xFFBF5AF2);
+  static const gray = Color(0xFF8E8E93);
+
+  /// 新能源徽标：iOS 绿。
+  static const nevColor = Color(0xFF30D158);
+
+  /// 燃油徽标：iOS 橙。
+  static const iceColor = Color(0xFFFF9F0A);
+
+  /// 阶段徽标颜色（iOS 系统色）。
   static Color stageColor(String? stage) => switch (stage) {
-        LaunchStages.miit => const Color(0xFF98989F),
-        LaunchStages.officialImages => const Color(0xFFBF5AF2),
-        LaunchStages.teaser => const Color(0xFF64D2FF),
-        LaunchStages.launchEvent => const Color(0xFFFF9F0A),
+        LaunchStages.miit => gray,
+        LaunchStages.officialImages => purple,
+        LaunchStages.teaser => blue,
+        LaunchStages.launchEvent => orange,
         LaunchStages.presale => const Color(0xFFFF375F),
-        LaunchStages.listed => const Color(0xFF0A84FF),
-        LaunchStages.onSale => const Color(0xFF30D158),
-        _ => const Color(0xFF98989F),
+        LaunchStages.listed => blue,
+        LaunchStages.onSale => green,
+        _ => gray,
       };
 
-  /// 无图占位的渐变色对（按车 id 散列选取）。
+  /// 无图占位的渐变色对（按车 id 散列选取；深色系、低饱和）。
   static const _placeholderGradients = <List<Color>>[
     [Color(0xFF3A3D66), Color(0xFF23243C)],
     [Color(0xFF1F4A5C), Color(0xFF12262E)],
@@ -65,7 +85,7 @@ class AppTheme {
         secondary: blue,
         surface: surface,
         onSurface: textPrimary,
-        onPrimary: Colors.black,
+        onPrimary: Colors.white,
         error: Color(0xFFFF453A),
       ),
       splashFactory: InkSparkle.splashFactory,
@@ -81,7 +101,7 @@ class AppTheme {
         )),
         iconTheme: const IconThemeData(color: textPrimary),
       ),
-      dividerTheme: const DividerThemeData(color: border, thickness: 1),
+      dividerTheme: const DividerThemeData(color: border, thickness: 0.5),
       textTheme: const TextTheme(
         bodyMedium: TextStyle(color: textPrimary, fontSize: 14),
         bodySmall: TextStyle(color: textSecondary, fontSize: 12),
@@ -93,8 +113,8 @@ class AppTheme {
       primaryTextTheme:
           base.primaryTextTheme.apply(fontFamilyFallback: fallback),
       chipTheme: base.chipTheme.copyWith(
-        backgroundColor: surface,
-        selectedColor: accent.withValues(alpha: 0.22),
+        backgroundColor: surfaceHi,
+        selectedColor: accent.withValues(alpha: 0.24),
         labelStyle: fam(const TextStyle(color: textSecondary, fontSize: 12.5)),
         side: const BorderSide(color: border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
@@ -109,15 +129,15 @@ class AppTheme {
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: accent, width: 1.2),
         ),
       ),
@@ -125,17 +145,17 @@ class AppTheme {
         backgroundColor: surfaceHi,
         contentTextStyle: fam(const TextStyle(color: textPrimary, fontSize: 14)),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? Colors.black
+              ? Colors.white
               : textSecondary,
         ),
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? accent
+              ? green
               : surfaceHi,
         ),
       ),

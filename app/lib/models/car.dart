@@ -1,5 +1,6 @@
-/// 数据模型：与 data/cars.json（scraper/SCHEMA.md schema_version 1）一一对应。
-/// 解析保持宽容：拿不到的字段留 null / []，不抛异常（除整体 JSON 损坏外）。
+/// 数据模型：与 data/cars.json（scraper/SCHEMA.md schema_version 2）一一对应。
+/// 解析保持宽容：拿不到的字段留 null / []，不抛异常（除整体 JSON 损坏外）；
+/// 旧版 schema（无 params）也能读（params 为空 map，界面显示"—"）。
 library;
 
 import 'dart:convert';
@@ -174,6 +175,64 @@ class FieldSource {
       };
 }
 
+/// 车辆基本参数（scraper/SCHEMA.md v2 的 params 字段）。
+/// 每个参数一条 `{value, source, fetched_at, source_url}`；查不到的字段整体省略。
+/// value 为 String / num / null（手动清空时为 null）。
+class CarParam {
+  CarParam({
+    required this.value,
+    required this.source,
+    this.fetchedAt,
+    this.sourceUrl,
+    this.subType,
+  });
+
+  final Object? value;
+  final String source;
+  final String? fetchedAt;
+
+  /// 链接出处（车系参数页 / 工信部文章页）。
+  final String? sourceUrl;
+
+  /// 能源细分（energy_type 专用）：bev / phev / reev / fcev / hev。
+  final String? subType;
+
+  /// 数值（int/double）；字符串或 null 返回 null。
+  num? get numValue {
+    final v = value;
+    return v is num ? v : num.tryParse(v is String ? v : '');
+  }
+
+  /// 文本值。
+  String? get textValue => value?.toString();
+
+  factory CarParam.fromJson(Map<String, dynamic> json) => CarParam(
+        value: json['value'],
+        source: json['source'] as String? ?? '',
+        fetchedAt: json['fetched_at'] as String?,
+        sourceUrl: json['source_url'] as String?,
+        subType: json['sub_type'] as String?,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'value': value,
+        'source': source,
+        'fetched_at': fetchedAt,
+        'source_url': sourceUrl,
+        if (subType != null) 'sub_type': subType,
+      };
+}
+
+/// 能源类型细分的中文名（energy_type.sub_type → 纯电/插混/增程/燃料电池/油电混合）。
+String energySubLabel(String? sub) => switch (sub) {
+      'bev' => '纯电',
+      'phev' => '插混',
+      'reev' => '增程',
+      'fcev' => '燃料电池',
+      'hev' => '油电混合',
+      _ => sub ?? '',
+    };
+
 /// 一台车。
 class Car {
   Car({
@@ -188,6 +247,7 @@ class Car {
     this.nextEvent,
     this.highlights = const [],
     this.specs,
+    this.params = const {},
     this.timeline = const [],
     this.fieldSources = const {},
     this.seriesUrl,
@@ -212,9 +272,50 @@ class Car {
 
   final List<Highlight> highlights;
   final Specs? specs;
+
+  /// 车辆基本参数（schema v2）。字段名见 SCHEMA.md：energy_type、
+  /// energy_detail、length_mm、width_mm、height_mm、wheelbase_mm、
+  /// battery_kwh、motor_kw、displacement_l、engine_kw、price_text、range_km。
+  final Map<String, CarParam> params;
+
   final List<TimelineEvent> timeline;
   final Map<String, FieldSource> fieldSources;
   final String? seriesUrl;
+
+  // ---- 参数快捷访问（拿不到为 null，界面显示"—"） ----
+
+  /// energy_type：`nev` / `ice` / null（未知）。
+  String? get energyType => params['energy_type']?.textValue;
+
+  /// 能源细分：bev/phev/reev/fcev/hev。
+  String? get energySubType => params['energy_type']?.subType;
+
+  /// 能源类型原文（如"纯电动""汽油"）。
+  String? get energyDetail => params['energy_detail']?.textValue;
+
+  int? _intParam(String key) => params[key]?.numValue?.toInt();
+  num? _numParam(String key) => params[key]?.numValue;
+
+  int? get lengthMm => _intParam('length_mm');
+  int? get widthMm => _intParam('width_mm');
+  int? get heightMm => _intParam('height_mm');
+  int? get wheelbaseMm => _intParam('wheelbase_mm');
+  num? get batteryKwh => _numParam('battery_kwh');
+  num? get motorKw => _numParam('motor_kw');
+  num? get displacementL => _numParam('displacement_l');
+  num? get engineKw => _numParam('engine_kw');
+  int? get rangeKm => _intParam('range_km');
+  String? get priceText => params['price_text']?.textValue;
+
+  /// 有车身尺寸三围（列表页"4780×1895×1460"精简行用）。
+  bool get hasDims =>
+      lengthMm != null && widthMm != null && heightMm != null;
+
+  /// 插混/增程/油电混合（详情页四项参数都展示）。
+  bool get isHybridPowertrain {
+    final sub = energySubType;
+    return sub == 'phev' || sub == 'reev' || sub == 'hev';
+  }
 
   /// 卡片/详情页实际使用的图片地址。
   /// [dataBaseUrl] 为数据服务根地址（如 http://192.168.29.119:8787），
@@ -251,6 +352,7 @@ class Car {
       specs: json['specs'] is Map<String, dynamic>
           ? Specs.fromJson(json['specs'] as Map<String, dynamic>)
           : null,
+      params: _parseParams(json['params']),
       timeline: (json['timeline'] as List?)
               ?.whereType<Map<String, dynamic>>()
               .map(TimelineEvent.fromJson)
@@ -273,6 +375,8 @@ class Car {
         'next_event': nextEvent?.toJson(),
         'highlights': highlights.map((h) => h.toJson()).toList(),
         'specs': specs?.toJson(),
+        if (params.isNotEmpty)
+          'params': params.map((k, v) => MapEntry(k, v.toJson())),
         'timeline': timeline.map((t) => t.toJson()).toList(),
         'field_sources':
             fieldSources.map((k, v) => MapEntry(k, v.toJson())),
@@ -292,6 +396,7 @@ class Car {
     bool clearNextEvent = false,
     List<Highlight>? highlights,
     Specs? specs,
+    Map<String, CarParam>? params,
     List<TimelineEvent>? timeline,
     Map<String, FieldSource>? fieldSources,
     String? seriesUrl,
@@ -308,6 +413,7 @@ class Car {
       nextEvent: clearNextEvent ? null : (nextEvent ?? this.nextEvent),
       highlights: highlights ?? this.highlights,
       specs: specs ?? this.specs,
+      params: params ?? this.params,
       timeline: timeline ?? this.timeline,
       fieldSources: fieldSources ?? this.fieldSources,
       seriesUrl: seriesUrl ?? this.seriesUrl,
@@ -315,7 +421,14 @@ class Car {
   }
 }
 
-/// 抓取来源状态。
+/// 解析 params（schema v2）；旧版数据无 params 字段时返回空 map。
+Map<String, CarParam> _parseParams(Object? raw) {
+  final result = <String, CarParam>{};
+  (raw as Map<String, dynamic>?)?.forEach((k, v) {
+    if (v is Map<String, dynamic>) result[k] = CarParam.fromJson(v);
+  });
+  return result;
+}
 class SourceStatus {
   SourceStatus({
     required this.id,
