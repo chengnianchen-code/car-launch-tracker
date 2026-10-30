@@ -1,5 +1,6 @@
 // 首页交互测试：日历卡片（今天红点/事件点/当天节点列表）、分类入口、
-// 下拉刷新、三级回退。
+// 下拉刷新、三级回退、加载中状态。
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:car_launch_tracker/app_clock.dart';
 import 'package:car_launch_tracker/main.dart';
+import 'package:car_launch_tracker/models/car.dart';
+import 'package:car_launch_tracker/models/categories.dart';
+import 'package:car_launch_tracker/models/stage.dart';
 import 'package:car_launch_tracker/repository/car_repository.dart';
 import 'package:car_launch_tracker/repository/settings_store.dart';
 import 'package:car_launch_tracker/ui/category_screen.dart';
@@ -96,14 +100,67 @@ void main() {
     expect(find.byType(DayCarTile), findsNWidgets(3));
     expect(find.textContaining('还有'), findsOneWidget);
 
-    // 三分类入口卡片 + 数量
+    // 三分类入口卡片 + 数量（都 > 0）
     expect(find.byType(CategoryCard), findsNWidgets(3));
     expect(find.text('待发布'), findsOneWidget);
     expect(find.text('已上市'), findsOneWidget);
     expect(find.text('工信部'), findsOneWidget);
+    final cards =
+        tester.widgetList<CategoryCard>(find.byType(CategoryCard)).toList();
+    expect(cards, hasLength(3));
+    for (final card in cards) {
+      expect(card.count, isNotNull);
+      expect(card.count! > 0, isTrue);
+    }
+
+    // 日历上事件点（cal-event-dot）
+    expect(find.byKey(const Key('cal-event-dot')), findsWidgets);
 
     // 状态行
     expect(find.textContaining('已连接数据源'), findsOneWidget);
+  });
+
+  testWidgets('加载中显示"…"而非"0 辆"；完成后数量与 categoryOf 统计一致且 >0',
+      (tester) async {
+    final completer = Completer<http.Response>();
+    await pumpApp(tester, client: MockClient((_) => completer.future));
+
+    // 加载中：数量位置显示"…"，没有"0 辆"；当天列表显示"加载中…"
+    expect(find.text('…'), findsNWidgets(3));
+    expect(find.textContaining('0 辆'), findsNothing);
+    expect(find.text('加载中…'), findsOneWidget);
+
+    // 完成加载
+    completer.complete(http.Response(snapshot, 200,
+        headers: {'content-type': 'application/json; charset=utf-8'}));
+    await tester.pumpAndSettle();
+
+    // 数量与 categoryOf 统计一致且 > 0（用与仓库相同的重算逻辑）
+    final data = CarsData.parse(snapshot);
+    final today = AppClock.now();
+    final expected = <String, int>{};
+    for (final c in data.cars) {
+      final stage = computeStage(c.timeline, today) ?? c.stage;
+      final next = computeNextEvent(c.timeline, today);
+      final recomputed = c.copyWith(
+        stage: stage,
+        nextEvent: next,
+        clearNextEvent: next == null,
+      );
+      final cat = categoryOf(recomputed);
+      if (cat != null) {
+        expected[cat.id] = (expected[cat.id] ?? 0) + 1;
+      }
+    }
+    final cards = tester
+        .widgetList<CategoryCard>(find.byType(CategoryCard))
+        .toList();
+    expect(cards, hasLength(3));
+    for (final card in cards) {
+      expect(card.count, expected[card.category.id],
+          reason: '${card.category.name} 数量应与 categoryOf 统计一致');
+      expect(card.count! > 0, isTrue);
+    }
   });
 
   testWidgets('日历：点日期切换当天列表；无节点日期显示空文案', (tester) async {
@@ -163,6 +220,8 @@ void main() {
     expect(find.textContaining('待发布 · '), findsOneWidget);
 
     await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('工信部'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('工信部'));
     await tester.pumpAndSettle();

@@ -235,6 +235,26 @@ void main() {
         isNull,
       );
     });
+
+    test('已过去的节点不出现在 next 中（today 设为某日后重算）', () {
+      final t = DateTime(2026, 10, 31);
+      // 过去节点（上市 10-20、预售 10-25）+ 未来节点（开售 11-15）
+      final next = computeNextEvent([
+        ev('listed', date: '2026-10-20'),
+        ev('presale', date: '2026-10-25'),
+        ev('on_sale', date: '2026-11-15'),
+      ], t);
+      expect(next?.type, 'on_sale');
+      expect(next?.date, DateTime(2026, 11, 15));
+      // 全是过去节点 → null（列表页显示"暂无下一个节点"）
+      expect(
+        computeNextEvent([
+          ev('listed', date: '2026-10-20'),
+          ev('on_sale', date: '2026-10-28'),
+        ], t),
+        isNull,
+      );
+    });
   });
 
   group('sortByRecentActivity（最近动态排序）', () {

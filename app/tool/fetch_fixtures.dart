@@ -15,7 +15,7 @@ import 'dart:io';
 
 const snapshotPath = 'assets/snapshot/cars.json';
 const outDir = 'test/fixtures/images';
-const today = '2026-10-16'; // 当天有 33 个节点的日子
+const today = '2026-10-31'; // 与 screenshot_test.dart 注入的"今天"一致
 const nevDetailCarId = '吉利银河-tt';
 const iceDetailCarId = '福特-锐界l';
 

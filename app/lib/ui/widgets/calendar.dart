@@ -24,6 +24,7 @@ class LaunchCalendarCard extends StatefulWidget {
     required this.dayCars,
     required this.onSelectDate,
     required this.onTapCar,
+    this.loading = false,
   });
 
   /// date('YYYY-MM-DD') 集合（有节点的日期）。
@@ -40,6 +41,9 @@ class LaunchCalendarCard extends StatefulWidget {
 
   final ValueChanged<DateTime> onSelectDate;
   final ValueChanged<Car> onTapCar;
+
+  /// 数据加载中：当天列表区显示"加载中…"而不是"当天没有新车节点"。
+  final bool loading;
 
   @override
   State<LaunchCalendarCard> createState() => _LaunchCalendarCardState();
@@ -169,7 +173,12 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard> {
           ],
         ),
         const SizedBox(height: 8),
-        if (dayCars.isEmpty)
+        if (widget.loading)
+          const Text(
+            '加载中…',
+            style: TextStyle(color: AppTheme.textTertiary, fontSize: 13),
+          )
+        else if (dayCars.isEmpty)
           const Text(
             '当天没有新车节点',
             style: TextStyle(color: AppTheme.textTertiary, fontSize: 13),
@@ -315,6 +324,7 @@ class _DayCell extends StatelessWidget {
               height: 5,
               child: hasEvent
                   ? Container(
+                      key: const Key('cal-event-dot'),
                       width: 4.5,
                       height: 4.5,
                       decoration: const BoxDecoration(

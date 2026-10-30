@@ -24,6 +24,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   CarLoadResult? _result;
+  bool _loading = false;
   DateTime? _selectedDate;
 
   DateTime get _today => AppClock.now();
@@ -47,9 +48,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _refresh() async {
     final repository = AppScope.of(context).repository;
+    setState(() => _loading = true);
     final result = await repository.load();
     if (!mounted) return;
-    setState(() => _result = result);
+    setState(() {
+      _result = result;
+      _loading = false;
+    });
   }
 
   void _openDetail(Car car) {
@@ -86,6 +91,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final result = _result;
+    final loaded = result != null;
     final cars = result?.cars ?? const <Car>[];
     final today = _today;
     final selected = _selectedDate ?? today;
@@ -125,19 +131,21 @@ class _HomeScreenState extends State<HomeScreen> {
               selectedDate: selected,
               today: today,
               dayCars: dayCars,
+              loading: !loaded && _loading,
               onSelectDate: (d) => setState(() => _selectedDate = d),
               onTapCar: _openDetail,
             ),
-            const SizedBox(height: 18),
-            _buildCategoryEntries(cars),
+            const SizedBox(height: 16),
+            _buildCategoryEntries(cars, loaded),
           ],
         ),
       ),
     );
   }
 
-  /// 三大分类入口：待发布 + 已上市 并排，工信部 通栏（2+1 布局）。
-  Widget _buildCategoryEntries(List<Car> cars) {
+  /// 三大分类入口：三张等高的一行卡片（图标+名称+数量+重叠缩略图+箭头），
+  /// 纵向排列。加载中数量显示"…"，不显示"0 辆"。
+  Widget _buildCategoryEntries(List<Car> cars, bool loaded) {
     final byCategory = <String, List<Car>>{};
     for (final car in cars) {
       final cat = categoryOf(car);
@@ -145,64 +153,26 @@ class _HomeScreenState extends State<HomeScreen> {
         byCategory.putIfAbsent(cat.id, () => []).add(car);
       }
     }
-    final pending = categoryById('pending')!;
-    final listed = categoryById('listed')!;
-    final miit = categoryById('miit')!;
-    final pendingCars =
-        sortForCategory(byCategory[pending.id] ?? const [], pending);
-    final listedCars =
-        sortForCategory(byCategory[listed.id] ?? const [], listed);
-    final miitCars = sortForCategory(byCategory[miit.id] ?? const [], miit);
-
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _fixedHeightCategory(
-                  category: pending,
-                  cars: pendingCars,
-                  height: 128,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _fixedHeightCategory(
-                  category: listed,
-                  cars: listedCars,
-                  height: 128,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          CategoryCard(
-            category: miit,
-            count: miitCars.length,
-            thumbCars: _thumbCars(miitCars),
-            onTap: () => _openCategory(miit),
-          ),
+          for (final cat in carCategories) ...[
+            _categoryRow(cat, byCategory[cat.id] ?? const [], loaded),
+            if (cat.id != carCategories.last.id) const SizedBox(height: 12),
+          ],
         ],
       ),
     );
   }
 
-  Widget _fixedHeightCategory({
-    required CarCategory category,
-    required List<Car> cars,
-    required double height,
-  }) {
-    return SizedBox(
-      height: height,
-      child: CategoryCard(
-        category: category,
-        count: cars.length,
-        thumbCars: _thumbCars(cars),
-        onTap: () => _openCategory(category),
-      ),
+  Widget _categoryRow(CarCategory category, List<Car> cars, bool loaded) {
+    final sorted = sortForCategory(cars, category);
+    return CategoryCard(
+      category: category,
+      count: loaded ? sorted.length : null,
+      thumbCars: _thumbCars(sorted),
+      onTap: () => _openCategory(category),
     );
   }
 

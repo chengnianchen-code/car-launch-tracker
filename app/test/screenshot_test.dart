@@ -5,8 +5,10 @@
 // - 用 FontLoader 加载 macOS 系统真实中文字体 + MaterialIcons，避免方块字；
 //   字体同时注册为 'CJKShot'（主题字体）与 'Roboto'（Material 默认字体族，
 //   AppBar 标题/Chip 标签等显式样式会落到它，必须也注册）；
-// - 数据用 assets/snapshot 快照（"今天"注入为 2026-10-16，当天有 33 个节点，
-//   首页默认选中今天，日历下方列出当天车辆）；
+// - 数据用 assets/snapshot 快照，"今天"统一注入为 2026-10-31（真实抓取日，
+//   所有截图用同一个 today；当天有 1 个节点，日历上 10 月有多个事件点）；
+// - 首页的数据是异步加载的（runAsync 里 pumpAndSettle 不等真实异步 IO），
+//   截图前用循环 pump 等到分类数量 > 0 且与 categoryOf 统计一致；
 // - 网络图片通过注入的 ImageProvider 工厂替换为 test/fixtures/images/
 //   里预下载的本地图（dart tool/fetch_fixtures.dart 生成，选车规则与
 //   本文件的 fixture 覆盖断言保持一致）；
@@ -38,6 +40,9 @@ import 'package:car_launch_tracker/ui/category_screen.dart';
 import 'package:car_launch_tracker/ui/detail_screen.dart';
 import 'package:car_launch_tracker/ui/edit_screen.dart';
 import 'package:car_launch_tracker/ui/home_screen.dart';
+import 'package:car_launch_tracker/ui/widgets/calendar.dart';
+import 'package:car_launch_tracker/ui/widgets/category_card.dart';
+import 'package:car_launch_tracker/ui/widgets/car_list_card.dart';
 
 const _shotKey = Key('screenshot-root');
 const _fontFamily = 'CJKShot';
@@ -187,8 +192,9 @@ void main() {
         AppClock.now = DateTime.now;
       });
 
-      // "今天"注入：2026-10-16（33 个节点，日历当天列表有内容）
-      AppClock.now = () => DateTime(2026, 10, 16);
+      // "今天"统一注入 2026-10-31（真实抓取日；所有截图用同一个 today）
+      AppClock.now = () => DateTime(2026, 10, 31);
+      final today = AppClock.now();
 
       final dir = Directory.systemTemp.createTempSync('car_shot_');
       addTearDown(() => dir.deleteSync(recursive: true));
@@ -202,9 +208,16 @@ void main() {
 
       await precacheFixtures(tester);
 
+      // 数据基准：直接载入一次（stage/next_event 已按注入的 today 重算）
       final result = await repository.load(refreshFromRemote: false);
       final cars = result.cars;
-      final today = AppClock.now();
+      final expectedCounts = <String, int>{};
+      for (final c in cars) {
+        final cat = categoryOf(c);
+        if (cat != null) {
+          expectedCounts[cat.id] = (expectedCounts[cat.id] ?? 0) + 1;
+        }
+      }
 
       // ---- fixture 覆盖断言：截图里实际出现的车都要有 fixture ----
       final needFixtures = <Car>{};
@@ -218,10 +231,8 @@ void main() {
         needFixtures.addAll(sorted.take(4));
       }
       // 详情/编辑用车
-      final nevCar =
-          cars.firstWhere((c) => c.id == _nevDetailCarId);
-      final iceCar =
-          cars.firstWhere((c) => c.id == _iceDetailCarId);
+      final nevCar = cars.firstWhere((c) => c.id == _nevDetailCarId);
+      final iceCar = cars.firstWhere((c) => c.id == _iceDetailCarId);
       needFixtures.add(nevCar);
       needFixtures.add(iceCar);
       for (final c in needFixtures) {
@@ -234,24 +245,51 @@ void main() {
 
       // ---- 首页：日历卡片（今天高亮 + 当天节点）+ 三分类入口 ----
       await tester.pumpWidget(app(const HomeScreen()));
+      // runAsync 里 pumpAndSettle 不等真实异步 IO，循环 pump 等到加载完成
+      bool homeLoaded() {
+        final cards = tester
+            .widgetList<CategoryCard>(find.byType(CategoryCard))
+            .toList();
+        return cards.length == 3 &&
+            cards.every((c) => (c.count ?? 0) > 0) &&
+            find.byType(DayCarTile).evaluate().isNotEmpty;
+      }
+
+      for (var i = 0; i < 200 && !homeLoaded(); i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
       await tester.pumpAndSettle();
+      // 截图前断言：三个分类数量 > 0 且与 categoryOf 统计一致；
+      // 日历有事件点；选中日期（今天 10-31）当天车辆列表非空
+      final homeCards = tester
+          .widgetList<CategoryCard>(find.byType(CategoryCard))
+          .toList();
+      expect(homeCards, hasLength(3));
+      for (final card in homeCards) {
+        expect(card.count, expectedCounts[card.category.id],
+            reason: '首页 ${card.category.name} 数量应与 categoryOf 统计一致');
+        expect(card.count! > 0, isTrue);
+      }
+      expect(find.byKey(const Key('cal-event-dot')), findsWidgets,
+          reason: '日历上应有事件点');
+      expect(find.byType(DayCarTile), findsWidgets,
+          reason: '选中日期的当天车辆列表非空');
       await capture(tester, 'home.png');
 
-      // ---- 分类列表页 ×3 ----
-      await tester
-          .pumpWidget(app(CategoryScreen(category: categoryById('pending')!)));
-      await tester.pumpAndSettle();
-      await capture(tester, 'category_pending.png');
-
-      await tester
-          .pumpWidget(app(CategoryScreen(category: categoryById('listed')!)));
-      await tester.pumpAndSettle();
-      await capture(tester, 'category_listed.png');
-
-      await tester
-          .pumpWidget(app(CategoryScreen(category: categoryById('miit')!)));
-      await tester.pumpAndSettle();
-      await capture(tester, 'category_miit.png');
+      // ---- 分类列表页 ×3（同一 today） ----
+      for (final cat in carCategories) {
+        await tester.pumpWidget(app(CategoryScreen(category: cat)));
+        for (var i = 0;
+            i < 200 && find.byType(CarListCard).evaluate().isEmpty;
+            i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await tester.pumpAndSettle();
+        expect(find.text('${cat.name} · ${expectedCounts[cat.id]}辆'),
+            findsOneWidget,
+            reason: '${cat.name} 列表页标题数量应与首页一致');
+        await capture(tester, 'category_${cat.id}.png');
+      }
 
       // ---- 新能源车详情 ----
       await tester.pumpWidget(app(DetailScreen(car: nevCar)));
