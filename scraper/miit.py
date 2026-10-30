@@ -2,11 +2,12 @@
 
 数据流：
 1. 装备工业一司"文件发布"栏目列表 API（jpaas-publish-server/front/page/build/unit）
-   -> 找到最新的 公告 与 申报公示 文章；
+   -> 翻页（paramJson 协议）找到最近 10 批 公告 与 申报公示 文章；
 2. 文章正文 API -> 提取《道路机动车辆生产企业及产品》.doc 附件链接；
 3. 下载 .doc，用 macOS 自带 textutil 转文本，解析第一部分"汽车生产企业"准入表
    （单元格以 \\x07 分隔：企业名称/目录序号/商标/产品名称/产品型号）；
-4. 只保留乘用车（轿车/多用途乘用车/运动型乘用车/越野乘用车）条目。
+4. 只保留乘用车（轿车/多用途乘用车/运动型乘用车/越野乘用车）条目；
+   单批超过 40 款时只取前 40 款（LIMIT_PER_BATCH，见 SOURCES.md）。
 
 miit.gov.cn 首页有加速乐(jsl)反爬，但这些 API 接口带普通 UA + Referer +
 X-Requested-With 即可稳定访问（实测）。见 SOURCES.md。
@@ -49,6 +50,36 @@ _RE_SHENBAO = re.compile(r"道路机动车辆生产企业及产品公告.*拟发
 
 _RE_ATTR = re.compile(r'(\w+)="([^"]*)"')
 
+# 单批乘用车最多保留的车型数（控制体量；只取 doc 准入表最前面 N 条，见 SOURCES.md）
+LIMIT_PER_BATCH = 40
+
+
+def _batch_no_of(it):
+    m = re.search(r"第(\d+)批", it["title"])
+    return int(m.group(1)) if m else -1
+
+
+def select_batches(items, limit=10):
+    """从列表项里挑最近 N 个公告批次（跨页可能重复：按批次号去重、降序）。"""
+    gonggao = [it for it in items if _RE_GONGGAO.match(it["title"])]
+    seen, out = set(), []
+    for it in sorted(gonggao, key=_batch_no_of, reverse=True):
+        n = _batch_no_of(it)
+        if n in seen:
+            continue
+        seen.add(n)
+        out.append(it)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def cap_rows(rows, limit=LIMIT_PER_BATCH):
+    """单批车型数上限：超过 limit 只取前 limit 条；返回 (rows, truncated)。"""
+    if len(rows) <= limit:
+        return rows, False
+    return rows[:limit], True
+
 
 def _extract_unitbuild(page_html, page_type):
     """从页面 HTML 里找 unitbuild 脚本标签，返回其 queryData 字典。"""
@@ -86,8 +117,21 @@ def _call_unit(session, params):
     return (resp.get("data") or {}).get("html")
 
 
-def _fetch_column_list(session):
-    """返回栏目文章列表 [{title, href, date}]。"""
+def _column_page_params(params, page_no):
+    """第 page_no 页的请求参数（翻页协议见页面 page.js 与 SOURCES.md）。"""
+    p = dict(params)
+    p["paramJson"] = json.dumps({"pageNo": page_no, "pageSize": 24},
+                                separators=(",", ":"))
+    return p
+
+
+def _fetch_column_list(session, max_pages=3):
+    """返回栏目文章列表 [{title, href, date}]（含翻页）。
+
+    单页只显示最近约 20 条（第 402 批公告在第二页）；翻页必须用
+    paramJson={"pageNo":N,"pageSize":24}（页面 page.js 的协议），
+    直接传 pageNo/page/p 等参数无效（实测）。
+    """
     html_text = _call_unit(session, FALLBACK_COLUMN_PARAMS)
     if not html_text:
         # 参数可能已轮换：抓频道首页动态解析
@@ -101,7 +145,17 @@ def _fetch_column_list(session):
         html_text = _call_unit(session, params)
         if not html_text:
             return None
+    else:
+        params = FALLBACK_COLUMN_PARAMS
     items = parse_channel_list(html_text)
+    for page_no in range(2, max_pages + 1):
+        html_text = _call_unit(session, _column_page_params(params, page_no))
+        if not html_text:
+            break
+        page_items = parse_channel_list(html_text)
+        if not page_items:
+            break
+        items.extend(page_items)
     return items
 
 
@@ -421,16 +475,8 @@ def fetch(session, data_dir):
         items = _fetch_column_list(session)
         if not items:
             raise RuntimeError("无法获取栏目列表")
-        # 栏目列表无翻页（实测 p/page/pageIndex/pageNo 均无效），
-        # 第一页即全部：含第 403–411 批公告共 9 篇，取最近 10 批内能拿到的。
-        gonggao_items = [it for it in items if _RE_GONGGAO.match(it["title"])]
-
-        def batch_no(it):
-            m = re.search(r"第(\d+)批", it["title"])
-            return int(m.group(1)) if m else -1
-
-        gonggao_items.sort(key=batch_no, reverse=True)
-        articles = [("公告", it) for it in gonggao_items[:10]]
+        # 最近 10 批公告（跨翻页按批次号去重、降序取 10）；申报公示如有也解析。
+        articles = [("公告", it) for it in select_batches(items)]
         shenbao = next((it for it in items
                         if _RE_SHENBAO.search(it["title"])), None)
         if shenbao:
@@ -488,8 +534,10 @@ def _parse_one_article(session, kind, it, download_dir, fetched_at):
         if not _doc_to_text(doc_path, txt_path):
             raise RuntimeError("doc 转文本失败")
     txt = open(txt_path, encoding="utf-8", errors="replace").read()
-    rows = parse_doc_txt(txt)
-    log.info("MIIT %s %s: 乘用车准入条目 %d 条", kind, batch, len(rows))
+    rows, truncated = cap_rows(parse_doc_txt(txt))
+    log.info("MIIT %s %s: 乘用车准入条目 %d 条%s", kind, batch, len(rows),
+             "（超过 %d 款，只取前 %d 款）" % (LIMIT_PER_BATCH, LIMIT_PER_BATCH)
+             if truncated else "")
     cars = []
     for r in rows:
         brand, model = r["brand"], r["model"]
@@ -549,4 +597,6 @@ def _parse_one_article(session, kind, it, download_dir, fetched_at):
         "count": len(cars),
         "with_photo": 0,  # 公告 doc 无照片；照片来源未找到（见 SOURCES.md）
     }
+    if truncated:
+        batch_info["truncated"] = True
     return cars, batch_info

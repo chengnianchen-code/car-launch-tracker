@@ -12,6 +12,7 @@ import traceback
 import autohome
 import autohome_params
 import autohome_upcoming
+import brand_sites
 import miit
 import normalize
 from http_util import PoliteSession
@@ -20,7 +21,7 @@ from normalize import merge_cars
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "data")
 LOG_DIR = os.path.join(DATA_DIR, "logs")
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 def setup_logging():
@@ -80,9 +81,12 @@ def compute_task4_stats(merged, miit_batches):
     miit_stats = {
         "batches": [b.get("batch") for b in miit_batches if b.get("batch")],
         "per_batch": {b.get("batch"): b.get("count", 0) for b in miit_batches},
+        "truncated_batches": [b.get("batch") for b in miit_batches
+                              if b.get("truncated")],
         "miit_cars": len(miit_cars),
         "with_photo": sum(1 for c in miit_cars
-                          if (c.get("miit") or {}).get("photo_url")),
+                          if (c.get("miit") or {}).get("photo_url")
+                          or c.get("image_url")),
         "with_dims": sum(1 for c in miit_cars
                          if (c.get("params") or {}).get("length_mm")),
         "with_energy": sum(1 for c in miit_cars
@@ -147,10 +151,10 @@ def print_stats(log, stats, task4):
         task4["official_url"]["model"], task4["official_url"]["brand"],
         task4["official_url"]["none"]))
     lines.append("工信部批次: %s（共 %d 辆条目，白底图 %d，有尺寸 %d，"
-                 "有能源类型 %d）" % (
+                 "有能源类型 %d；超过 40 款截断的批次: %s）" % (
         task4["miit"]["batches"], task4["miit"]["miit_cars"],
         task4["miit"]["with_photo"], task4["miit"]["with_dims"],
-        task4["miit"]["with_energy"]))
+        task4["miit"]["with_energy"], task4["miit"]["truncated_batches"]))
     lines.append("发布会细分（待发布车节点数）: 预售 %d / 技术 %d / 上市 %d；"
                  "待发布车 %d 辆，其中三类全无 %d 辆" % (
         task4["event_kind"]["presale_event"],
@@ -230,6 +234,23 @@ def main():
     line = "%s (%s): %s 个车系%s" % (
         params_status["name"], params_status["id"], params_status["count"],
         "" if params_status["ok"] else "  [失败: %s]" % params_status["error"])
+    print(line)
+    log.info(line)
+    # 品牌官网（Wikidata P856）：已上市车补 kind=brand 的 official_url（任务4B）
+    try:
+        brand_status, _ = brand_sites.enrich(session, DATA_DIR, merged)
+    except Exception as exc:  # Wikidata 挂了不影响主流程
+        traceback.print_exc()
+        now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+        brand_status = {"id": brand_sites.SOURCE_ID,
+                        "name": brand_sites.SOURCE_NAME,
+                        "url": brand_sites.SPARQL_URL,
+                        "fetched_at": now, "ok": False, "count": 0,
+                        "error": str(exc)[:300]}
+    statuses.append(brand_status)
+    line = "%s (%s): %s 个品牌%s" % (
+        brand_status["name"], brand_status["id"], brand_status["count"],
+        "" if brand_status["ok"] else "  [失败: %s]" % brand_status["error"])
     print(line)
     log.info(line)
     # 能源三分类最后统一规范（去掉 bev 上冗余的 sub_type=bev 等）

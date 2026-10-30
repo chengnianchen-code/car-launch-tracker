@@ -1,23 +1,58 @@
 # data/cars.json Schema
 
-版本：`schema_version: 3`
+版本：`schema_version: 4`
+
+v3 → v4 变更：
+- 顶层 `miit_batches` 补入文档（v3 已存在但未写入 schema），
+  批次条目新增可选 `truncated`（该批乘用车超过 40 款、只保留前 40 款时为 true）；
+- 工信部来源改为最近 **10** 批公告（v3 为 9 批：栏目列表新增翻页 paramJson 协议）；
+- `Car.miit` 补入文档（v3 已有该字段但未写入 schema）；
+- `params.official_url` 的 `kind="brand"` 开始落地：品牌官网来自 Wikidata
+  （P856 官方网站，source=`wikidata`）；`sources` 新增 `wikidata` 条目。
 
 v2 → v3 变更：
 - `params.energy_type` 由 `nev`（新能源）细分为**能源三分类** `bev`/`hybrid`/`ice`；
   旧数据里的 `nev` 按 `sub_type`/`energy_detail` 自动迁移（bev/phev/reev/fcev
   子类型 → bev 或 hybrid；推导不出则删除该字段，等价"待确认"）。
-- `params` 新增可选 `official_url`（官网链接；目前抓不到官方网址，见 SOURCES.md）。
+- `params` 新增可选 `official_url`（官网链接；当时抓不到官方网址，见 SOURCES.md）。
 - `TimelineEvent` 新增 `event_kind`（发布会三类）与 `title`（新闻标题原文）。
 - 阶段规则新增"月份已过"条款（date=null 的节点按 date_text 的年月判定是否已发生）。
 
 ```json
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "generated_at": "2026-10-30T20:30:00+08:00",
   "sources": [SourceStatus],
-  "cars": [Car]
+  "cars": [Car],
+  "miit_batches": [MiitBatch]
 }
 ```
+
+## miit_batches（顶层，可选）
+
+工信部最近 10 批《道路机动车辆生产企业及产品》公告的批次信息，按批次号降序：
+
+```json
+{"batch": 411,
+ "title": "《道路机动车辆生产企业及产品》（第411批）、……",
+ "published_at": "2026-10-16",
+ "source_url": "https://www.miit.gov.cn/jgsj/zbys/wjfb/art/2026/art_…html",
+ "fetched_at": "2026-10-31T12:00:00+08:00",
+ "count": 32,
+ "with_photo": 0,
+ "truncated": false}
+```
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| batch | int | 批次号（如 411） |
+| title | string | 公告文章标题原文 |
+| published_at | string | 公告发布日期（YYYY-MM-DD） |
+| source_url | string | 工信部公告文章页 URL |
+| fetched_at | string | 抓取时间（ISO8601） |
+| count | int | 本批保留的乘用车条目数（含截断） |
+| with_photo | int | 本批有白底图/照片的条目数（公告 doc 无照片，目前恒为 0） |
+| truncated | bool | （可选，v4）本批乘用车超过 40 款、只保留 doc 前 40 款时为 true |
 
 ## SourceStatus
 
@@ -25,7 +60,7 @@ v2 → v3 变更：
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| id | string | 来源 id：`miit`、`autohome`、`autohome_upcoming`、`autohome_params`（App 均显示为对应中文名） |
+| id | string | 来源 id：`miit`、`autohome`、`autohome_upcoming`、`autohome_params`、`wikidata`（App 均显示为对应中文名） |
 | name | string | 中文显示名，如"工信部申报/公告" |
 | url | string | 抓取的网址 |
 | fetched_at | string | 本次抓取时间（ISO8601） |
@@ -51,6 +86,27 @@ v2 → v3 变更：
 | timeline | TimelineEvent[] | 宣发时间线，按日期升序 |
 | field_sources | object | 字段来源追溯：`{字段名: {source, fetched_at}}`，source 为来源 id |
 | series_url | string | （可选）汽车之家车系页/参数配置页链接（如 `https://www.autohome.com.cn/config/series/7231.html`） |
+| **miit** | object\|null | （v4 补文档）工信部条目的申报信息，见下方"miit（工信部条目）" |
+
+## miit（工信部条目，v4 补文档）
+
+来自工信部《道路机动车辆生产企业及产品》公告 doc 的准入条目：
+
+```json
+"miit": {"batch": 411,
+         "model_code": "CA6500",      // 产品型号（工信部型号，非市场名）
+         "product_name": "插电式混合动力多用途乘用车",
+         "brand": "长安",              // 商标
+         "company": "重庆长安汽车股份有限公司",
+         "photo_url": null}
+```
+
+- 字段能拿到才写：公告 doc 只有 批次/产品型号/产品名称/商标/企业，
+  **没有** 白底图（photo_url 恒为 null）、外形尺寸、轴距、整备质量、
+  燃料种类、发动机/电机型号与功率（调查见 SOURCES.md）；
+- 同一型号跨批次重复申报时按批次号更大（更新）的一条保留；
+- 尺寸/轴距/功率等参数若将来从申报公示 doc 解析到，进 `params`
+  （如 `length_mm`/`wheelbase_mm`/`engine_kw`/`motor_kw`）。
 
 ## params（车辆基本参数）
 
@@ -83,7 +139,7 @@ v2 → v3 变更：
 }
 ```
 
-- `source`：来源 id（`autohome_params` 或 `miit`）；
+- `source`：来源 id（`autohome_params`、`miit` 或 `wikidata`）；
 - `fetched_at`：该值抓取时间（ISO8601）；
 - `source_url`：出处链接（车系参数页或工信部文章页）。
 - **约定：查不到的字段整个省略**（params 里没有该 key），不用 `value=null`。
@@ -109,8 +165,15 @@ v2 → v3 变更：
 - **只记录真实抓到的网址**（来源数据里的官网字段/链接），绝不拼猜域名；
   优先车型官网页（kind=model），拿不到退品牌官网（kind=brand），
   都没有则整个字段省略。
-- **现状**：汽车之家车系页/品牌页/参数接口都不提供官方网址（调查见 SOURCES.md），
-  目前所有车都省略该字段；将来来源提供后按上述格式补上即可。
+- **kind="brand" 来源（v4 起落地）**：Wikidata 品牌实体的 P856 官方网站
+  （`source="wikidata"`，`source_url` 为该品牌的 Wikidata 实体页），
+  只给已上市车（listed/on_sale）按品牌补；品牌名匹配到多个不同实体
+  （有歧义）不填；同一实体的多个官网（区域版本）优先 .cn/.com.cn
+  域名、否则取第一个（都是真实官网）。SPARQL（标签/别名精确匹配）优先，
+  失败/无结果时用 zhwiki 词条名兜底（wbgetentities，含"品牌+汽车"变体），
+  结果缓存 data/cache/brand_sites.json。
+- 车型官网页：汽车之家车系页/品牌页/参数接口都不提供官方网址
+  （调查见 SOURCES.md），目前 kind="model" 仍全部省略。
 
 ### stage / timeline.type 枚举（宣发流程顺序）
 
