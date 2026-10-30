@@ -17,7 +17,7 @@
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| id | string | 来源 id，如 `miit`、`autohome` |
+| id | string | 来源 id：`miit`、`autohome`、`autohome_upcoming`（App 均显示为对应中文名） |
 | name | string | 中文显示名，如"工信部申报/公告" |
 | url | string | 抓取的网址 |
 | fetched_at | string | 本次抓取时间（ISO8601） |

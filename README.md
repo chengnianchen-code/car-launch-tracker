@@ -24,6 +24,7 @@ serve.sh        局域网数据服务
 脚本自动创建/复用 `scraper/.venv`、用清华镜像装依赖（仅 requests），然后运行抓取：
 - 工信部：最新《道路机动车辆生产企业及产品》公告/申报公示的 .doc 附件（乘用车准入条目）
 - 汽车之家：上市新车日历 `/newbrand/`（最近 4 个月）
+- 汽车之家：同页的"即将上市"区块（未来几周的上市排期，App 首页日历用 next_event 展示）
 
 输出 `data/cars.json`（字段说明见 `scraper/SCHEMA.md`），
 每次运行的日志在 `data/logs/scrape-YYYYMMDD-HHMMSS.log`，

@@ -10,6 +10,7 @@ import sys
 import traceback
 
 import autohome
+import autohome_upcoming
 import miit
 from http_util import PoliteSession
 from normalize import merge_cars
@@ -38,7 +39,7 @@ def main():
     log = logging.getLogger("main")
     log.info("抓取开始，日志文件: %s", logfile)
     session = PoliteSession()
-    sources = [miit, autohome]
+    sources = [miit, autohome, autohome_upcoming]
     statuses = []
     all_cars = []
     for mod in sources:
