@@ -132,6 +132,28 @@ def _dedupe(items, keyfn):
     return out
 
 
+def merge_params(old_params, new_params):
+    """合并两版 params（跨来源/跨次抓取）。
+
+    规则（见 SCHEMA.md）：
+    - 新值为空（None/""/"-"/"暂无"）时不覆盖已有值；
+    - 新值非空且与已有值不同才更新（fetched_at 随之更新）；
+    - 新值非空且与已有值相同则保持原样（不刷新 fetched_at）。
+    """
+    merged = dict(old_params or {})
+    for field, info in (new_params or {}).items():
+        if not isinstance(info, dict):
+            continue
+        v = info.get("value")
+        if v is None or v in ("", "-", "暂无"):
+            continue
+        cur = merged.get(field)
+        if cur and cur.get("value") == v:
+            continue
+        merged[field] = dict(info)
+    return merged
+
+
 def merge_cars(cars, today=None):
     """按 品牌+车型 归一化键合并同车型的多条记录（跨来源/跨批次）。"""
     today = today or datetime.date.today()
@@ -190,6 +212,9 @@ def _merge_into(dst, src, today):
         dst["specs"] = src["specs"]
     if src.get("series_url") and not dst.get("series_url"):
         dst["series_url"] = src["series_url"]
+    # params：跨来源合并（空值不覆盖，非空新值覆盖）
+    if src.get("params"):
+        dst["params"] = merge_params(dst.get("params"), src["params"])
     # field_sources：保留 fetched_at 最新的一条
     dst_fs = dst.get("field_sources") or {}
     for field, info in (src.get("field_sources") or {}).items():

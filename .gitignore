@@ -1,4 +1,5 @@
 .probe/
+.scratch/
 .task*.md
 .claude-task*.log
 .run_claude.sh
@@ -7,4 +8,5 @@ __pycache__/
 *.pyc
 data/logs/
 data/downloads/
+data/cache/
 data/images/

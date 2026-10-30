@@ -1,0 +1,145 @@
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import miit
+
+FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
+
+
+def read_fixture(name):
+    with open(os.path.join(FIXTURES, name), encoding="utf-8") as f:
+        return f.read()
+
+
+class TestEnergyFromVehicleType(unittest.TestCase):
+    def test_phev(self):
+        self.assertEqual(
+            miit.energy_from_vehicle_type("插电式混合动力多用途乘用车"),
+            ("nev", "phev", "插电式"))
+
+    def test_reev(self):
+        self.assertEqual(miit.energy_from_vehicle_type("插电式增程混合动力厢式货车"),
+                         ("nev", "phev", "插电式"))
+
+    def test_bev(self):
+        self.assertEqual(miit.energy_from_vehicle_type("纯电动轿车"),
+                         ("nev", "bev", "纯电动"))
+
+    def test_swap_bev(self):
+        """换电式纯电动也是纯电动。"""
+        self.assertEqual(miit.energy_from_vehicle_type("换电式纯电动轿车"),
+                         ("nev", "bev", "纯电动"))
+
+    def test_fcev(self):
+        self.assertEqual(miit.energy_from_vehicle_type("燃料电池冷藏车"),
+                         ("nev", "fcev", "燃料电池"))
+
+    def test_hev(self):
+        self.assertEqual(miit.energy_from_vehicle_type("混合动力轿车"),
+                         ("ice", "hev", "混合动力"))
+
+    def test_plain_unknown(self):
+        """普通'多用途乘用车'无法判断燃料种类，不编造。"""
+        self.assertEqual(miit.energy_from_vehicle_type("多用途乘用车"),
+                         (None, None, None))
+        self.assertEqual(miit.energy_from_vehicle_type("轿车"),
+                         (None, None, None))
+
+
+class TestDocParams(unittest.TestCase):
+    def test_extract_from_gongshi_sample(self):
+        """申报公示格式样例：尺寸/轴距/燃料/发动机/电机/电池都能解析。"""
+        txt = read_fixture("miit_gongshi_sample.txt")
+        p1 = miit.extract_doc_params(txt, "CA6500")
+        self.assertEqual(p1["length_mm"], 5200)
+        self.assertEqual(p1["width_mm"], 2000)
+        self.assertEqual(p1["height_mm"], 1800)
+        self.assertEqual(p1["wheelbase_mm"], 3100)
+        self.assertEqual(p1["fuel_text"], "汽油/电混合动力")
+        self.assertEqual(p1["displacement_l"], 1.989)
+        self.assertEqual(p1["engine_kw"], 175)
+        self.assertEqual(p1["motor_kw"], 125)
+        self.assertEqual(p1["battery_kwh"], 25.7)
+        p2 = miit.extract_doc_params(txt, "CC7002")
+        self.assertEqual(p2["length_mm"], 4500)
+        self.assertEqual(p2["fuel_text"], "纯电动")
+        self.assertEqual(p2["motor_kw"], 160)
+        self.assertEqual(p2["battery_kwh"], 60.5)
+        self.assertNotIn("engine_kw", p2)  # 纯电无发动机
+        self.assertNotIn("displacement_l", p2)
+
+    def test_411_doc_has_no_fields(self):
+        """真实第411批公告 doc 只有准入表，没有尺寸/燃料等字段 → {}。"""
+        txt = read_fixture("miit_411_excerpt.txt")
+        rows = miit.parse_doc_txt(txt)
+        self.assertTrue(any(r["model"] == "CA6500" for r in rows))
+        for r in rows:
+            self.assertEqual(miit.extract_doc_params(txt, r["model"]), {})
+
+
+class TestDocParamsForRow(unittest.TestCase):
+    URL = "https://www.miit.gov.cn/jgsj/zbys/wjfb/art/1.html"
+    FETCHED = "2026-10-31T10:00:00+08:00"
+
+    def test_411_row_energy_only(self):
+        """公告 doc：params 只有 energy_type/energy_detail，尺寸等字段省略。"""
+        txt = read_fixture("miit_411_excerpt.txt")
+        row = next(r for r in miit.parse_doc_txt(txt)
+                   if r["model"] == "CA6500")
+        params = miit._doc_params_for_row(txt, row, self.URL, self.FETCHED)
+        self.assertEqual(params["energy_type"]["value"], "nev")
+        self.assertEqual(params["energy_type"]["sub_type"], "phev")
+        self.assertEqual(params["energy_type"]["source"], "miit")
+        self.assertEqual(params["energy_type"]["source_url"], self.URL)
+        self.assertEqual(params["energy_detail"]["value"], "插电式")
+        for absent in ("length_mm", "wheelbase_mm", "battery_kwh",
+                       "motor_kw", "displacement_l", "engine_kw"):
+            self.assertNotIn(absent, params)
+
+    def test_plain_ice_name_has_no_energy(self):
+        """产品名称不含能源类型词 → params 为空。"""
+        txt = read_fixture("miit_411_excerpt.txt")
+        rows = miit.parse_doc_txt(txt)
+        plain = next(r for r in rows if "多用途乘用车" == r["vehicle_type"])
+        params = miit._doc_params_for_row(txt, plain, self.URL, self.FETCHED)
+        self.assertEqual(params, {})
+
+    def test_gongshi_row_full(self):
+        """申报公示 doc：燃料种类推导 + 全部明细字段。"""
+        txt = read_fixture("miit_gongshi_sample.txt")
+        rows = miit.parse_doc_txt(txt)
+        phev = next(r for r in rows if r["model"] == "CA6500")
+        params = miit._doc_params_for_row(txt, phev, self.URL, self.FETCHED)
+        # 燃料种类"汽油/电混合动力"比产品名称更准：ice + hev
+        self.assertEqual(params["energy_type"]["value"], "ice")
+        self.assertEqual(params["energy_type"]["sub_type"], "hev")
+        self.assertEqual(params["energy_detail"]["value"], "汽油/电混合动力")
+        self.assertEqual(params["length_mm"]["value"], 5200)
+        self.assertEqual(params["wheelbase_mm"]["value"], 3100)
+        self.assertEqual(params["engine_kw"]["value"], 175)
+        self.assertEqual(params["battery_kwh"]["value"], 25.7)
+        ev = next(r for r in rows if r["model"] == "CC7002")
+        params2 = miit._doc_params_for_row(txt, ev, self.URL, self.FETCHED)
+        self.assertEqual(params2["energy_type"]["value"], "nev")
+        self.assertEqual(params2["energy_type"]["sub_type"], "bev")
+        self.assertEqual(params2["energy_detail"]["value"], "纯电动")
+        self.assertEqual(params2["motor_kw"]["value"], 160)
+
+
+class TestDeriveEnergyFromFuel(unittest.TestCase):
+    def test_cases(self):
+        self.assertEqual(miit.derive_energy_from_fuel("纯电动"), ("nev", "bev"))
+        self.assertEqual(miit.derive_energy_from_fuel("汽油"), ("ice", None))
+        self.assertEqual(miit.derive_energy_from_fuel("柴油"), ("ice", None))
+        self.assertEqual(miit.derive_energy_from_fuel("汽油/电混合动力"),
+                         ("ice", "hev"))
+        self.assertEqual(miit.derive_energy_from_fuel("汽油/插电式混合动力"),
+                         ("nev", "phev"))
+        self.assertEqual(miit.derive_energy_from_fuel(""), (None, None))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -8,7 +8,7 @@
 ```
 app/        Flutter 安卓 App（后续任务）
 scraper/    抓取程序（Python 3.9，venv 在 scraper/.venv）
-data/       输出目录：cars.json、logs/、downloads/
+data/       输出目录：cars.json、logs/、downloads/、cache/（参数页缓存）
 run_scraper.sh  一键抓取
 serve.sh        局域网数据服务
 ```
@@ -21,19 +21,23 @@ serve.sh        局域网数据服务
 ./run_scraper.sh
 ```
 
-脚本自动创建/复用 `scraper/.venv`、用清华镜像装依赖（仅 requests），然后运行抓取：
+脚本自动创建/复用 `scraper/.venv`、用清华镜像装依赖（requests、pytest），然后运行抓取：
 - 工信部：最新《道路机动车辆生产企业及产品》公告/申报公示的 .doc 附件（乘用车准入条目）
 - 汽车之家：上市新车日历 `/newbrand/`（最近 4 个月）
 - 汽车之家：同页的"即将上市"区块（未来几周的上市排期，App 首页日历用 next_event 展示）
+- 汽车之家：车系基本参数（车身尺寸/轴距/能源类型/电池/电机/排量/功率/指导价/续航，
+  明文 JSON 接口，见 SOURCES.md；带 7 天缓存，每次运行与上次的 params 按
+  "空值不覆盖"合并，后查到的值自动补上）
 
-输出 `data/cars.json`（字段说明见 `scraper/SCHEMA.md`），
+输出 `data/cars.json`（字段说明见 `scraper/SCHEMA.md`，schema_version 2），
 每次运行的日志在 `data/logs/scrape-YYYYMMDD-HHMMSS.log`，
-终端会打印每个来源抓到多少条。来源细节与取舍见 `scraper/SOURCES.md`。
+参数覆盖率统计在 `data/logs/params_stats-YYYYMMDD-HHMMSS.json` 并打印到终端。
+来源细节与取舍见 `scraper/SOURCES.md`。
 
-单测（归一化/合并/标题解析，无网络依赖）：
+单测（归一化/合并/标题/参数解析，无网络依赖，fixtures 在 scraper/tests/fixtures/）：
 
 ```sh
-scraper/.venv/bin/python -m unittest discover -s scraper/tests -v
+scraper/.venv/bin/python -m pytest scraper/tests
 ```
 
 ## 开服务（手机取数据）

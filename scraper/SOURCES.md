@@ -25,6 +25,22 @@
   因此工信部条目与媒体条目按"品牌+车型"归一化后通常不会合并（如实分开展示）。
 - 图片需要的话由媒体来源补充（见下）。
 
+**基本参数（params，实测 2026-10-31 第411批公告 doc）**
+
+- **实测：公告 doc（《道路机动车辆生产企业及产品》（第411批））没有**
+  外形尺寸/轴距/燃料种类/排量/功率/电池等字段——全文检索"外形尺寸/轴距/燃料种类/
+  排量/电动机/储能装置/峰值功率"均为 0 次命中；正文只有产品准入表
+  （企业名称/目录序号/商标/产品名称/产品型号）与变更扩展清单。
+  因此工信部条目目前能解析的 params 只有：
+  - `energy_type`/`energy_detail`：由**产品名称**推断（"纯电动/插电式/增程/燃料电池"→nev，
+    "混合动力"→ice+hev）；产品名称不含能源类型词（如普通"多用途乘用车"）时
+    公告 doc 没有燃料种类信息，`energy_type` 留空（不编造）。
+  - 其余参数字段一律省略（App 显示"—"）。
+- 申报公示 doc（《…拟发布内容的公示》）版式里才有 外形尺寸/轴距/燃料种类/发动机排量功率/
+  电动机峰值功率/储能装置 等明细。解析器 `miit.extract_doc_params` 已按该版式编写
+  （用合成样例做单测），但目前线上抓不到申报公示（见下方调查记录），
+  一旦公示 doc 出现在可访问的列表里会自动解析。
+
 **申报公示的调查记录（2026-10-30）**
 
 用户最关心的"申报公示"（关于《道路机动车辆生产企业及产品公告》（第N批）拟发布内容的公示，
@@ -78,14 +94,63 @@
 - 日历区块只有车名和日期，无价格/亮点；无品牌的车型名（如"亚洲龙"）brand=null。
 - 页面只排到未来一个月左右；更远的排期尚未发布（/newbrand/202612/ 目前 404）。
 
-## 4. 懂车帝（未采用）
+## 4. 汽车之家（source id: `autohome_params`）— 车系基本参数
 
-- `https://www.dongchedi.com/newcar` 返回 0 字节；搜索接口
-  `motor/searchapi/search_content` 返回的是内容流（文章/视频卡片），不是结构化日历；
-  `motor/pc/car/rank_data` 是关注度排行榜，无上市日期。
-- 未找到公开可用的新车上市日历接口，因此本期不抓懂车帝，仅用汽车之家一家媒体来源。
+**用的什么**
+- 公开 JSON 接口 `https://www.autohome.com.cn/web-main/car/param/getParamConf?mode=1&site=1&seriesid=<车系id>`
+  （实测 2026-10：普通 UA 即可，无需登录/签名）。车系 id 从已有 series_url
+  （`/config/series/<id>.html`）提取。
+- 接口一次返回车系的 年款筛选、参数行定义（titlelist）与全部款型
+  （datalist，含 `paramconflist`），**值为明文 JSON**，无字体反爬。
+
+**为什么不用参数配置页 HTML**
+- 桌面旧版 `car.autohome.com.cn/config/series/{id}.html` 与新版
+  `www.autohome.com.cn/config/series/{id}.html`（Next.js SPA）都有字体反爬：
+  参数值用私有字体渲染（HTML 里是空 `<span class='hs_kw…'>`），直接解析是乱码/空值。
+- `m.autohome.com.cn` / `car.m.autohome.com.cn` 的参数页 301/307 回桌面版。
+- SPA 取数接口在 `car-web-api.autohome.com.cn`，其响应与前端 JS 混淆且带签名逻辑，
+  但同一数据经由 `www.autohome.com.cn/web-main/` 反代的同名接口**明文返回**。
+  从 SPA 前端 JS chunk（`carparams-*.js`）定位到 `/car/param/getParamConf`，
+  `mode=1&site=1`（site：车系页=1，款型页=2），实测明文可用。
+
+**取款型规则**
+- 取 datalist 中**第一个 `specstatus==20` 的款型**（在售/即将销售；API 默认按
+  年款新→旧、款型低→高排序）；没有 20 取第一个 30；再没有取第一条。
+  车系各款型尺寸/电池容量可能不同，取的是排序第一的款型（通常为最新年款入门版）。
+- 字段按"组名+条目名"匹配（如 [发动机] 排量(L)），不硬编码 titleid——
+  titleid 随车系动力类型变化（燃油车系没有 [电动机] 组）。
+
+**字段与换算**
+- `energy_type` 由"能源类型"原文推导：纯电动→nev/bev、插电式混合动力→nev/phev、
+  增程式→nev/reev、燃料电池→nev/fcev、油电混合→ice/hev、汽油/柴油→ice；
+  原文记入 `energy_detail`。
+- 尺寸：优先 [车身] 长度/宽度/高度/轴距(mm)，缺省回退"长*宽*高(mm)"拆分；
+  排量 [发动机] 排量(L)、发动机功率 [发动机] 最大功率(kW)、电机 [电动机] 电动机总功率(kW)、
+  电池 [电池/充电] 电池能量(kWh)、续航 CLTC纯电续航里程(km)、价格 厂商指导价(元)原文。
+- 插混/增程/HEV 同时有发动机+电机+电池，全部记录；值为 "-"/"暂无" 的字段整体省略。
+
+**拿不到的字段**
+- 无 `series_url` 的条目（"即将上市"日历里 9 辆 + 工信部条目）没有车系 id 可抓，
+  参数暂缺。试过车系搜索接口 `/web-main/car/search/searchcar`（从 SPA chunk 定位），
+  但实测它忽略 keyword 参数（总是返回热门车系列表），无法按名找车系，未采用。
+- 缓存：参数页响应缓存到 `data/cache/autohome_params_<id>.json`（.gitignore 已排除），
+  7 天内不重复抓；超期自动刷新。全量抓取时间预算 12 分钟，超时跳过低优先级车系
+  （无未来事件且近 90 天无节点），日志打印统计。
+
+## 5. 懂车帝（未采用）
+
+- `https://www.dongchedi.com/newcar` 返回 0 字节；参数页
+  `/auto/params-carIds-x-<id>` 与车系页 `/auto/series/<id>` 都 302 到
+  login-required（需登录）；搜索接口 `motor/searchapi/search_content`
+  返回的是内容流（文章/视频卡片），不是结构化数据；
+  `motor/pc/car/rank_data` 是关注度排行榜（能拿到 series_id，但无参数）。
+  参数接口候选路径（params/params_v2/car_params/config_data/series_config/
+  spec_config/series_info）实测 404 或 0 字节。
+- 未找到免登录的懂车帝参数接口，本期不抓懂车帝。汽车之家接口已覆盖
+  全部带车系链接的条目，其余条目参数按"查不到"处理（App 显示"—"）。
 
 ## 请求礼仪
 
 - 所有请求统一 UA（桌面 Chrome），间隔 ≥1.5 秒，超时 20 秒，失败重试 2 次（退避 2/4 秒）。
-- 每次抓取约 6–10 个请求（工信部 4–6 个 + 汽车之家 1 个），对目标站点压力很小。
+- 参数接口约 200 个车系请求（首跑，后续命中缓存），响应已缓存到 data/cache/，
+  加上工信部 4–6 个 + 汽车之家 1 个，单次全量抓取对目标站点压力可控。

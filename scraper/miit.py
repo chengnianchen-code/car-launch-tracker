@@ -233,6 +233,166 @@ def parse_doc_txt(txt):
     return rows
 
 
+# ---------------------------------------------------------------- 参数解析
+# 产品名称里的能源类型词（顺序敏感："插电式"要在"混合动力"前判断）
+_ENERGY_MARKERS = [
+    ("插电式", "nev", "phev"),
+    ("增程", "nev", "reev"),
+    ("纯电动", "nev", "bev"),
+    ("燃料电池", "nev", "fcev"),
+    ("混合动力", "ice", "hev"),
+]
+
+
+def energy_from_vehicle_type(vtype):
+    """从工信部产品名称推断能源类型。
+
+    返回 (energy_type, sub_type, energy_detail)。
+    产品名称不含能源类型词（如普通"多用途乘用车"）时无法判断燃料种类，
+    返回 (None, None, None)——公告 doc 没有燃料种类字段，不编造。
+    """
+    for marker, etype, sub in _ENERGY_MARKERS:
+        if marker in (vtype or ""):
+            return etype, sub, marker
+    return None, None, None
+
+
+# 申报公示 doc 里车型明细的字段（宽松匹配；公告 doc 无这些字段）
+_RE_DIM = re.compile(
+    r"外形尺寸[^\d]{0,8}长[：:]\s*(\d{3,4})[^\d]{0,6}宽[：:]\s*(\d{3,4})"
+    r"[^\d]{0,6}高[：:]\s*(\d{3,4})")
+_RE_DIM_ALT = re.compile(r"外形尺寸[^\d]{0,6}(\d{3,4})\s*[×*xX]\s*(\d{3,4})"
+                         r"\s*[×*xX]\s*(\d{3,4})")
+_RE_WHEELBASE = re.compile(r"轴距[^\d]{0,6}(\d{3,4})")
+_RE_FUEL = re.compile(r"燃料种类[：:]\s*([^\s\n\x07；;]+)")
+# 明细一行一个字段，发动机/电动机/储能装置各字段可能跨行，用 [\s\S] 短跨度
+_RE_ENGINE = re.compile(r"发动机[\s\S]{0,80}?排量[^\d]{0,6}(\d{3,5})"
+                        r"(?:mL|ml|ML)?")
+_RE_ENGINE_KW = re.compile(r"发动机[\s\S]{0,120}?功率[^\d]{0,6}(\d{2,4})"
+                           r"\s*(?:kw|kW|KW)?")
+_RE_MOTOR_KW = re.compile(r"电动机[\s\S]{0,120}?(?:峰值)?功率[^\d]{0,6}"
+                          r"(\d{2,4})")
+_RE_BATTERY = re.compile(r"储能装置[\s\S]{0,80}?容量[^\d]{0,6}"
+                         r"(\d+(?:\.\d+)?)")
+
+
+_ANCHOR_RE = re.compile(r"外形尺寸|轴距|燃料种类")
+_MAX_ANCHOR_DIST = 1500
+_WINDOW_AFTER = 2500
+
+
+def extract_doc_params(txt, code):
+    """在型号附近的文本窗口里提取外形尺寸/轴距/燃料种类等参数（申报公示格式）。
+
+    型号在 doc 里可能出现多次（准入表 + 参数明细段）：取离参数特征词
+    最近的一次出现，读取其后的窗口（避免准入表行误拿相邻车型的参数）。
+    返回 {字段: 值}；特征词离型号太远/没有（如公告 doc 的准入表）返回 {}。
+    这是尽力解析：公告 doc 实际不含这些字段（见 SOURCES.md），
+    解析器面向申报公示 doc 的版式编写，遇到真实公示 doc 后会自动生效。
+    """
+    code = (code or "").strip()
+    if not code:
+        return {}
+    patterns = [code, code.replace("、", "，").split("，")[0]]
+    best_occ, best_dist = None, None
+    for pat in patterns:
+        for m in re.finditer(re.escape(pat), txt):
+            tail = txt[m.end():m.end() + _MAX_ANCHOR_DIST]
+            am = _ANCHOR_RE.search(tail)
+            if not am:
+                continue
+            if best_dist is None or am.start() < best_dist:
+                best_dist, best_occ = am.start(), m
+    if best_occ is None:
+        return {}
+    win = txt[best_occ.end():best_occ.end() + _WINDOW_AFTER]
+    fields = {}
+    dm = _RE_DIM.search(win) or _RE_DIM_ALT.search(win)
+    if dm:
+        fields.update(length_mm=int(dm.group(1)),
+                      width_mm=int(dm.group(2)),
+                      height_mm=int(dm.group(3)))
+    wm = _RE_WHEELBASE.search(win)
+    if wm:
+        fields["wheelbase_mm"] = int(wm.group(1))
+    fm = _RE_FUEL.search(win)
+    if fm:
+        fields["fuel_text"] = fm.group(1).strip(" ：:，,。")
+    em = _RE_ENGINE.search(win)
+    if em:
+        fields["displacement_l"] = round(int(em.group(1)) / 1000, 3)
+    ekm = _RE_ENGINE_KW.search(win)
+    if ekm:
+        fields["engine_kw"] = int(ekm.group(1))
+    mm = _RE_MOTOR_KW.search(win)
+    if mm:
+        fields["motor_kw"] = int(mm.group(1))
+    bm = _RE_BATTERY.search(win)
+    if bm:
+        fields["battery_kwh"] = float(bm.group(1))
+    return fields
+
+
+def _doc_params_for_row(txt, row, article_url, fetched_at):
+    """组装一条工信部条目的 params（能源类型 + 尽力解析的明细参数）。"""
+    params = {}
+    etype, sub, detail = energy_from_vehicle_type(row["vehicle_type"])
+    if etype:
+        rec = {"value": etype, "source": SOURCE_ID,
+               "fetched_at": fetched_at, "source_url": article_url}
+        if sub:
+            rec["sub_type"] = sub
+        params["energy_type"] = rec
+    if detail:
+        params["energy_detail"] = {"value": detail, "source": SOURCE_ID,
+                                   "fetched_at": fetched_at,
+                                   "source_url": article_url}
+    for field, value in extract_doc_params(txt, row["model"]).items():
+        if field == "fuel_text":
+            # 燃料种类原文：由它推导 energy_type（比产品名称更准），不单独存
+            ftype, fsub = derive_energy_from_fuel(value)
+            if ftype:
+                params["energy_type"] = {
+                    "value": ftype, "source": SOURCE_ID,
+                    "fetched_at": fetched_at, "source_url": article_url,
+                    **({"sub_type": fsub} if fsub else {}),
+                }
+                params["energy_detail"] = {
+                    "value": value, "source": SOURCE_ID,
+                    "fetched_at": fetched_at, "source_url": article_url}
+            continue
+        params[field] = {"value": value, "source": SOURCE_ID,
+                         "fetched_at": fetched_at, "source_url": article_url}
+    return params
+
+
+def derive_energy_from_fuel(fuel_text):
+    """燃料种类原文 -> (energy_type, sub_type)。
+
+    "纯电动/插电式/增程/燃料电池"=nev；"汽油/柴油"=ice；
+    "汽油+电"看是否插电（含"插电"=nev，否则按 HEV 记 ice）。
+    """
+    t = (fuel_text or "").strip()
+    if not t:
+        return None, None
+    if "燃料电池" in t or "氢" in t:
+        return "nev", "fcev"
+    if "纯电动" in t:
+        return "nev", "bev"
+    if "插电" in t:
+        return "nev", "phev"
+    if "增程" in t:
+        return "nev", "reev"
+    has_elec = "电" in t
+    if ("汽油" in t or "柴油" in t):
+        if has_elec:
+            return "ice", "hev"
+        return "ice", None
+    if "甲醇" in t or "天然气" in t:
+        return "ice", None
+    return None, None
+
+
 def _doc_to_text(doc_path, txt_path):
     """textutil 转文本（macOS 自带）。"""
     proc = subprocess.run(
@@ -316,7 +476,8 @@ def _parse_one_article(session, kind, it, download_dir, fetched_at):
     for r in rows:
         brand, model = r["brand"], r["model"]
         date = it["date"] or None
-        cars.append({
+        params = _doc_params_for_row(txt, r, article_url, fetched_at)
+        car = {
             "id": car_id(brand, model),
             "brand": brand,
             "model": model,
@@ -348,5 +509,8 @@ def _parse_one_article(session, kind, it, download_dir, fetched_at):
                 "name": {"source": SOURCE_ID, "fetched_at": fetched_at},
                 "specs": {"source": SOURCE_ID, "fetched_at": fetched_at},
             },
-        })
+        }
+        if params:
+            car["params"] = params
+        cars.append(car)
     return cars

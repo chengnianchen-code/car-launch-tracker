@@ -1,0 +1,1737 @@
+{
+ "returncode": 0,
+ "message": "success",
+ "result": {
+  "bread": {
+   "brandid": 95,
+   "brandname": "奔腾",
+   "seriesid": 7231,
+   "seriesname": "奔腾小马",
+   "specid": 0,
+   "specname": "",
+   "seriesstate": 20,
+   "datatype": 0
+  },
+  "conditionlist": [
+   {
+    "index": 0,
+    "name": "年款",
+    "typeid": 0,
+    "typevalue": "year",
+    "list": [
+     {
+      "id": "2026",
+      "lazyload": 0,
+      "name": "2026款",
+      "yearid": 0
+     },
+     {
+      "id": "2026",
+      "lazyload": 1,
+      "name": "2026款",
+      "yearid": 0
+     },
+     {
+      "id": "2025",
+      "lazyload": 1,
+      "name": "2025款",
+      "yearid": 0
+     },
+     {
+      "id": "2024",
+      "lazyload": 1,
+      "name": "2024款",
+      "yearid": 0
+     }
+    ]
+   }
+  ],
+  "titlelist": [
+   {
+    "itemtype": "基本参数",
+    "groupname": "参数信息",
+    "sort": 0,
+    "items": [
+     {
+      "itemid": 113,
+      "itemname": "车型名称",
+      "baikeurl": "",
+      "baikeid": 0,
+      "titleid": 1
+     },
+     {
+      "itemid": 112,
+      "itemname": "厂商指导价(元)",
+      "baikeurl": "",
+      "baikeid": 0,
+      "titleid": 3
+     },
+     {
+      "itemid": -2,
+      "itemname": "经销商报价",
+      "baikeurl": null,
+      "baikeid": 0,
+      "titleid": 2
+     },
+     {
+      "itemid": 111,
+      "itemname": "厂商",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_18_52.html",
+      "baikeid": 52,
+      "titleid": 4
+     },
+     {
+      "itemid": 116,
+      "itemname": "级别",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_18_53.html",
+      "baikeid": 53,
+      "titleid": 5
+     },
+     {
+      "itemid": 55,
+      "itemname": "能源类型",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_18_1149.html",
+      "baikeid": 1149,
+      "titleid": 6
+     },
+     {
+      "itemid": 109,
+      "itemname": "上市时间",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_18_8453.html",
+      "baikeid": 8453,
+      "titleid": 7
+     },
+     {
+      "itemid": 101,
+      "itemname": "CLTC纯电续航里程(km)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_8428.html",
+      "baikeid": 8428,
+      "titleid": 8
+     },
+     {
+      "itemid": 79,
+      "itemname": "电池快充时间(小时)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_9028.html",
+      "baikeid": 9028,
+      "titleid": 9
+     },
+     {
+      "itemid": 81,
+      "itemname": "电池慢充时间(小时)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_9029.html",
+      "baikeid": 9029,
+      "titleid": 10
+     },
+     {
+      "itemid": 80,
+      "itemname": "电池快充电量范围(%)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_9030.html",
+      "baikeid": 9030,
+      "titleid": 11
+     },
+     {
+      "itemid": 82,
+      "itemname": "电池慢充电量范围(%)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_9031.html",
+      "baikeid": 9031,
+      "titleid": 12
+     },
+     {
+      "itemid": 50,
+      "itemname": "最大功率(kW)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_20_1185.html",
+      "baikeid": 1185,
+      "titleid": 13
+     },
+     {
+      "itemid": 52,
+      "itemname": "最大扭矩(N·m)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_20_9167.html",
+      "baikeid": 9167,
+      "titleid": 14
+     },
+     {
+      "itemid": 24,
+      "itemname": "车身结构",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_19_1147.html",
+      "baikeid": 1147,
+      "titleid": 15
+     },
+     {
+      "itemid": 114,
+      "itemname": "电动机(Ps)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_18_1198.html",
+      "baikeid": 1198,
+      "titleid": 16
+     },
+     {
+      "itemid": 110,
+      "itemname": "长*宽*高(mm)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_18_1148.html",
+      "baikeid": 1148,
+      "titleid": 17
+     },
+     {
+      "itemid": 2,
+      "itemname": "官方0-100km/h加速(s)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_18_1250.html",
+      "baikeid": 1250,
+      "titleid": 18
+     },
+     {
+      "itemid": 1,
+      "itemname": "最高车速(km/h)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_18_1246.html",
+      "baikeid": 1246,
+      "titleid": 19
+     },
+     {
+      "itemid": 136,
+      "itemname": "电能当量燃料消耗量(L/100km)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_18_8446.html",
+      "baikeid": 8446,
+      "titleid": 20
+     },
+     {
+      "itemid": 12,
+      "itemname": "整车质保",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_18_1255.html",
+      "baikeid": 1255,
+      "titleid": 21
+     },
+     {
+      "itemid": 13,
+      "itemname": "首任车主质保政策",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_18_8998.html",
+      "baikeid": 8998,
+      "titleid": 22
+     },
+     {
+      "itemid": 3,
+      "itemname": "整备质量(kg)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_18_1171.html",
+      "baikeid": 1171,
+      "titleid": 23
+     },
+     {
+      "itemid": 137,
+      "itemname": "最大满载质量(kg)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_18_8445.html",
+      "baikeid": 8445,
+      "titleid": 24
+     }
+    ],
+    "showtips": 0
+   },
+   {
+    "itemtype": "车身",
+    "groupname": "参数信息",
+    "sort": 0,
+    "items": [
+     {
+      "itemid": 14,
+      "itemname": "长度(mm)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_19_5886.html",
+      "baikeid": 5886,
+      "titleid": 25
+     },
+     {
+      "itemid": 23,
+      "itemname": "宽度(mm)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_19_5887.html",
+      "baikeid": 5887,
+      "titleid": 26
+     },
+     {
+      "itemid": 16,
+      "itemname": "高度(mm)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_19_5888.html",
+      "baikeid": 5888,
+      "titleid": 27
+     },
+     {
+      "itemid": 17,
+      "itemname": "轴距(mm)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_19_1169.html",
+      "baikeid": 1169,
+      "titleid": 28
+     },
+     {
+      "itemid": 18,
+      "itemname": "前轮距(mm)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_19_1170.html",
+      "baikeid": 1170,
+      "titleid": 29
+     },
+     {
+      "itemid": 19,
+      "itemname": "后轮距(mm)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_19_9004.html",
+      "baikeid": 9004,
+      "titleid": 30
+     },
+     {
+      "itemid": 22,
+      "itemname": "满载最小离地间隙(mm)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_19_9123.html",
+      "baikeid": 9123,
+      "titleid": 31
+     },
+     {
+      "itemid": 21,
+      "itemname": "空载最小离地间隙(mm)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_19_9005.html",
+      "baikeid": 9005,
+      "titleid": 32
+     },
+     {
+      "itemid": 31,
+      "itemname": "接近角(°)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_19_1176.html",
+      "baikeid": 1176,
+      "titleid": 33
+     },
+     {
+      "itemid": 32,
+      "itemname": "离去角(°)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_19_1177.html",
+      "baikeid": 1177,
+      "titleid": 34
+     },
+     {
+      "itemid": 35,
+      "itemname": "最小转弯半径(m)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_19_1267.html",
+      "baikeid": 1267,
+      "titleid": 35
+     },
+     {
+      "itemid": 24,
+      "itemname": "车身结构",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_19_1147.html",
+      "baikeid": 1147,
+      "titleid": 36
+     },
+     {
+      "itemid": 131,
+      "itemname": "车门开启方式",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_19_8444.html",
+      "baikeid": 8444,
+      "titleid": 37
+     },
+     {
+      "itemid": 27,
+      "itemname": "车门数(个)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_19_1172.html",
+      "baikeid": 1172,
+      "titleid": 38
+     },
+     {
+      "itemid": 28,
+      "itemname": "座位数(个)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_19_1173.html",
+      "baikeid": 1173,
+      "titleid": 39
+     },
+     {
+      "itemid": 30,
+      "itemname": "后备厢容积(L)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_19_1175.html",
+      "baikeid": 1175,
+      "titleid": 40
+     },
+     {
+      "itemid": 99,
+      "itemname": "风阻系数(Cd)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_19_1370.html",
+      "baikeid": 1370,
+      "titleid": 41
+     }
+    ],
+    "showtips": 0
+   },
+   {
+    "itemtype": "电动机",
+    "groupname": "参数信息",
+    "sort": 0,
+    "items": [
+     {
+      "itemid": 148,
+      "itemname": "后电动机品牌",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_9017.html",
+      "baikeid": 9017,
+      "titleid": 42
+     },
+     {
+      "itemid": 144,
+      "itemname": "后电动机型号",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_9019.html",
+      "baikeid": 9019,
+      "titleid": 43
+     },
+     {
+      "itemid": 62,
+      "itemname": "电机类型",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_1283.html",
+      "baikeid": 1283,
+      "titleid": 44
+     },
+     {
+      "itemid": 63,
+      "itemname": "电动机总功率(kW)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_8448.html",
+      "baikeid": 8448,
+      "titleid": 45
+     },
+     {
+      "itemid": 120,
+      "itemname": "电动机总马力(Ps)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_9013.html",
+      "baikeid": 9013,
+      "titleid": 46
+     },
+     {
+      "itemid": 65,
+      "itemname": "电动机总扭矩(N·m)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_1199.html",
+      "baikeid": 1199,
+      "titleid": 47
+     },
+     {
+      "itemid": 68,
+      "itemname": "后电动机最大功率(kW)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_1288.html",
+      "baikeid": 1288,
+      "titleid": 48
+     },
+     {
+      "itemid": 69,
+      "itemname": "后电动机最大扭矩(N·m)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_1289.html",
+      "baikeid": 1289,
+      "titleid": 49
+     },
+     {
+      "itemid": 72,
+      "itemname": "驱动电机数",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_1286.html",
+      "baikeid": 1286,
+      "titleid": 50
+     },
+     {
+      "itemid": 73,
+      "itemname": "电机布局",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_1285.html",
+      "baikeid": 1285,
+      "titleid": 51
+     },
+     {
+      "itemid": 142,
+      "itemname": "三电首任车主质保政策",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_9024.html",
+      "baikeid": 9024,
+      "titleid": 52
+     }
+    ],
+    "showtips": 0
+   },
+   {
+    "itemtype": "电池/充电",
+    "groupname": "参数信息",
+    "sort": 0,
+    "items": [
+     {
+      "itemid": 74,
+      "itemname": "电池类型",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_1282.html",
+      "baikeid": 1282,
+      "titleid": 53
+     },
+     {
+      "itemid": 157,
+      "itemname": "电芯品牌",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_9015.html",
+      "baikeid": 9015,
+      "titleid": 54
+     },
+     {
+      "itemid": 101,
+      "itemname": "CLTC纯电续航里程(km)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_8428.html",
+      "baikeid": 8428,
+      "titleid": 55
+     },
+     {
+      "itemid": 76,
+      "itemname": "电池能量(kWh)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_1233.html",
+      "baikeid": 1233,
+      "titleid": 56
+     },
+     {
+      "itemid": 123,
+      "itemname": "电池能量密度(Wh/kg)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_20_8460.html",
+      "baikeid": 8460,
+      "titleid": 57
+     },
+     {
+      "itemid": 77,
+      "itemname": "百公里耗电量(kWh/100km)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_1290.html",
+      "baikeid": 1290,
+      "titleid": 58
+     },
+     {
+      "itemid": 124,
+      "itemname": "快充功能",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_18_8457.html",
+      "baikeid": 8457,
+      "titleid": 59
+     },
+     {
+      "itemid": 125,
+      "itemname": "快充功率(kW)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_20_8459.html",
+      "baikeid": 8459,
+      "titleid": 60
+     },
+     {
+      "itemid": 191,
+      "itemname": "电池快充时间(分钟)",
+      "baikeurl": "",
+      "baikeid": 0,
+      "titleid": 61
+     },
+     {
+      "itemid": 79,
+      "itemname": "电池快充时间(小时)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_9028.html",
+      "baikeid": 9028,
+      "titleid": 62
+     },
+     {
+      "itemid": 80,
+      "itemname": "电池快充电量范围(%)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_9030.html",
+      "baikeid": 9030,
+      "titleid": 63
+     },
+     {
+      "itemid": 81,
+      "itemname": "电池慢充时间(小时)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_9029.html",
+      "baikeid": 9029,
+      "titleid": 64
+     },
+     {
+      "itemid": 82,
+      "itemname": "电池慢充电量范围(%)",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_9031.html",
+      "baikeid": 9031,
+      "titleid": 65
+     },
+     {
+      "itemid": 138,
+      "itemname": "慢充接口位置",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_9034.html",
+      "baikeid": 9034,
+      "titleid": 66
+     },
+     {
+      "itemid": 139,
+      "itemname": "快充接口位置",
+      "baikeurl": "https://car.autohome.com.cn/baike/detail_7_21_9035.html",
+      "baikeid": 9035,
+      "titleid": 67
+     }
+    ],
+    "showtips": 0
+   }
+  ],
+  "datalist": [
+   {
+    "specid": 73971,
+    "specname": "2026款 222km 萌趣马",
+    "specstatus": 20,
+    "year": 0,
+    "minprice": "3.49万",
+    "dealerprice": 0,
+    "condition": [
+     "固定齿比",
+     "两厢",
+     "后驱",
+     "4",
+     "纯电",
+     "2026"
+    ],
+    "paramconflist": [
+     {
+      "titleid": 1,
+      "itemname": "奔腾小马 2026款 222km 萌趣马",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 3,
+      "itemname": "3.49万",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 2,
+      "itemname": "暂无报价",
+      "videourl": "",
+      "sublist": null,
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 4,
+      "itemname": "一汽奔腾",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 5,
+      "itemname": "微型车",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 6,
+      "itemname": "纯电动",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 7,
+      "itemname": "2025-07-27",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 8,
+      "itemname": "222",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 9,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 10,
+      "itemname": "6",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 11,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 12,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 13,
+      "itemname": "30",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 14,
+      "itemname": "90",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 15,
+      "itemname": "3门4座两厢车",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 16,
+      "itemname": "41",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 17,
+      "itemname": "3000*1510*1630",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 18,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 19,
+      "itemname": "100",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 20,
+      "itemname": "1.02",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 21,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 22,
+      "itemname": "",
+      "videourl": "",
+      "sublist": [
+       {
+        "name": "终身质保/非营运（责任免除条款以官方为准）",
+        "priceinfo": null,
+        "value": "●"
+       }
+      ],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 23,
+      "itemname": "750",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 24,
+      "itemname": "1050",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 25,
+      "itemname": "3000",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 26,
+      "itemname": "1510",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 27,
+      "itemname": "1630",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 28,
+      "itemname": "1953",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 29,
+      "itemname": "1290",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 30,
+      "itemname": "1290",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 31,
+      "itemname": "130",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 32,
+      "itemname": "160",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 33,
+      "itemname": "29",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 34,
+      "itemname": "43",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 35,
+      "itemname": "4.3",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 36,
+      "itemname": "两厢车",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 37,
+      "itemname": "平开门",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 38,
+      "itemname": "",
+      "videourl": "",
+      "sublist": [
+       {
+        "name": "3",
+        "priceinfo": null,
+        "value": "●"
+       }
+      ],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 39,
+      "itemname": "",
+      "videourl": "",
+      "sublist": [
+       {
+        "name": "4",
+        "priceinfo": null,
+        "value": "●"
+       }
+      ],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 40,
+      "itemname": "81-734",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 41,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 42,
+      "itemname": "山东双林",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 43,
+      "itemname": "TZ155X030",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 44,
+      "itemname": "永磁/同步",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 45,
+      "itemname": "30",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 46,
+      "itemname": "41",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 47,
+      "itemname": "90",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 48,
+      "itemname": "30",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 49,
+      "itemname": "90",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 50,
+      "itemname": "单电机",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 51,
+      "itemname": "后置",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 52,
+      "itemname": "",
+      "videourl": "",
+      "sublist": [
+       {
+        "name": "终身质保/非营运（责任免除条款以官方为准）",
+        "priceinfo": null,
+        "value": "●"
+       }
+      ],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 53,
+      "itemname": "",
+      "videourl": "",
+      "sublist": [
+       {
+        "name": "磷酸铁锂电池",
+        "priceinfo": null,
+        "value": "●"
+       }
+      ],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 54,
+      "itemname": "",
+      "videourl": "",
+      "sublist": [
+       {
+        "name": "武汉楚能",
+        "priceinfo": null,
+        "value": "●"
+       }
+      ],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 55,
+      "itemname": "222",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 56,
+      "itemname": "18.11",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 57,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 58,
+      "itemname": "8.8",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 59,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 60,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 61,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 62,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 63,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 64,
+      "itemname": "6",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 65,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 66,
+      "itemname": "车正前",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 67,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     }
+    ],
+    "sort": 0
+   },
+   {
+    "specid": 79114,
+    "specname": "2026款 222km 吉祥马",
+    "specstatus": 20,
+    "year": 0,
+    "minprice": "3.79万",
+    "dealerprice": 0,
+    "condition": [
+     "固定齿比",
+     "两厢",
+     "后驱",
+     "4",
+     "纯电",
+     "2026"
+    ],
+    "paramconflist": [
+     {
+      "titleid": 1,
+      "itemname": "奔腾小马 2026款 222km 吉祥马",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 3,
+      "itemname": "3.79万",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 2,
+      "itemname": "暂无报价",
+      "videourl": "",
+      "sublist": null,
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 4,
+      "itemname": "一汽奔腾",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 5,
+      "itemname": "微型车",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 6,
+      "itemname": "纯电动",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 7,
+      "itemname": "2026-09-08",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 8,
+      "itemname": "222",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 9,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 10,
+      "itemname": "6",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 11,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 12,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 13,
+      "itemname": "30",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 14,
+      "itemname": "90",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 15,
+      "itemname": "3门4座两厢车",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 16,
+      "itemname": "41",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 17,
+      "itemname": "3000*1510*1630",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 18,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 19,
+      "itemname": "100",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 20,
+      "itemname": "1.02",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 21,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 22,
+      "itemname": "",
+      "videourl": "",
+      "sublist": [
+       {
+        "name": "终身质保/非营运（责任免除条款以官方为准）",
+        "priceinfo": null,
+        "value": "●"
+       }
+      ],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 23,
+      "itemname": "750",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 24,
+      "itemname": "1050",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 25,
+      "itemname": "3000",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 26,
+      "itemname": "1510",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 27,
+      "itemname": "1630",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 28,
+      "itemname": "1953",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 29,
+      "itemname": "1290",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 30,
+      "itemname": "1290",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 31,
+      "itemname": "130",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 32,
+      "itemname": "160",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 33,
+      "itemname": "29",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 34,
+      "itemname": "43",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 35,
+      "itemname": "4.3",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 36,
+      "itemname": "两厢车",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 37,
+      "itemname": "平开门",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 38,
+      "itemname": "",
+      "videourl": "",
+      "sublist": [
+       {
+        "name": "3",
+        "priceinfo": null,
+        "value": "●"
+       }
+      ],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 39,
+      "itemname": "",
+      "videourl": "",
+      "sublist": [
+       {
+        "name": "4",
+        "priceinfo": null,
+        "value": "●"
+       }
+      ],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 40,
+      "itemname": "81-734",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 41,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 42,
+      "itemname": "山东双林",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 43,
+      "itemname": "TZ155X030",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 44,
+      "itemname": "永磁/同步",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 45,
+      "itemname": "30",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 46,
+      "itemname": "41",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 47,
+      "itemname": "90",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 48,
+      "itemname": "30",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 49,
+      "itemname": "90",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 50,
+      "itemname": "单电机",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 51,
+      "itemname": "后置",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 52,
+      "itemname": "",
+      "videourl": "",
+      "sublist": [
+       {
+        "name": "终身质保/非营运（责任免除条款以官方为准）",
+        "priceinfo": null,
+        "value": "●"
+       }
+      ],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 53,
+      "itemname": "",
+      "videourl": "",
+      "sublist": [
+       {
+        "name": "磷酸铁锂电池",
+        "priceinfo": null,
+        "value": "●"
+       }
+      ],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 54,
+      "itemname": "",
+      "videourl": "",
+      "sublist": [
+       {
+        "name": "宁德时代",
+        "priceinfo": null,
+        "value": "●"
+       }
+      ],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 55,
+      "itemname": "222",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 56,
+      "itemname": "16.97",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 57,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 58,
+      "itemname": "8.8",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 59,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 60,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 61,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 62,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 63,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 64,
+      "itemname": "6",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 65,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 66,
+      "itemname": "车正前",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     },
+     {
+      "titleid": 67,
+      "itemname": "-",
+      "videourl": "",
+      "sublist": [],
+      "colorinfo": null,
+      "priceinfo": ""
+     }
+    ],
+    "sort": 0
+   }
+  ]
+ }
+}

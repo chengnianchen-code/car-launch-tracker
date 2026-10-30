@@ -1,10 +1,10 @@
 # data/cars.json Schema
 
-版本：`schema_version: 1`
+版本：`schema_version: 2`（v1 → v2 新增 `params` 车辆基本参数；其余字段不变，向后兼容）
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "generated_at": "2026-10-30T20:30:00+08:00",
   "sources": [SourceStatus],
   "cars": [Car]
@@ -17,12 +17,12 @@
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| id | string | 来源 id：`miit`、`autohome`、`autohome_upcoming`（App 均显示为对应中文名） |
+| id | string | 来源 id：`miit`、`autohome`、`autohome_upcoming`、`autohome_params`（App 均显示为对应中文名） |
 | name | string | 中文显示名，如"工信部申报/公告" |
 | url | string | 抓取的网址 |
 | fetched_at | string | 本次抓取时间（ISO8601） |
 | ok | bool | 本次是否成功 |
-| count | int | 本次提取的条目数（合并前） |
+| count | int | 本次提取的条目数（合并前；`autohome_params` 为成功抓取的车系数） |
 | error | string\|null | 失败原因（成功为 null） |
 
 ## Car
@@ -37,11 +37,55 @@
 | images | string[] | 图片 URL 列表（备用，与 image_url 可重复） |
 | stage | string | 当前阶段，计算规则见下方"阶段规则" |
 | next_event | object\|null | 最近的未来节点 `{"type","date","confirmed"}`，App 首页日历用；没有未来节点为 null |
-| highlights | Highlight[] | 亮点（官方卖点/价格/续航等，来自标题或正文） |
-| specs | object\|null | 参数（可选）。工信部来源含 `vehicle_type`/`company`/`catalog_no` |
+| highlights | Highlight[] | 亮点（官方卖点/价格/续航等，来自标题或正文；App 不再展示，保留兼容） |
+| specs | object\|null | 工信部条目的附加信息（可选），含 `vehicle_type`/`company`/`catalog_no` |
+| **params** | object\|null | **车辆基本参数**（schema v2 新增），结构见下方"params"；查不到时该字段整体省略或为 null |
 | timeline | TimelineEvent[] | 宣发时间线，按日期升序 |
 | field_sources | object | 字段来源追溯：`{字段名: {source, fetched_at}}`，source 为来源 id |
-| series_url | string | （可选）汽车之家车系页链接 |
+| series_url | string | （可选）汽车之家车系页/参数配置页链接（如 `https://www.autohome.com.cn/config/series/7231.html`） |
+
+## params（车辆基本参数）
+
+每辆车可有的参数字段（**拿不到的整体省略，不编造**；App 端显示"—"）：
+
+| 字段 | value 类型 | 说明 |
+| --- | --- | --- |
+| energy_type | string | `nev`（新能源：纯电/插混/增程/燃料电池）或 `ice`（燃油；油电混合 HEV 也记 ice）。可带 `sub_type`：`bev`/`phev`/`reev`/`fcev`/`hev` |
+| energy_detail | string | 能源类型原文（如"纯电动""插电式混合动力""增程式""汽油""油电混合"） |
+| length_mm / width_mm / height_mm | int | 车身尺寸（长/宽/高，mm） |
+| wheelbase_mm | int | 轴距（mm） |
+| battery_kwh | number | 电池容量（kWh）；插混/增程/HEV 也有 |
+| motor_kw | number | 电机总功率（kW） |
+| displacement_l | number | 发动机排量（L） |
+| engine_kw | number | 发动机最大功率（kW） |
+| price_text | string | 官方指导价/预售价原文（如"22.98万"） |
+| range_km | int | 纯电续航 CLTC（km） |
+
+每个参数一条记录，格式：
+
+```json
+"params": {
+  "energy_type": {"value": "nev", "sub_type": "bev",
+                  "source": "autohome_params",
+                  "fetched_at": "2026-10-31T10:00:00+08:00",
+                  "source_url": "https://www.autohome.com.cn/config/series/7231.html"},
+  "length_mm": {"value": 4780, "source": "autohome_params", "fetched_at": "...", "source_url": "..."},
+  "energy_detail": {"value": "纯电动", "source": "autohome_params", "fetched_at": "...", "source_url": "..."}
+}
+```
+
+- `source`：来源 id（`autohome_params` 或 `miit`）；
+- `fetched_at`：该值抓取时间（ISO8601）；
+- `source_url`：出处链接（车系参数页或工信部文章页）。
+- **约定：查不到的字段整个省略**（params 里没有该 key），不用 `value=null`。
+  例外：合并时新值本身为 null/"-"/"暂无" 同样视为空，不覆盖已有值。
+
+### params 合并规则
+
+- 多来源 / 多次抓取合并：**空值永不覆盖已有值**；新抓到的非空值补上去。
+- 新值非空且与已有值不同 → 覆盖并更新 `fetched_at`；完全相同 → 保持原 `fetched_at` 不变。
+- 每次运行 main.py 先读取上一次 `data/cars.json` 的 params 做垫底，再合并本次新抓的值，
+  因此"以后查到就更新上去"自动生效；手动编辑在 App 端（字段级覆盖），与这里无关。
 
 ### stage / timeline.type 枚举（宣发流程顺序）
 
