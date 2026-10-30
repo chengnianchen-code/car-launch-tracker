@@ -154,6 +154,8 @@ def _build_car(it, fetched_at):
         "source_url": article_url,
         "fetched_at": fetched_at,
         "note": note,
+        # 节点细分（任务4）：上市排期即上市类节点
+        "event_kind": "launch_event_conf",
     }]
     today = datetime.date.today()
     return {

@@ -1,4 +1,5 @@
 """品牌/车型名归一化、车条目合并与阶段计算。"""
+import calendar
 import datetime
 import re
 import unicodedata
@@ -58,16 +59,56 @@ def _as_date(d):
     return None
 
 
+_RE_MONTH_FULL = re.compile(r"(20\d{2})年(\d{1,2})月")
+_RE_MONTH_BARE = re.compile(r"(?<!\d)(\d{1,2})月(?!\d)")
+
+
+def month_of_text_passed(date_text, today):
+    """date=null 的节点：date_text 里的"年月"是否已完全过去（月末 < 今天）。
+
+    - "2026年9月"/"将于9月上市" → 该月已过 → 视为已发生，不再作为未来节点
+      （阶段修正，见 SCHEMA.md）；
+    - 年缺失时按 今天所在年 推断，但"明年/去年"与无未来意图的补正：
+      今天1月、文本"12月上市"（完成态）→ 去年 12 月；
+      今天10月、文本"将于11月上市" → 今年 11 月（还没到，不算已过去）；
+    - 无法解析出月份 → False。
+    """
+    t = date_text or ""
+    m = _RE_MONTH_FULL.search(t)
+    if m:
+        year, month = int(m.group(1)), int(m.group(2))
+    else:
+        m = _RE_MONTH_BARE.search(t)
+        if not m:
+            return False
+        month = int(m.group(1))
+        pre = t[:m.start()]
+        year = today.year
+        if "明年" in pre:
+            year += 1
+        elif "去年" in pre:
+            year -= 1
+        elif month > today.month and not re.search(r"将于|有望", t):
+            # 完成态且月份比今天晚 → 去年（如今天1月、文本"12月上市"）
+            year -= 1
+    last = calendar.monthrange(year, month)[1]
+    return datetime.date(year, month, last) < today
+
+
 def _is_future(e, today):
     """节点是否为未来事件。
 
     - date > 今天 → 未来；
+    - date=null 且 date_text 能解析出"年月"且该月已完全过去（月末 < 今天）
+      → 已发生（如"将于9月上市"到了10月31日）；
     - date=null 且 date_text 含"将于/有望"（如"将于11月上市"）→ 未来；
     - date=null 且无"将于/有望"（如"XX上市"，完成态表述）→ 已发生。
     """
     d = _as_date(e.get("date"))
     if d is not None:
         return d > today
+    if month_of_text_passed(e.get("date_text"), today):
+        return False
     return bool(re.search(r"将于|有望", e.get("date_text") or ""))
 
 
@@ -189,7 +230,8 @@ def _merge_into(dst, src, today):
     dst["timeline"] = _dedupe(
         (dst.get("timeline") or []) + (src.get("timeline") or []),
         keyfn=lambda e: (e.get("type"), e.get("date"),
-                         e.get("date_text") or "", e.get("note") or ""),
+                         e.get("date_text") or "", e.get("note") or "",
+                         e.get("event_kind") or ""),
     )
     dst["timeline"].sort(key=lambda e: e.get("date") or "1970-01-01")
     dst["highlights"] = _dedupe(
@@ -212,6 +254,11 @@ def _merge_into(dst, src, today):
         dst["specs"] = src["specs"]
     if src.get("series_url") and not dst.get("series_url"):
         dst["series_url"] = src["series_url"]
+    # miit：保留批次号更大（更新）的一条
+    if src.get("miit") and (
+            not dst.get("miit")
+            or (src["miit"].get("batch") or 0) > (dst["miit"].get("batch") or 0)):
+        dst["miit"] = src["miit"]
     # params：跨来源合并（空值不覆盖，非空新值覆盖）
     if src.get("params"):
         dst["params"] = merge_params(dst.get("params"), src["params"])

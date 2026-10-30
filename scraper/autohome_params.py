@@ -57,28 +57,88 @@ _NO_VALUE = {"-", "--", "暂无", "无", "", "null"}
 
 
 def derive_energy(detail):
-    """由能源类型原文推导 energy_type / sub_type。
+    """由能源类型原文推导能源三分类（schema v3）。
 
-    纯电/插混/增程/燃料电池=nev；汽油/柴油=ice；油电混合 HEV=ice+hev。
+    - `bev`：纯电动/换电式纯电动（sub_type 不写）；燃料电池归 bev，
+      sub_type=fcev 注明；
+    - `hybrid`：插电式混合动力（sub_type=phev）/ 增程式（sub_type=erev）；
+    - `ice`：汽油/柴油；油电混合 HEV 不插电归燃油（sub_type=hev）；
+      轻混（如"汽油+48V"）也是 ice，不写 sub_type。
     判断顺序敏感（"插电式混合动力"要优先于"混合动力"）。
-    返回 (energy_type, sub_type)，推导不出返回 (None, None)。
+    判断不了返回 (None, None)（App 显示"待确认"）。
     """
     d = (detail or "").strip()
     if not d:
         return None, None
     if "插电式" in d:
-        return "nev", "phev"
+        return "hybrid", "phev"
     if "增程" in d:
-        return "nev", "reev"
-    if "纯电动" in d or "换电" in d:
-        return "nev", "bev"
+        return "hybrid", "erev"
     if "燃料电池" in d or "氢能" in d:
-        return "nev", "fcev"
+        return "bev", "fcev"
+    if "纯电动" in d or "换电" in d:
+        return "bev", None
     if "混合" in d or "油电" in d:
         return "ice", "hev"
     if "汽油" in d or "柴油" in d:
         return "ice", None
     return None, None
+
+
+def migrate_energy_v3(params):
+    """schema v2 → v3：energy_type 旧值 "nev" 按 sub_type/energy_detail 迁移。
+
+    - sub_type phev/reev → hybrid；fcev → bev（sub_type=fcev 保留）；
+      bev → bev（纯电动 sub_type 不写，去掉冗余 sub_type）；
+    - 无 sub_type 时按 energy_detail 原文重新推导；
+    - 推导不出 → 删掉整个 energy_type（等价"判断不了"，App 显示待确认）。
+    新值（bev/hybrid/ice）原样返回；不改动原 dict。
+    """
+    if not isinstance(params, dict):
+        return params
+    rec = params.get("energy_type")
+    if not isinstance(rec, dict) or rec.get("value") != "nev":
+        return params
+    out = dict(params)
+    new = dict(rec)
+    st = rec.get("sub_type")
+    if st in ("phev", "reev"):
+        new["value"] = "hybrid"
+    elif st == "fcev":
+        new["value"] = "bev"
+    elif st == "bev":
+        new["value"] = "bev"
+        del new["sub_type"]
+    else:
+        detail = ((params.get("energy_detail") or {}).get("value") or "")
+        etype, sub = derive_energy(detail)
+        if not etype:
+            out.pop("energy_type", None)
+            return out
+        new["value"] = etype
+        if sub:
+            new["sub_type"] = sub
+        elif "sub_type" in new:
+            del new["sub_type"]
+    out["energy_type"] = new
+    return out
+
+
+def normalize_energy_v3(params):
+    """能源三分类规范化：旧值 nev 迁移 + 去掉 bev 上冗余的 sub_type=bev。
+
+    （早期迁移版本会把 nev/bev 迁成 bev + sub_type=bev；"同值保留旧记录"的
+    合并规则会让它一直留存，因此每次运行前统一规范一次。）
+    """
+    out = migrate_energy_v3(params)
+    rec = (out or {}).get("energy_type")
+    if (isinstance(rec, dict) and rec.get("value") == "bev"
+            and rec.get("sub_type") == "bev"):
+        out = dict(out)
+        new = dict(rec)
+        del new["sub_type"]
+        out["energy_type"] = new
+    return out
 
 
 def _clean_text(value):
@@ -346,7 +406,7 @@ def compute_stats(cars):
     """参数覆盖率统计（写入 data/logs/ 并打印）。"""
     total = len(cars)
     stages = {}
-    energy = {"nev": 0, "ice": 0, "unknown": 0}
+    energy = {"bev": 0, "hybrid": 0, "ice": 0, "null": 0}
     fields = {f: 0 for f in _STAT_FIELDS}
     with_params = 0
     for car in cars:
@@ -356,10 +416,10 @@ def compute_stats(cars):
         if params:
             with_params += 1
         et = ((params.get("energy_type") or {}).get("value"))
-        if et in ("nev", "ice"):
+        if et in ("bev", "hybrid", "ice"):
             energy[et] += 1
-        elif et is not None:
-            energy["unknown"] += 1
+        else:
+            energy["null"] += 1
         for f in _STAT_FIELDS:
             if f in params:
                 fields[f] += 1

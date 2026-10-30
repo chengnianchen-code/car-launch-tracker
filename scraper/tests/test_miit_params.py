@@ -18,24 +18,29 @@ class TestEnergyFromVehicleType(unittest.TestCase):
     def test_phev(self):
         self.assertEqual(
             miit.energy_from_vehicle_type("插电式混合动力多用途乘用车"),
-            ("nev", "phev", "插电式"))
+            ("hybrid", "phev", "插电式"))
+
+    def test_reev_word_after_plug(self):
+        """"插电式增程…"按插电式（phev）记（标记顺序敏感）。"""
+        self.assertEqual(miit.energy_from_vehicle_type("插电式增程混合动力厢式货车"),
+                         ("hybrid", "phev", "插电式"))
 
     def test_reev(self):
-        self.assertEqual(miit.energy_from_vehicle_type("插电式增程混合动力厢式货车"),
-                         ("nev", "phev", "插电式"))
+        self.assertEqual(miit.energy_from_vehicle_type("增程式混合动力轿车"),
+                         ("hybrid", "erev", "增程"))
 
     def test_bev(self):
         self.assertEqual(miit.energy_from_vehicle_type("纯电动轿车"),
-                         ("nev", "bev", "纯电动"))
+                         ("bev", None, "纯电动"))
 
     def test_swap_bev(self):
         """换电式纯电动也是纯电动。"""
         self.assertEqual(miit.energy_from_vehicle_type("换电式纯电动轿车"),
-                         ("nev", "bev", "纯电动"))
+                         ("bev", None, "纯电动"))
 
     def test_fcev(self):
         self.assertEqual(miit.energy_from_vehicle_type("燃料电池冷藏车"),
-                         ("nev", "fcev", "燃料电池"))
+                         ("bev", "fcev", "燃料电池"))
 
     def test_hev(self):
         self.assertEqual(miit.energy_from_vehicle_type("混合动力轿车"),
@@ -90,7 +95,7 @@ class TestDocParamsForRow(unittest.TestCase):
         row = next(r for r in miit.parse_doc_txt(txt)
                    if r["model"] == "CA6500")
         params = miit._doc_params_for_row(txt, row, self.URL, self.FETCHED)
-        self.assertEqual(params["energy_type"]["value"], "nev")
+        self.assertEqual(params["energy_type"]["value"], "hybrid")
         self.assertEqual(params["energy_type"]["sub_type"], "phev")
         self.assertEqual(params["energy_type"]["source"], "miit")
         self.assertEqual(params["energy_type"]["source_url"], self.URL)
@@ -123,21 +128,26 @@ class TestDocParamsForRow(unittest.TestCase):
         self.assertEqual(params["battery_kwh"]["value"], 25.7)
         ev = next(r for r in rows if r["model"] == "CC7002")
         params2 = miit._doc_params_for_row(txt, ev, self.URL, self.FETCHED)
-        self.assertEqual(params2["energy_type"]["value"], "nev")
-        self.assertEqual(params2["energy_type"]["sub_type"], "bev")
+        self.assertEqual(params2["energy_type"]["value"], "bev")
+        self.assertNotIn("sub_type", params2["energy_type"])
         self.assertEqual(params2["energy_detail"]["value"], "纯电动")
         self.assertEqual(params2["motor_kw"]["value"], 160)
 
 
 class TestDeriveEnergyFromFuel(unittest.TestCase):
     def test_cases(self):
-        self.assertEqual(miit.derive_energy_from_fuel("纯电动"), ("nev", "bev"))
+        self.assertEqual(miit.derive_energy_from_fuel("纯电动"),
+                         ("bev", None))
         self.assertEqual(miit.derive_energy_from_fuel("汽油"), ("ice", None))
         self.assertEqual(miit.derive_energy_from_fuel("柴油"), ("ice", None))
         self.assertEqual(miit.derive_energy_from_fuel("汽油/电混合动力"),
                          ("ice", "hev"))
         self.assertEqual(miit.derive_energy_from_fuel("汽油/插电式混合动力"),
-                         ("nev", "phev"))
+                         ("hybrid", "phev"))
+        self.assertEqual(miit.derive_energy_from_fuel("增程式"),
+                         ("hybrid", "erev"))
+        self.assertEqual(miit.derive_energy_from_fuel("燃料电池"),
+                         ("bev", "fcev"))
         self.assertEqual(miit.derive_energy_from_fuel(""), (None, None))
 
 

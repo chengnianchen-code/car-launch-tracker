@@ -26,15 +26,22 @@ def rec_of(params, field):
 
 
 class TestDeriveEnergy(unittest.TestCase):
-    def test_nev_bev(self):
-        self.assertEqual(autohome_params.derive_energy("纯电动"), ("nev", "bev"))
+    def test_bev(self):
+        self.assertEqual(autohome_params.derive_energy("纯电动"), ("bev", None))
+        self.assertEqual(autohome_params.derive_energy("换电式纯电动"),
+                         ("bev", None))
 
-    def test_nev_phev(self):
+    def test_fcev_is_bev(self):
+        self.assertEqual(autohome_params.derive_energy("燃料电池"),
+                         ("bev", "fcev"))
+
+    def test_phev(self):
         self.assertEqual(autohome_params.derive_energy("插电式混合动力"),
-                         ("nev", "phev"))
+                         ("hybrid", "phev"))
 
-    def test_nev_reev(self):
-        self.assertEqual(autohome_params.derive_energy("增程式"), ("nev", "reev"))
+    def test_reev(self):
+        self.assertEqual(autohome_params.derive_energy("增程式"),
+                         ("hybrid", "erev"))
 
     def test_ice(self):
         self.assertEqual(autohome_params.derive_energy("汽油"), ("ice", None))
@@ -51,6 +58,65 @@ class TestDeriveEnergy(unittest.TestCase):
     def test_unknown(self):
         self.assertEqual(autohome_params.derive_energy(""), (None, None))
         self.assertEqual(autohome_params.derive_energy(None), (None, None))
+
+
+class TestMigrateEnergyV3(unittest.TestCase):
+    """旧 schema v2 的 energy_type.value="nev" 迁移为三分类。"""
+
+    def test_nev_bev_to_bev(self):
+        params = {"energy_type": {"value": "nev", "sub_type": "bev",
+                                  "source": "autohome_params"}}
+        out = autohome_params.migrate_energy_v3(params)
+        self.assertEqual(out["energy_type"]["value"], "bev")
+        self.assertNotIn("sub_type", out["energy_type"])  # 纯电动不写 sub_type
+        self.assertIsNot(out, params)  # 不改动原 dict
+
+    def test_nev_fcev_keeps_subtype(self):
+        out = autohome_params.migrate_energy_v3(
+            {"energy_type": {"value": "nev", "sub_type": "fcev"}})
+        self.assertEqual(out["energy_type"],
+                         {"value": "bev", "sub_type": "fcev"})
+
+    def test_nev_phev_reev_to_hybrid(self):
+        for st in ("phev", "reev"):
+            out = autohome_params.migrate_energy_v3(
+                {"energy_type": {"value": "nev", "sub_type": st}})
+            self.assertEqual(out["energy_type"]["value"], "hybrid")
+            self.assertEqual(out["energy_type"]["sub_type"], st)
+
+    def test_nev_no_subtype_uses_detail(self):
+        out = autohome_params.migrate_energy_v3(
+            {"energy_type": {"value": "nev"},
+             "energy_detail": {"value": "插电式混合动力"}})
+        self.assertEqual(out["energy_type"]["value"], "hybrid")
+        self.assertEqual(out["energy_type"]["sub_type"], "phev")
+
+    def test_nev_undeterminable_removed(self):
+        out = autohome_params.migrate_energy_v3(
+            {"energy_type": {"value": "nev"},
+             "energy_detail": {"value": "其他"}})
+        self.assertNotIn("energy_type", out)
+
+    def test_v3_values_unchanged(self):
+        for v in ("bev", "hybrid", "ice"):
+            params = {"energy_type": {"value": v, "sub_type": "bev"}}
+            self.assertEqual(autohome_params.migrate_energy_v3(params), params)
+
+    def test_none_and_empty(self):
+        self.assertIsNone(autohome_params.migrate_energy_v3(None))
+        self.assertEqual(autohome_params.migrate_energy_v3({}), {})
+
+    def test_normalize_strips_redundant_bev_subtype(self):
+        """早期迁移产生的 bev + sub_type=bev 去掉冗余 sub_type。"""
+        out = autohome_params.normalize_energy_v3(
+            {"energy_type": {"value": "bev", "sub_type": "bev"}})
+        self.assertEqual(out["energy_type"], {"value": "bev"})
+        # 其他值不动
+        self.assertEqual(
+            autohome_params.normalize_energy_v3(
+                {"energy_type": {"value": "hybrid", "sub_type": "phev"}}),
+            {"energy_type": {"value": "hybrid", "sub_type": "phev"}})
+        self.assertEqual(autohome_params.normalize_energy_v3(None), None)
 
 
 class TestParseParamconf(unittest.TestCase):
@@ -111,8 +177,8 @@ class TestBuildParams(unittest.TestCase):
         parsed = autohome_params.parse_paramconf(load_fixture("paramconf_7231.json"))
         params = autohome_params.build_params(parsed, self.FETCHED, self.URL)
         et = rec_of(params, "energy_type")
-        self.assertEqual(et["value"], "nev")
-        self.assertEqual(et["sub_type"], "bev")
+        self.assertEqual(et["value"], "bev")
+        self.assertNotIn("sub_type", et)  # 纯电动 sub_type 不写
         self.assertEqual(et["source"], "autohome_params")
         self.assertEqual(et["fetched_at"], self.FETCHED)
         self.assertEqual(et["source_url"], self.URL)
@@ -180,7 +246,7 @@ class TestStats(unittest.TestCase):
     def test_compute_stats(self):
         cars = [
             {"id": "a", "stage": "listed",
-             "params": {"energy_type": {"value": "nev"}}},
+             "params": {"energy_type": {"value": "hybrid"}}},
             {"id": "b", "stage": "miit", "params": {}},
             {"id": "c", "stage": "listed", "params": None},
         ]
@@ -188,8 +254,8 @@ class TestStats(unittest.TestCase):
         self.assertEqual(stats["total"], 3)
         self.assertEqual(stats["with_params"], 1)
         self.assertEqual(stats["stages"], {"listed": 2, "miit": 1})
-        self.assertEqual(stats["energy_type"], {"nev": 1, "ice": 0,
-                                                "unknown": 0})
+        self.assertEqual(stats["energy_type"], {"bev": 0, "hybrid": 1,
+                                                "ice": 0, "null": 2})
         self.assertEqual(stats["fields"]["energy_type"], 1)
 
 

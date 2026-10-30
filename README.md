@@ -29,7 +29,7 @@ serve.sh        局域网数据服务
   明文 JSON 接口，见 SOURCES.md；带 7 天缓存，每次运行与上次的 params 按
   "空值不覆盖"合并，后查到的值自动补上）
 
-输出 `data/cars.json`（字段说明见 `scraper/SCHEMA.md`，schema_version 2），
+输出 `data/cars.json`（字段说明见 `scraper/SCHEMA.md`，schema_version 3），
 每次运行的日志在 `data/logs/scrape-YYYYMMDD-HHMMSS.log`，
 参数覆盖率统计在 `data/logs/params_stats-YYYYMMDD-HHMMSS.json` 并打印到终端。
 来源细节与取舍见 `scraper/SOURCES.md`。

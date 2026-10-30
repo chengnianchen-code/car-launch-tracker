@@ -5,7 +5,8 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from normalize import (STAGES, car_id, car_key, clean_model,
-                       compute_stage, merge_cars, next_event, normalize_name)
+                       compute_stage, merge_cars, month_of_text_passed,
+                       next_event, normalize_name)
 
 
 class TestNormalizeName(unittest.TestCase):
@@ -100,6 +101,45 @@ class TestComputeStage(unittest.TestCase):
         tl = [self._entry("presale", "2026-10-20"),
               self._entry("listed", "2026-11-15")]
         self.assertEqual(compute_stage(tl, date(2026, 10, 30)), "presale")
+
+
+class TestMonthRule(unittest.TestCase):
+    """任务4：date=null 且 date_text 的"年月"已完全过去 → 视为已发生。"""
+
+    def _entry(self, typ, date_text):
+        return {"type": typ, "date": None, "confirmed": False,
+                "source": "test", "source_url": "", "fetched_at": "",
+                "note": "", "date_text": date_text}
+
+    def test_month_of_text_passed(self):
+        today = date(2026, 10, 31)
+        self.assertTrue(month_of_text_passed("2026年9月 · 将于9月上市", today))
+        # 月末当天不算"已完全过去"（月末 < 今天），次日才算
+        self.assertFalse(month_of_text_passed("已于10月上市", today))
+        self.assertTrue(month_of_text_passed("已于10月上市", date(2026, 11, 1)))
+        self.assertFalse(month_of_text_passed("将于11月上市", today))
+        self.assertFalse(month_of_text_passed("2026年10月 · 将于10月上市", today))
+        self.assertFalse(month_of_text_passed("上市", today))
+
+    def test_year_inference(self):
+        # 今天1月、"12月上市"（完成态）→ 去年12月，已过去
+        self.assertTrue(month_of_text_passed("12月上市", date(2026, 1, 15)))
+        # 今天10月、"将于11月上市" → 今年11月，未过去（不是去年11月）
+        self.assertFalse(month_of_text_passed("将于11月上市", date(2026, 10, 31)))
+        # 明年/去年
+        self.assertFalse(month_of_text_passed("明年3月上市", date(2026, 10, 31)))
+        self.assertTrue(month_of_text_passed("去年12月上市", date(2026, 1, 15)))
+
+    def test_galaxy_tt_like_stage(self):
+        """吉利银河TT："将于9月上市"到了10月底 → 已上市（listed）。"""
+        tl = [self._entry("listed", "2026年9月 · 将于9月上市")]
+        self.assertEqual(compute_stage(tl, date(2026, 10, 31)), "listed")
+
+    def test_next_month_yujiang_still_future(self):
+        """"将于11月上市"在10月 → 仍是未来，stage 预热中。"""
+        tl = [self._entry("listed", "2026年10月 · 将于11月上市")]
+        self.assertEqual(compute_stage(tl, date(2026, 10, 31)), "teaser")
+        self.assertEqual(next_event(tl, date(2026, 10, 31))["type"], "listed")
 
 
 class TestNextEvent(unittest.TestCase):

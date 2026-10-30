@@ -234,18 +234,19 @@ def parse_doc_txt(txt):
 
 
 # ---------------------------------------------------------------- 参数解析
-# 产品名称里的能源类型词（顺序敏感："插电式"要在"混合动力"前判断）
+# 产品名称里的能源类型词（顺序敏感："插电式"要在"混合动力"前判断）。
+# 三分类（schema v3）：bev=纯电（燃料电池 sub=fcev）/ hybrid=插混+增程 / ice=燃油+HEV。
 _ENERGY_MARKERS = [
-    ("插电式", "nev", "phev"),
-    ("增程", "nev", "reev"),
-    ("纯电动", "nev", "bev"),
-    ("燃料电池", "nev", "fcev"),
+    ("插电式", "hybrid", "phev"),
+    ("增程", "hybrid", "erev"),
+    ("燃料电池", "bev", "fcev"),
+    ("纯电动", "bev", None),
     ("混合动力", "ice", "hev"),
 ]
 
 
 def energy_from_vehicle_type(vtype):
-    """从工信部产品名称推断能源类型。
+    """从工信部产品名称推断能源三分类。
 
     返回 (energy_type, sub_type, energy_detail)。
     产品名称不含能源类型词（如普通"多用途乘用车"）时无法判断燃料种类，
@@ -367,22 +368,23 @@ def _doc_params_for_row(txt, row, article_url, fetched_at):
 
 
 def derive_energy_from_fuel(fuel_text):
-    """燃料种类原文 -> (energy_type, sub_type)。
+    """燃料种类原文 -> 能源三分类 (energy_type, sub_type)。
 
-    "纯电动/插电式/增程/燃料电池"=nev；"汽油/柴油"=ice；
-    "汽油+电"看是否插电（含"插电"=nev，否则按 HEV 记 ice）。
+    "纯电动"=bev；"插电"=hybrid/phev；"增程"=hybrid/erev；
+    "燃料电池/氢"=bev/fcev；"汽油/柴油"=ice；
+    "汽油+电"看是否插电（含"插电"=hybrid，否则按 HEV 记 ice/hev）。
     """
     t = (fuel_text or "").strip()
     if not t:
         return None, None
     if "燃料电池" in t or "氢" in t:
-        return "nev", "fcev"
+        return "bev", "fcev"
     if "纯电动" in t:
-        return "nev", "bev"
+        return "bev", None
     if "插电" in t:
-        return "nev", "phev"
+        return "hybrid", "phev"
     if "增程" in t:
-        return "nev", "reev"
+        return "hybrid", "erev"
     has_elec = "电" in t
     if ("汽油" in t or "柴油" in t):
         if has_elec:
@@ -405,38 +407,45 @@ def _doc_to_text(doc_path, txt_path):
 
 
 def fetch(session, data_dir):
-    """抓取工信部最新公告/申报公示并解析。
+    """抓取工信部最近 10 批《道路机动车辆生产企业及产品》公告/申报公示。
 
-    返回 (cars, status)。cars 为 Car dict 列表；status 为来源状态。
+    返回 (cars, status)。cars 为 Car dict 列表；status 为来源状态，
+    含扩展字段 batches（本来源抓到的批次信息列表，main.py 写入顶层 miit_batches）。
     """
     now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
     status = {"id": SOURCE_ID, "name": SOURCE_NAME, "url": CHANNEL_URL,
-              "fetched_at": now, "ok": False, "count": 0, "error": None}
+              "fetched_at": now, "ok": False, "count": 0, "error": None,
+              "batches": []}
     cars = []
     try:
         items = _fetch_column_list(session)
         if not items:
             raise RuntimeError("无法获取栏目列表")
-        gonggao = next((it for it in items if _RE_GONGGAO.match(it["title"])), None)
+        # 栏目列表无翻页（实测 p/page/pageIndex/pageNo 均无效），
+        # 第一页即全部：含第 403–411 批公告共 9 篇，取最近 10 批内能拿到的。
+        gonggao_items = [it for it in items if _RE_GONGGAO.match(it["title"])]
+
+        def batch_no(it):
+            m = re.search(r"第(\d+)批", it["title"])
+            return int(m.group(1)) if m else -1
+
+        gonggao_items.sort(key=batch_no, reverse=True)
+        articles = [("公告", it) for it in gonggao_items[:10]]
         shenbao = next((it for it in items
                         if _RE_SHENBAO.search(it["title"])), None)
-        if not gonggao and not shenbao:
-            raise RuntimeError("栏目列表中没有找到公告/申报公示文章")
-        # 每种取最新一篇，去重（同一篇文章可能同时命中两个模式）
-        seen = set()
-        articles = []
-        for kind, it in (("公告", gonggao), ("申报公示", shenbao)):
-            if it and it["href"] not in seen:
-                seen.add(it["href"])
-                articles.append((kind, it))
+        if shenbao:
+            articles.append(("申报公示", shenbao))
         log.info("MIIT 找到 %d 篇公告/申报文章", len(articles))
         download_dir = os.path.join(data_dir, "downloads")
         os.makedirs(download_dir, exist_ok=True)
         for kind, it in articles:
             try:
-                cars.extend(_parse_one_article(session, kind, it,
-                                               download_dir, now))
-            except Exception as exc:  # 单篇失败不影响另一篇
+                batch_cars, batch_info = _parse_one_article(
+                    session, kind, it, download_dir, now)
+                cars.extend(batch_cars)
+                if batch_info:
+                    status["batches"].append(batch_info)
+            except Exception as exc:  # 单篇失败不影响其他批次
                 log.error("解析%s文章失败 %s: %s", kind, it["href"], exc)
     except Exception as exc:
         log.error("MIIT 来源失败: %s", exc)
@@ -447,35 +456,43 @@ def fetch(session, data_dir):
 
 
 def _parse_one_article(session, kind, it, download_dir, fetched_at):
+    """解析一篇公告/申报公示文章，返回 (cars, batch_info)。
+
+    batch_info 为顶层 miit_batches 条目（批次号/标题/发布日期/车数/图数）。
+    """
     article_url = urllib.parse.urljoin("https://www.miit.gov.cn", it["href"])
-    body = _fetch_article_body(session, article_url)
-    if not body:
-        raise RuntimeError("正文接口失败")
-    doc_url = _find_attachment(body)
-    if not doc_url:
-        raise RuntimeError("未找到《道路机动车辆生产企业及产品》doc 附件")
-    content = session.get_bytes(doc_url)
-    if not content:
-        raise RuntimeError("附件下载失败")
-    batch = ""
     m = re.search(r"第(\d+)批", it["title"])
-    if m:
-        batch = "第%s批" % m.group(1)
+    batch_num = int(m.group(1)) if m else None
+    batch = "第%s批" % batch_num if batch_num else (kind or "")
+    date = it["date"] or None
+    # 公告发布日期为 YYYY-MM-DD（列表里的日期）
+    published = date
+
     doc_name = "miit_%s.doc" % (batch or kind)
     doc_path = os.path.join(download_dir, doc_name)
-    txt_path = os.path.join(download_dir, doc_name + ".txt")
-    with open(doc_path, "wb") as f:
-        f.write(content)
-    if not _doc_to_text(doc_path, txt_path):
-        raise RuntimeError("doc 转文本失败")
+    # doc 缓存：已下载过的不重复下载（data/downloads/ 在 .gitignore）
+    if not os.path.exists(doc_path):
+        body = _fetch_article_body(session, article_url)
+        if not body:
+            raise RuntimeError("正文接口失败")
+        doc_url = _find_attachment(body)
+        if not doc_url:
+            raise RuntimeError("未找到《道路机动车辆生产企业及产品》doc 附件")
+        content = session.get_bytes(doc_url)
+        if not content:
+            raise RuntimeError("附件下载失败")
+        with open(doc_path, "wb") as f:
+            f.write(content)
+    txt_path = doc_path + ".txt"
+    if not os.path.exists(txt_path):
+        if not _doc_to_text(doc_path, txt_path):
+            raise RuntimeError("doc 转文本失败")
     txt = open(txt_path, encoding="utf-8", errors="replace").read()
-    os.remove(txt_path)
     rows = parse_doc_txt(txt)
-    log.info("MIIT %s %s: 乘用车准入条目 %d 条", kind, batch or "", len(rows))
+    log.info("MIIT %s %s: 乘用车准入条目 %d 条", kind, batch, len(rows))
     cars = []
     for r in rows:
         brand, model = r["brand"], r["model"]
-        date = it["date"] or None
         params = _doc_params_for_row(txt, r, article_url, fetched_at)
         car = {
             "id": car_id(brand, model),
@@ -491,9 +508,19 @@ def _parse_one_article(session, kind, it, download_dir, fetched_at):
                 "company": r["company"],
                 "catalog_no": r["catalog_no"],
             },
+            # 工信部条目信息（任务4）：批次/型号/产品名称/商标/企业。
+            # 公告 doc 无照片（白底图）与尺寸参数——photos/尺寸为 null，见 SOURCES.md。
+            "miit": {
+                "batch": batch_num,
+                "model_code": model,
+                "product_name": r["vehicle_type"],
+                "brand": brand,
+                "company": r["company"],
+                "photo_url": None,
+            },
             "timeline": [{
                 "type": "miit",
-                "date": date,
+                "date": published,
                 "date_text": "《道路机动车辆生产企业及产品》%s%s · %s" % (
                     batch, kind, r["vehicle_type"]),
                 "confirmed": True,
@@ -513,4 +540,13 @@ def _parse_one_article(session, kind, it, download_dir, fetched_at):
         if params:
             car["params"] = params
         cars.append(car)
-    return cars
+    batch_info = {
+        "batch": batch_num,
+        "title": it["title"],
+        "published_at": published,
+        "source_url": article_url,
+        "fetched_at": fetched_at,
+        "count": len(cars),
+        "with_photo": 0,  # 公告 doc 无照片；照片来源未找到（见 SOURCES.md）
+    }
+    return cars, batch_info

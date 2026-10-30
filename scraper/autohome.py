@@ -69,7 +69,8 @@ _EVENT_ALTERNATION = [
     (r"开启盲订|正式开启盲订|盲订", "presale"),
     # 裸"预售"也算 presale（如"预售27.58万起"=预售已开启）；"预售价"是价格说法不算
     (r"预售(?!价)", "presale"),
-    (r"上市发布会|发布会", "launch_event"),
+    (r"上市发布会|技术发布会|发布会", "launch_event"),
+    (r"技术日|科技日|技术品鉴", "launch_event"),
     # "上市权益价/上市一口价" 是价格说法，不是上市事件
     (r"正式上市|上市(?!权益价|一口价|价)", "listed"),
     (r"价格公布|售价公布|国内售价|新增[^ ，,：:]{0,10}车型", "listed"),
@@ -84,9 +85,35 @@ _EVENT_ALTERNATION = [
 _RE_EVENT_WITH_DATE = re.compile(
     r"(将于|有望于|有望)((?:20\d{2}年)?\d{1,2}月(?:\d{1,2}日|底)?)??"
     r"(官图发布|官方图片发布|官图|开启预售|启动预售|预售开启|开启预订|开启预定"
-    r"|预订开启|预定开启|开启盲订|正式开启盲订|盲订|预售(?!价)|上市发布会|发布会"
+    r"|预订开启|预定开启|开启盲订|正式开启盲订|盲订|预售(?!价)|上市发布会"
+    r"|技术发布会|发布会|技术日|科技日|技术品鉴"
     r"|正式上市|上市(?!权益价|一口价|价)|价格公布|售价公布|国内售价|开启交付"
     r"|开始交付|开售|全球首发|首发|亮相|发布|将推出|一文看懂|抢先看|预热)")
+
+
+def _event_kind(title, etype):
+    """宣发节点细分（任务4）：presale_event / tech_event / launch_event_conf。
+
+    依据新闻标题关键词（对完整标题匹配，见 SCHEMA.md）：
+    - presale（预售/预订/盲订/预售发布会）→ presale_event；
+    - listed（上市）→ launch_event_conf；
+    - launch_event 且含"技术发布会/技术日/科技日/技术品鉴" → tech_event，
+      含"上市发布会" → launch_event_conf，含"预售发布会" → presale_event；
+    - 其余（如纯"发布/亮相/首发"）→ null（不属于三类）。
+    """
+    t = title or ""
+    if etype == "presale":
+        return "presale_event"
+    if etype == "listed":
+        return "launch_event_conf"
+    if etype == "launch_event":
+        if re.search(r"技术发布会|技术日|科技日|技术品鉴", t):
+            return "tech_event"
+        if re.search(r"上市发布会", t):
+            return "launch_event_conf"
+        if re.search(r"预售发布会", t):
+            return "presale_event"
+    return None
 _RE_EVENT_ANY = re.compile(
     "|".join("(?:%s)" % pat for pat, _ in _EVENT_ALTERNATION))
 _RE_DATE = re.compile(r"(20\d{2})?年?(\d{1,2})月(\d{1,2})日")
@@ -302,7 +329,8 @@ def parse_title(title, month_text):
     for nd in nodes:
         events.append({k: nd[k] for k in
                        ("type", "date", "confirmed", "date_text",
-                        "future_text")})
+                        "future_text")}
+                      | {"kind": _event_kind(t, nd["type"])})
     return {
         "brand": brand, "model": model, "name_region": name_region,
         "events": events, "highlights": highlights[:8], "price": price,
@@ -474,12 +502,16 @@ def _build_car(parsed, ent, fetched_at):
             "source_url": article_url,
             "fetched_at": fetched_at,
             "note": note,
+            # 节点细分（任务4）：presale_event/tech_event/launch_event_conf
+            "event_kind": nd.get("kind"),
+            # 新闻标题原文（出处为真实文章链接 article_url）
+            "title": ent["title"],
         })
-    # 去重：同一类型同日期只留一条（先按事件在标题中的出现顺序保留）
+    # 去重：同一类型同日期同细分只留一条（先按事件在标题中的出现顺序保留）
     seen = set()
     unique_timeline = []
     for e in timeline:
-        k = (e["type"], e["date"])
+        k = (e["type"], e["date"], e.get("event_kind"))
         if k not in seen:
             seen.add(k)
             unique_timeline.append(e)

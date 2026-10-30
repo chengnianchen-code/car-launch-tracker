@@ -32,9 +32,10 @@
   排量/电动机/储能装置/峰值功率"均为 0 次命中；正文只有产品准入表
   （企业名称/目录序号/商标/产品名称/产品型号）与变更扩展清单。
   因此工信部条目目前能解析的 params 只有：
-  - `energy_type`/`energy_detail`：由**产品名称**推断（"纯电动/插电式/增程/燃料电池"→nev，
-    "混合动力"→ice+hev）；产品名称不含能源类型词（如普通"多用途乘用车"）时
-    公告 doc 没有燃料种类信息，`energy_type` 留空（不编造）。
+  - `energy_type`/`energy_detail`：由**产品名称**推断能源三分类
+    （"纯电动/燃料电池"→bev、"插电式/增程"→hybrid、"混合动力"→ice+hev）；
+    产品名称不含能源类型词（如普通"多用途乘用车"）时公告 doc 没有燃料种类信息，
+    `energy_type` 留空（不编造）。
   - 其余参数字段一律省略（App 显示"—"）。
 - 申报公示 doc（《…拟发布内容的公示》）版式里才有 外形尺寸/轴距/燃料种类/发动机排量功率/
   电动机峰值功率/储能装置 等明细。解析器 `miit.extract_doc_params` 已按该版式编写
@@ -68,6 +69,9 @@
 - 标题本身携带全部关键信息，例如：
   `魏牌高山8 HEV将于10月26日上市 预售27.58万起 2.0T+双电机混动`
   从中解析：品牌+车型名、上市/预售日期、价格、续航等亮点、原文链接。
+- 时间线节点带 `event_kind`（发布会三类：预售/技术/上市，映射见 SCHEMA.md）
+  与 `title`（新闻标题原文）；`source_url` 用文章链接（日历页自带，
+  无需逐篇抓文章页）。
 - 图片使用 `*.autoimg.cn` 原始 URL。**已实测无 Referer 防盗链**（curl 不带 Referer
   直接 200），手机 App 可直接加载，无需下载到 data/images/。
   `data-src` 里的 200x0 缩略图会替换为 640x0 大图。
@@ -121,9 +125,25 @@
   titleid 随车系动力类型变化（燃油车系没有 [电动机] 组）。
 
 **字段与换算**
-- `energy_type` 由"能源类型"原文推导：纯电动→nev/bev、插电式混合动力→nev/phev、
-  增程式→nev/reev、燃料电池→nev/fcev、油电混合→ice/hev、汽油/柴油→ice；
-  原文记入 `energy_detail`。
+- `energy_type` 由"能源类型"原文推导**能源三分类**（schema v3）：
+  纯电动/换电→bev（sub_type 不写）、燃料电池→bev/fcev、
+  插电式混合动力→hybrid/phev、增程式→hybrid/erev、
+  油电混合→ice/hev、汽油/柴油（含轻混）→ice；原文记入 `energy_detail`。
+  旧数据里的 `nev` 每次运行时按 sub_type/energy_detail 自动迁移（见 SCHEMA.md）。
+
+**官网链接（official_url）调查记录（2026-10-31）**
+
+- 计划为每辆车补 `params.official_url`（车型页优先、退品牌官网），但实测
+  汽车之家当前可访问的数据里**没有官方网址字段**：
+  - 参数接口 getParamConf 的返回（titlelist/datalist/bread）只有 autohome
+    内部的 baikeurl 等链接，无官网字段；
+  - 车系 SPA 页（www.autohome.com.cn/config/series/{id}.html）与经典参数页
+    （car.autohome.com.cn/config/series/{id}.html）HTML 中无任何外部官网链接
+    （唯一"官网"字样是 autohome 自己的 meta description）；
+  - 品牌页 car.autohome.com.cn/brand/{id}/、www.autohome.com.cn/brand/{id}/
+    均 404；品牌主页 www.autohome.com.cn/{id}/ 也无官网链接。
+- 因此按 schema 约定"都没有就省略"：目前所有车省略 `official_url`，
+  统计为 0 车型页 / 0 品牌官网。将来若找到带官网字段的来源再补。
 - 尺寸：优先 [车身] 长度/宽度/高度/轴距(mm)，缺省回退"长*宽*高(mm)"拆分；
   排量 [发动机] 排量(L)、发动机功率 [发动机] 最大功率(kW)、电机 [电动机] 电动机总功率(kW)、
   电池 [电池/充电] 电池能量(kWh)、续航 CLTC纯电续航里程(km)、价格 厂商指导价(元)原文。

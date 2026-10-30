@@ -4,7 +4,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from autohome import parse_title
+from autohome import _build_car, parse_title
 
 
 class TestParseTitle(unittest.TestCase):
@@ -95,6 +95,63 @@ class TestParseTitle(unittest.TestCase):
                         "2026年09月")
         self.assertNotIn("已开启预订", p["highlights"])
         self.assertNotIn("综合续航1199km", p["highlights"])  # 与"续航"亮点重复
+
+
+class TestEventKind(unittest.TestCase):
+    """任务4：timeline 节点细分 presale_event / tech_event / launch_event_conf。"""
+
+    MONTH = "2026年10月"
+
+    def _kinds(self, title, month=None):
+        p = parse_title(title, month or self.MONTH)
+        return [(e["type"], e.get("kind")) for e in p["events"]]
+
+    def test_presale_and_listed(self):
+        self.assertEqual(
+            self._kinds("魏牌高山8 HEV将于10月26日上市 预售27.58万起 2.0T+双电机混动"),
+            [("listed", "launch_event_conf"), ("presale", "presale_event")])
+
+    def test_tech_event(self):
+        self.assertEqual(
+            self._kinds("小米SU9技术发布会将于11月5日举行 搭载智驾新方案", "2026年11月"),
+            [("launch_event", "tech_event")])
+        self.assertEqual(
+            self._kinds("吉利银河星舰9科技日将于11月20日开幕", "2026年11月"),
+            [("launch_event", "tech_event")])
+
+    def test_launch_conf(self):
+        self.assertEqual(
+            self._kinds("吉利银河TT将于11月15日上市发布会", "2026年11月"),
+            [("launch_event", "launch_event_conf")])
+
+    def test_plain_fabu_is_none(self):
+        self.assertEqual(
+            self._kinds("奇瑞风云A9将于11月20日正式发布", "2026年11月"),
+            [("launch_event", None)])
+
+    def test_presale_conf_part(self):
+        """标题含"预售发布会"：presale 节点与"发布会"节点都记 presale_event。"""
+        self.assertEqual(
+            self._kinds("比亚迪海豹06预售发布会将于11月8日举行", "2026年11月"),
+            [("presale", "presale_event"), ("launch_event", "presale_event")])
+
+
+class TestBuildCarFields(unittest.TestCase):
+    """_build_car：节点带 event_kind + title（新闻标题原文）+ source_url。"""
+
+    def test_event_kind_title_source_url(self):
+        ent = {"title": "魏牌高山8 HEV将于10月26日上市 预售27.58万起",
+               "href": "https://www.autohome.com.cn/news/1.html",
+               "img": "", "series": ""}
+        p = parse_title(ent["title"], "2026年10月")
+        car = _build_car(p, ent, "2026-10-31T10:00:00+08:00")
+        kinds = {e["type"]: e.get("event_kind") for e in car["timeline"]}
+        self.assertEqual(kinds, {"listed": "launch_event_conf",
+                                 "presale": "presale_event"})
+        for e in car["timeline"]:
+            self.assertEqual(e["title"], ent["title"])
+            self.assertEqual(e["source_url"], ent["href"])
+            self.assertEqual(e["fetched_at"], "2026-10-31T10:00:00+08:00")
 
 
 if __name__ == "__main__":

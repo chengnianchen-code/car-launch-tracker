@@ -13,13 +13,14 @@ import autohome
 import autohome_params
 import autohome_upcoming
 import miit
+import normalize
 from http_util import PoliteSession
 from normalize import merge_cars
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "data")
 LOG_DIR = os.path.join(DATA_DIR, "logs")
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def setup_logging():
@@ -51,25 +52,114 @@ def load_old_params():
         return {}
 
 
-def print_stats(log, stats):
-    """打印参数覆盖率统计（并写入 data/logs/）。"""
+def compute_task4_stats(merged, miit_batches):
+    """任务4 统计（A 能源三分类 / B 官网链接 / C 工信部批次 / D 发布会细分 /
+    E 月份修正）。"""
+    total = len(merged)
+
+    # A：能源三分类
+    energy = {"bev": 0, "hybrid": 0, "ice": 0, "null": 0}
+    for c in merged:
+        et = ((c.get("params") or {}).get("energy_type") or {}).get("value")
+        energy[et if et in energy else "null"] += 1
+
+    # B：官网链接（已上市车；目前各来源都抓不到官方网址，见 SOURCES.md）
+    official = {"model": 0, "brand": 0, "none": 0}
+    for c in merged:
+        if c.get("stage") not in ("listed", "on_sale"):
+            continue
+        rec = (c.get("params") or {}).get("official_url") or {}
+        if rec.get("value"):
+            official[rec["kind"] if rec.get("kind") in ("model", "brand")
+                     else "model"] += 1
+        else:
+            official["none"] += 1
+
+    # C：工信部批次
+    miit_cars = [c for c in merged if c.get("miit")]
+    miit_stats = {
+        "batches": [b.get("batch") for b in miit_batches if b.get("batch")],
+        "per_batch": {b.get("batch"): b.get("count", 0) for b in miit_batches},
+        "miit_cars": len(miit_cars),
+        "with_photo": sum(1 for c in miit_cars
+                          if (c.get("miit") or {}).get("photo_url")),
+        "with_dims": sum(1 for c in miit_cars
+                         if (c.get("params") or {}).get("length_mm")),
+        "with_energy": sum(1 for c in miit_cars
+                           if (c.get("params") or {}).get("energy_type")),
+    }
+
+    # D：发布会细分（待发布车 timeline 节点级统计 + 三类全无覆盖）
+    kinds = {"presale_event": 0, "tech_event": 0, "launch_event_conf": 0}
+    pending = [c for c in merged if c.get("stage") in
+               ("official_images", "teaser", "launch_event", "presale")]
+    pending_with_kind = set()
+    for c in pending:
+        has_kind = False
+        for e in c.get("timeline") or []:
+            k = e.get("event_kind")
+            if k in kinds:
+                kinds[k] += 1
+                has_kind = True
+        if has_kind:
+            pending_with_kind.add(c.get("id"))
+    d_stats = dict(kinds)
+    d_stats["pending_cars"] = len(pending)
+    d_stats["pending_without_any_kind"] = len(pending) - len(pending_with_kind)
+
+    # E：月份已过修正（date=null 且月份已过去的节点不再算未来）
+    month_fixed = 0
+    for c in merged:
+        for e in c.get("timeline") or []:
+            if e.get("date") is None and normalize.month_of_text_passed(
+                    e.get("date_text"), datetime.date.today()):
+                if "将于" in (e.get("date_text") or ""):
+                    month_fixed += 1
+    return {
+        "total": total,
+        "energy_type": energy,
+        "official_url": official,
+        "miit": miit_stats,
+        "event_kind": d_stats,
+        "month_rule_fixed_nodes": month_fixed,
+    }
+
+
+def print_stats(log, stats, task4):
+    """打印参数覆盖率统计 + 任务4 统计（并写入 data/logs/）。"""
     total = stats["total"]
     log.info("=== 参数覆盖率统计 ===")
     lines = [
         "总车数: %d（其中 %d 辆有 params）" % (total, stats["with_params"]),
         "各 stage 车数: %s" % json.dumps(stats["stages"], ensure_ascii=False,
                                         sort_keys=True),
-        "energy_type 有值: %d（nev %d / ice %d%s）" % (
-            stats["energy_type"]["nev"] + stats["energy_type"]["ice"],
-            stats["energy_type"]["nev"], stats["energy_type"]["ice"],
-            "，未知值 %d" % stats["energy_type"]["unknown"]
-            if stats["energy_type"]["unknown"] else ""),
+        "能源三分类: bev %d / hybrid %d / ice %d / null(待确认) %d" % (
+            task4["energy_type"]["bev"], task4["energy_type"]["hybrid"],
+            task4["energy_type"]["ice"], task4["energy_type"]["null"]),
     ]
     field_lines = ["参数字段覆盖率:"]
     for field, n in stats["fields"].items():
         pct = ("%.1f%%" % (100.0 * n / total)) if total else "0%"
         field_lines.append("  %s: %d (%s)" % (field, n, pct))
     lines.append("\n".join(field_lines))
+    log.info("=== 任务4 统计 ===")
+    lines.append("官网链接（已上市车）: 车型页 %d / 品牌官网 %d / 都没有 %d" % (
+        task4["official_url"]["model"], task4["official_url"]["brand"],
+        task4["official_url"]["none"]))
+    lines.append("工信部批次: %s（共 %d 辆条目，白底图 %d，有尺寸 %d，"
+                 "有能源类型 %d）" % (
+        task4["miit"]["batches"], task4["miit"]["miit_cars"],
+        task4["miit"]["with_photo"], task4["miit"]["with_dims"],
+        task4["miit"]["with_energy"]))
+    lines.append("发布会细分（待发布车节点数）: 预售 %d / 技术 %d / 上市 %d；"
+                 "待发布车 %d 辆，其中三类全无 %d 辆" % (
+        task4["event_kind"]["presale_event"],
+        task4["event_kind"]["tech_event"],
+        task4["event_kind"]["launch_event_conf"],
+        task4["event_kind"]["pending_cars"],
+        task4["event_kind"]["pending_without_any_kind"]))
+    lines.append("月份已过阶段修正: %d 个 date=null 节点不再算未来" % (
+        task4["month_rule_fixed_nodes"]))
     for line in lines:
         print(line)
         log.info(line)
@@ -79,8 +169,9 @@ def print_stats(log, stats):
     with open(stats_path, "w", encoding="utf-8") as f:
         json.dump({"generated_at": datetime.datetime.now().astimezone()
                    .isoformat(timespec="seconds"),
-                   "stats": stats}, f, ensure_ascii=False, indent=2)
-    log.info("参数统计已写入 %s", stats_path)
+                   "stats": stats, "task4": task4},
+                  f, ensure_ascii=False, indent=2)
+    log.info("统计已写入 %s", stats_path)
 
 
 def main():
@@ -91,6 +182,7 @@ def main():
     sources = [miit, autohome, autohome_upcoming]
     statuses = []
     all_cars = []
+    miit_batches = []
     for mod in sources:
         try:
             cars, status = mod.fetch(session, DATA_DIR)
@@ -105,6 +197,8 @@ def main():
             cars = []
         statuses.append(status)
         all_cars.extend(cars)
+        if mod is miit:
+            miit_batches = status.get("batches") or []
         line = "%s (%s): %s 条%s" % (
             status["name"], status["id"], status["count"],
             "" if status["ok"] else "  [失败: %s]" % status["error"])
@@ -116,8 +210,10 @@ def main():
     merged = merge_cars(all_cars)
     log.info("合并后共 %d 条车型记录", len(merged))
 
-    # 车辆基本参数：读取上一次的 params 做合并，再抓汽车之家参数配置
-    old_params = load_old_params()
+    # 车辆基本参数：读取上一次的 params 做合并（旧 schema v2 的
+    # energy_type "nev" 先迁移为三分类），再抓汽车之家参数配置
+    old_params = {cid: autohome_params.normalize_energy_v3(p)
+                  for cid, p in load_old_params().items()}
     try:
         params_status, stats = autohome_params.enrich(
             session, DATA_DIR, merged, old_params)
@@ -136,7 +232,11 @@ def main():
         "" if params_status["ok"] else "  [失败: %s]" % params_status["error"])
     print(line)
     log.info(line)
-    print_stats(log, stats)
+    # 能源三分类最后统一规范（去掉 bev 上冗余的 sub_type=bev 等）
+    for c in merged:
+        if c.get("params"):
+            c["params"] = autohome_params.normalize_energy_v3(c["params"])
+    print_stats(log, stats, compute_task4_stats(merged, miit_batches))
 
     output = {
         "schema_version": SCHEMA_VERSION,
@@ -145,6 +245,8 @@ def main():
         "sources": statuses,
         "cars": merged,
     }
+    if miit_batches:
+        output["miit_batches"] = miit_batches
     os.makedirs(DATA_DIR, exist_ok=True)
     out_path = os.path.join(DATA_DIR, "cars.json")
     with open(out_path, "w", encoding="utf-8") as f:
