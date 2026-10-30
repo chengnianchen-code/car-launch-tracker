@@ -1,0 +1,10 @@
+.probe/
+.task*.md
+.claude-task*.log
+.run_claude.sh
+.venv/
+__pycache__/
+*.pyc
+data/logs/
+data/downloads/
+data/images/
