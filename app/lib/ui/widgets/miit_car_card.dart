@@ -5,6 +5,7 @@ import '../theme.dart';
 import 'car_image.dart';
 import 'pressable_scale.dart';
 import 'tags.dart';
+import '../motion/focal_rect.dart';
 
 /// 工信部批次内车辆卡片：白底图位（photo_url 为 null 用占位图）→
 /// 名称（品牌 + 产品名称）→ 型号 + 生产企业 + 能源标识 →
@@ -86,11 +87,10 @@ class MiitCarCard extends StatelessWidget {
                 // 白底图位：photo_url 为 null 用占位图（BoxFit.contain + 浅色底）
                 AspectRatio(
                   aspectRatio: 16 / 9,
-                  child: RepaintBoundary(
-                    child: Builder(
-                      builder: (context) {
-                        return CarImage(car: car, url: miit?.photoUrl);
-                      },
+                  child: MotionOrigin(
+                    borderRadius: 20,
+                    child: RepaintBoundary(
+                      child: CarImage(car: car, url: miit?.photoUrl),
                     ),
                   ),
                 ),

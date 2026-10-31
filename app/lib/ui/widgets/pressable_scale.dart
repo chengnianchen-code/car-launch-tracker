@@ -38,7 +38,7 @@ class _PressableScaleState extends State<PressableScale> {
   Widget build(BuildContext context) {
     return Listener(
       onPointerDown: (_) {
-        FocalRectTracker.record(focalRectOf(context));
+        FocalRectTracker.recordFrom(context);
         _setPressed(true);
       },
       onPointerUp: (_) => _setPressed(false),

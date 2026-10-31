@@ -9,6 +9,7 @@ import '../theme.dart';
 import 'car_image.dart';
 import 'pressable_scale.dart';
 import 'tags.dart';
+import '../motion/focal_rect.dart';
 
 /// 分类列表页的展开车型卡片（不层叠、完全展开），按分类展示：
 /// - 待发布：车图 → 车名 + 能源徽标 → 参数精简行 → 发布会三类事件
@@ -40,7 +41,10 @@ class CarListCard extends StatelessWidget {
               children: [
                 AspectRatio(
                   aspectRatio: 16 / 9,
-                  child: RepaintBoundary(child: CarImage(car: car)),
+                  child: MotionOrigin(
+                    borderRadius: 20,
+                    child: RepaintBoundary(child: CarImage(car: car)),
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),

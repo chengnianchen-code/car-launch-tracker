@@ -288,6 +288,41 @@ void main() {
       }
       await capture('miit_batch_photos.png');
 
+      // 4b. 工信部照片铺满：详情头图同样 cover，不留黑白边。
+      await tester.pumpWidget(
+        app(DetailScreen(car: photoCars.first, miitBatches: parsed.miitBatches)),
+      );
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 6; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        await tester.pump();
+      }
+      final miitImgs = tester
+          .widgetList<Image>(find.byType(Image))
+          .where((image) =>
+              image.image is AssetImage &&
+              (image.image as AssetImage).assetName.startsWith(_miitAsset));
+      expect(miitImgs, isNotEmpty);
+      expect(miitImgs.every((i) => i.fit == BoxFit.cover), isTrue,
+          reason: '工信部照片必须 cover 铺满');
+      await capture('miit_detail_header.png');
+
+      // 4c. 其他批次没有照片：整块占位，不是黑框。
+      final otherBatch = parsed.miitBatches.firstWhere((b) => b.batch != 411);
+      await tester.pumpWidget(
+        app(MiitBatchScreen(
+            batch: otherBatch, miitBatches: parsed.miitBatches)),
+      );
+      for (
+        var i = 0;
+        i < 100 && find.byType(MiitCarCard).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pumpAndSettle();
+      await capture('miit_no_photo.png');
+
       // 5. 车系库透明 PNG 来源详情。
       final libraryCar = parsed.cars.firstWhere(
         (c) =>

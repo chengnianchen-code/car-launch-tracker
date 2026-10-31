@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'dart:io';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
@@ -163,7 +164,24 @@ class CarRepository {
     return File('${dir.path}/images/${sha1.convert(utf8.encode(url))}');
   }
 
-  Future<Uint8List?> loadImageBytes(String url) async {
+  /// 已读到内存的图片字节（同一个 Uint8List 实例 → Image.memory 命中图片缓存，
+  /// 转场到详情页时头图同步出现，不会先空一帧再「跳」出来）。
+  final Map<String, Uint8List> _bytesCache = {};
+  final Map<String, Future<Uint8List?>> _bytesFutures = {};
+
+  Uint8List? cachedImageBytes(String url) => _bytesCache[url];
+
+  Future<Uint8List?> loadImageBytes(String url) {
+    final hit = _bytesCache[url];
+    if (hit != null) return SynchronousFuture<Uint8List?>(hit);
+    return _bytesFutures[url] ??= _loadImageBytes(url).then((b) {
+      _bytesFutures.remove(url);
+      if (b != null) _bytesCache[url] = b;
+      return b;
+    });
+  }
+
+  Future<Uint8List?> _loadImageBytes(String url) async {
     try {
       final file = await imageCacheFile(url);
       if (file.existsSync()) return file.readAsBytesSync();

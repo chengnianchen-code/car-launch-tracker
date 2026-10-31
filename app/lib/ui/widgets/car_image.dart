@@ -10,8 +10,8 @@ import '../theme.dart';
 /// 车图：有图加载图（local_image 优先于 image_url），
 /// 失败或无图时显示优雅占位（品牌名首字 + 渐变）。
 ///
-/// 统一使用深色底与 contain：完整展示车身，深色底承接原图画布与空余区域，
-/// 避免浅色底形成明显侧条。圆角由调用方负责。
+/// 普通车图用深色底 + contain 完整展示车身；工信部申报照片（images/miit/）
+/// 一律 cover 铺满图位、略偏上对齐，不留黑边白边。圆角由调用方负责。
 class CarImage extends StatelessWidget {
   const CarImage({
     super.key,
@@ -20,9 +20,14 @@ class CarImage extends StatelessWidget {
     this.fit = BoxFit.contain,
     this.width,
     this.height,
+    this.alignment = Alignment.center,
   });
 
+  /// 工信部申报照片的对齐：略偏上，保住车顶，裁掉多余的地面。
+  static const miitAlignment = Alignment(0, -0.15);
+
   final Car car;
+  final Alignment alignment;
 
   /// 指定图片地址（如工信部 miit.photo_url）；null 时用 car 自身的图。
   final String? url;
@@ -41,28 +46,50 @@ class CarImage extends StatelessWidget {
       if (base != null) u = CarRepository.resolveRelativeUrl(base, u);
     }
     if (u == null || u.isEmpty) {
-      return CarImagePlaceholder(car: car, width: width, height: height);
+      return CarImagePlaceholder(car: car, width: this.width, height: this.height);
     }
     final resolvedUrl = u;
     final miitPath = original?.startsWith('images/miit/') == true ? original : null;
     final assetPath = miitPath == null ? null : 'assets/miit/${miitPath.split('/').last}';
+    final isMiit = miitPath != null || resolvedUrl.contains('/images/miit/');
+    final fit = isMiit ? BoxFit.cover : this.fit;
+    final alignment = isMiit ? miitAlignment : this.alignment;
+    final width = this.width ?? (isMiit ? double.infinity : null);
+    final height = this.height ?? (isMiit ? double.infinity : null);
     Widget networkImage() => Image(
       image: scope.imageProviderFactory(resolvedUrl),
-      fit: fit, width: width, height: height, gaplessPlayback: true,
+      fit: fit, alignment: alignment, width: width, height: height, gaplessPlayback: true,
       errorBuilder: (_, _, _) => CarImagePlaceholder(car: car, width: width, height: height),
     );
     if (assetPath != null) {
       return Container(
         width: width, height: height, color: AppTheme.imageBg,
         child: Image.asset(
-          assetPath, fit: fit, width: width, height: height, gaplessPlayback: true,
+          assetPath, fit: fit, alignment: alignment, width: width, height: height, gaplessPlayback: true,
           errorBuilder: (_, _, _) => networkImage(),
         ),
       );
     }
     final relative = original?.startsWith('images/') ?? false;
     if (relative && scope.repository.imageBaseUrl != null) {
-      return Container(width: width, height: height, color: AppTheme.imageBg, child: FutureBuilder<Uint8List?>(future: scope.repository.loadImageBytes(resolvedUrl), builder: (context, snap) => snap.data != null ? Image.memory(snap.data!, fit: fit, width: width, height: height, gaplessPlayback: true) : snap.connectionState == ConnectionState.done ? CarImagePlaceholder(car: car, width: width, height: height) : networkImage()));
+      final repo = scope.repository;
+      Widget memory(Uint8List bytes) => Image.memory(bytes,
+          fit: fit, alignment: alignment, width: width, height: height, gaplessPlayback: true);
+      final cached = repo.cachedImageBytes(resolvedUrl);
+      if (cached != null) {
+        return Container(width: width, height: height, color: AppTheme.imageBg, child: memory(cached));
+      }
+      return Container(
+        width: width, height: height, color: AppTheme.imageBg,
+        child: FutureBuilder<Uint8List?>(
+          future: repo.loadImageBytes(resolvedUrl),
+          builder: (context, snap) => snap.data != null
+              ? memory(snap.data!)
+              : snap.connectionState == ConnectionState.done
+                  ? CarImagePlaceholder(car: car, width: width, height: height)
+                  : networkImage(),
+        ),
+      );
     }
     return Container(width: width, height: height, color: AppTheme.imageBg, child: networkImage());
   }
@@ -76,9 +103,14 @@ class CarImagePlaceholder extends StatelessWidget {
     required this.car,
     this.width,
     this.height,
+    this.alignment = Alignment.center,
   });
 
+  /// 工信部申报照片的对齐：略偏上，保住车顶，裁掉多余的地面。
+  static const miitAlignment = Alignment(0, -0.15);
+
   final Car car;
+  final Alignment alignment;
   final double? width;
   final double? height;
 

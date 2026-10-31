@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/car.dart';
@@ -48,7 +49,7 @@ class LaunchCalendarCard extends StatefulWidget {
   final List<Car> dayCars;
 
   final ValueChanged<DateTime> onSelectDate;
-  final void Function(DateTime date, Rect rect)? onTapEventDate;
+  final void Function(DateTime date, FocalOrigin origin)? onTapEventDate;
   final ValueChanged<Car> onTapCar;
   final Future<void> Function(Car car, Rect? rect)? onTapCarAt;
 
@@ -65,10 +66,30 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
   /// 本次切月方向（-1 上月 / +1 下月），决定滑动进入方向。
   int _slideDir = 1;
 
-  Rect? _rectForKey(GlobalKey key) {
+  /// 日期格的起点：位置 + 一张合成快照（iOS 打开 App 那样整格放大，不拆成多个元素）。
+  FocalOrigin? _dayOrigin(GlobalKey key) {
     final context = key.currentContext;
-    return context == null ? null : focalRectOf(context);
+    if (context == null) return null;
+    final rect = focalRectOf(context);
+    if (rect == null) return null;
+    Widget? preview;
+    final boundary =
+        context.findAncestorRenderObjectOfType<RenderRepaintBoundary>();
+    if (boundary != null && !boundary.debugNeedsPaint) {
+      try {
+        final image = boundary.toImageSync(
+            pixelRatio: MediaQuery.devicePixelRatioOf(context));
+        preview = ColoredBox(
+          color: AppTheme.surface,
+          child: RawImage(image: image, fit: BoxFit.contain),
+        );
+      } catch (_) {}
+    }
+    return FocalOrigin(
+        rect: rect, preview: preview, context: context, radius: 14);
   }
+
+
 
   Future<void> _tapDayCar(Car car, int index) async {
     final callback = widget.onTapCarAt;
@@ -76,7 +97,7 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
       widget.onTapCar(car);
       return;
     }
-    await callback(car, _rectForKey(_thumbKeys[index]));
+    await callback(car, null); // 起点由 PressableScale 记录的车图 MotionOrigin 决定
   }
 
   @override
@@ -192,25 +213,33 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
                 Expanded(
                   child: day == null
                       ? const SizedBox(height: 44)
-                      : _DayCell(
-                          key: _dayCellKeys.putIfAbsent(
-                            formatDate(day)!,
-                            GlobalKey.new,
-                          ),
-                          date: day,
-                          hasEvent: widget.eventDates.contains(formatDate(day)),
-                          isPending: widget.pendingDates.contains(
-                            formatDate(day),
-                          ),
-                          isToday: _sameDay(day, widget.today),
-                          isSelected: _sameDay(day, widget.selectedDate),
-                          onTap: () {
-                            widget.onSelectDate(day);
-                            final rect = _rectForKey(_dayCellKeys[formatDate(day)!]!);
-                            if (widget.eventDates.contains(formatDate(day)) && rect != null) {
-                              widget.onTapEventDate?.call(day, rect);
-                            }
-                          },
+                      : KeyedSubtree(
+                          key: ValueKey('calendar-day-${formatDate(day)}'),
+                          child: RepaintBoundary(child: _DayCell(
+                            key: _dayCellKeys.putIfAbsent(
+                              formatDate(day)!,
+                              GlobalKey.new,
+                            ),
+                            date: day,
+                            hasEvent: widget.eventDates.contains(
+                              formatDate(day),
+                            ),
+                            isPending: widget.pendingDates.contains(
+                              formatDate(day),
+                            ),
+                            isToday: _sameDay(day, widget.today),
+                            isSelected: _sameDay(day, widget.selectedDate),
+                            onTap: () {
+                              widget.onSelectDate(day);
+                              final origin = _dayOrigin(
+                                _dayCellKeys[formatDate(day)!]!,
+                              );
+                              if (widget.eventDates.contains(formatDate(day)) &&
+                                  origin != null) {
+                                widget.onTapEventDate?.call(day, origin);
+                              }
+                            },
+                          )),
                         ),
                 ),
             ],
@@ -260,7 +289,6 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
               thumbKey: _thumbKeys.length > index
                   ? _thumbKeys[index]
                   : _newThumbKey(index),
-              hideThumb: false,
               onTap: widget.onTapCarAt == null
                   ? () => widget.onTapCar(dayCars[index])
                   : null,
@@ -494,14 +522,12 @@ class DayCarTile extends StatelessWidget {
     super.key,
     required this.car,
     required this.thumbKey,
-    this.hideThumb = false,
     this.onTap,
     this.onTapAt,
   });
 
   final Car car;
   final GlobalKey thumbKey;
-  final bool hideThumb;
   final VoidCallback? onTap;
   final ValueChanged<Rect?>? onTapAt;
 
@@ -518,7 +544,7 @@ class DayCarTile extends StatelessWidget {
     ].join(' · ');
     return PressableScale(
       child: InkWell(
-        onTap: onTapAt == null ? onTap : () => onTapAt!(focalRectOf(context)),
+        onTap: onTapAt == null ? onTap : () => onTapAt!(null),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -527,10 +553,10 @@ class DayCarTile extends StatelessWidget {
               ClipRRect(
                 key: thumbKey,
                 borderRadius: BorderRadius.circular(10),
-                child: Opacity(
-                  key: ValueKey('calendar-thumb-opacity-${car.id}'),
-                  opacity: hideThumb ? 0 : 1,
+                child: MotionOrigin(
+                  borderRadius: 10,
                   child: RepaintBoundary(
+                    key: ValueKey('calendar-thumb-opacity-${car.id}'),
                     child: CarImage(car: car, width: 40, height: 40),
                   ),
                 ),
@@ -569,4 +595,3 @@ class DayCarTile extends StatelessWidget {
     );
   }
 }
-

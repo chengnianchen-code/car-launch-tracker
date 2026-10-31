@@ -194,12 +194,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     today: today,
                     dayCars: dayCars,
                     onSelectDate: (d) => setState(() => _selectedDate = d),
-                    onTapEventDate: (date, rect) {
+                    onTapEventDate: (date, origin) {
                       final matching = carsOnDate(cars, date);
                       if (matching.isEmpty) return;
                       Navigator.of(context).push(ContainerRoute<void>(
                         context: context,
-                        startRect: rect,
+                        origin: origin,
                         builder: (_) => DayListScreen(date: date, cars: matching),
                       ));
                     },
@@ -305,7 +305,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!CarRepository.shouldShowMiitBanner({'miit_pending': pending}) || batch is! num || missing is! num || _closedMiitBatch == batch.toInt()) {
       return const SizedBox.shrink();
     }
-    return Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: Material(color: const Color(0xFF292929), borderRadius: BorderRadius.circular(12), child: Row(children: [Expanded(child: InkWell(borderRadius: BorderRadius.circular(12), onTap: helper is String ? () { final base = AppScope.of(context).repository.imageBaseUrl; if (base != null) { launchUrl(Uri.parse(CarRepository.resolveRelativeUrl(base, helper)), mode: LaunchMode.externalApplication); } } : null, child: Padding(padding: const EdgeInsets.all(12), child: Text('第${batch.toInt()}批工信部公示有 ${missing.toInt()} 款缺照片/参数，点此去补（可选）', style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12))))), IconButton(tooltip: '关闭提示', onPressed: () async { await AppScope.of(context).settings.setClosedMiitBatch(batch.toInt()); if (mounted) setState(() => _closedMiitBatch = batch.toInt()); }, icon: const Icon(Icons.close, size: 18))])));
+    return Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: Material(color: const Color(0xFF292929), borderRadius: BorderRadius.circular(12), child: Row(children: [Expanded(child: InkWell(borderRadius: BorderRadius.circular(12), onTap: helper is String ? () { final base = AppScope.of(context).repository.imageBaseUrl; if (base != null) { launchUrl(Uri.parse(CarRepository.resolveRelativeUrl(base, helper)), mode: LaunchMode.externalApplication); } } : null, child: Padding(padding: const EdgeInsets.all(12), child: Text(miitBannerText(pending!), style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12, height: 1.4))))), IconButton(tooltip: '关闭提示', onPressed: () async { await AppScope.of(context).settings.setClosedMiitBatch(batch.toInt()); if (mounted) setState(() => _closedMiitBatch = batch.toInt()); }, icon: const Icon(Icons.close, size: 18))])));
+  }
+
+  /// 工信部提示条文案：讲清楚有几张照片、为什么缺、补不补都行。
+  static String miitBannerText(Map<String, dynamic> pending) {
+    final batch = (pending['batch'] as num).toInt();
+    final missing = (pending['missing'] as num).toInt();
+    final have = pending['photos_have'];
+    final total = pending['photos_total'];
+    final photos = have is num && total is num
+        ? '工信部照片目前 ${have.toInt()}/${total.toInt()} 款有图（公告文件不带照片）。'
+        : '';
+    return '$photos第$batch批还有 $missing 款缺照片/参数：工信部查询网站要人工拖滑块，'
+        'App 不会自动跳过。想补就点这里按步骤操作（可选，网站可能拦截，缺的先显示占位图）';
   }
 
   static String _truncate(String s, int max) =>
