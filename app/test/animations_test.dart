@@ -189,8 +189,7 @@ void main() {
     expect(find.byType(Hero), findsNothing);
   });
 
-  testWidgets('统一规格驱动容器路由，reduce-motion 使用 150ms 淡入', (tester) async {
-    
+  testWidgets('统一规格驱动对称容器路由，reduce-motion 使用 150ms 淡入', (tester) async {
     late Duration normal;
     await tester.pumpWidget(
       MaterialApp(
@@ -203,7 +202,8 @@ void main() {
               builder: (_) => const SizedBox(),
             );
             expect(route.transitionDuration, MotionSpec.forward);
-            expect(route.reverseTransitionDuration, MotionSpec.backward);
+            expect(route.reverseTransitionDuration, MotionSpec.forward);
+            expect(route.reverseTransitionDuration, route.transitionDuration);
             return const SizedBox();
           },
         ),

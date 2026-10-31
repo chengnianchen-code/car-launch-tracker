@@ -101,8 +101,7 @@ class ContainerRoute<T> extends PageRoute<T> {
           return page!; // 动画结束：就是普通全屏页面，没有任何额外层
         }
         final start = (reversing ? _reverseStart : null) ?? startRectFor(size);
-        // 返回是前进的空间镜像，但时间上同样「快起慢停」：
-        // 用翻转曲线，容器一松手就开始收，最后轻轻落回原车图位置
+        // 前进与返回共用对称曲线，容器从整张起点卡片展开，再完整缩回原位。
         final t = reversing
             ? MotionSpec.containerCurve.flipped.transform(animation.value)
             : MotionSpec.containerCurve.transform(animation.value);

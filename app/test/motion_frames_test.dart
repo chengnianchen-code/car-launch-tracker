@@ -47,7 +47,7 @@ Future<void> _loadFonts() async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('v7 实际容器转场逐帧验收', (tester) async {
+  testWidgets('车型卡片与日历入口的整容器转场逐帧验收', (tester) async {
     await tester.runAsync(() async {
       final screenshots = Platform.environment['RUN_SCREENSHOTS'] == '1';
       if (screenshots) await _loadFonts();
@@ -115,7 +115,7 @@ void main() {
         final image = await boundary.toImage();
         final png = await image.toByteData(format: ui.ImageByteFormat.png);
         image.dispose();
-        final dir = Directory('test/screenshots/v7_frames/$scene')
+        final dir = Directory('test/screenshots/v8_frames/$scene')
           ..createSync(recursive: true);
         File('${dir.path}/${phase}_${ms.toString().padLeft(3, '0')}ms.png')
             .writeAsBytesSync(png!.buffer.asUint8List());
@@ -156,7 +156,7 @@ void main() {
             reason: '$scene 起点 $first vs $origin');
         var prev = first;
         await capture(scene, 'open', 1);
-        for (var ms = 40; ms <= 640; ms += 40) {
+        for (var ms = 40; ms <= 680; ms += 40) {
           await tester.pump(const Duration(milliseconds: 40));
           final r = ContainerRoute.debugRect.value!;
           final (pv, pg) = ContainerRoute.debugOpacity;
@@ -173,7 +173,7 @@ void main() {
         tester.state<NavigatorState>(find.byType(Navigator)).pop();
         await tester.pump();
         prev = ContainerRoute.debugRect.value!;
-        for (var ms = 40; ms <= 560; ms += 40) {
+        for (var ms = 40; ms <= 680; ms += 40) {
           await tester.pump(const Duration(milliseconds: 40));
           final r = ContainerRoute.debugRect.value!;
           final (pv, pg) = ContainerRoute.debugOpacity;
@@ -197,7 +197,7 @@ void main() {
       Rect originOf(Finder card) => tester.getRect(
           find.descendant(of: card, matching: find.byType(MotionOrigin)).first);
 
-      // 1) 列表车卡 → 详情：起点是第二张卡片的车图
+      // 1) 列表车卡 → 详情：起点是第二张完整卡片
       await tester.pumpWidget(app(Builder(
         builder: (context) => Scaffold(
           body: ListView(children: [
