@@ -40,6 +40,18 @@ def model_code_of(page):
     return None
 
 
+def known_code_in(page, cars_path=None):
+    """参数页里没认出「产品型号」标签时，用 cars.json 里已知的工信部型号在页面文字里找（取最长的）。"""
+    try:
+        with open(cars_path or os.path.join(DATA_DIR, "cars.json"), encoding="utf-8") as f:
+            cars = json.load(f).get("cars") or []
+    except (OSError, ValueError):
+        return None
+    text = eidc._text(page).upper()
+    hits = [c for car in cars for c in _codes(car) if len(c) >= 5 and c in text]
+    return max(hits, key=len) if hits else None
+
+
 def gid_of(page):
     m = re.search(r"getPic\?[^\"'<>\s]*gid=([A-Za-z0-9]+)", htmllib.unescape(page or ""))
     return m.group(1) if m else None
@@ -57,7 +69,7 @@ def save_capture(page, img_data_url="", page_url=""):
     """保存一次浏览器提交。返回 (ok, 说明)。"""
     if "访问行为验证" in (page or "") and "外形尺寸" not in (page or ""):
         return False, "提交的是验证页，不是参数页：请先在查询页完成滑块，打开参数页后再点书签。"
-    model = model_code_of(page)
+    model = model_code_of(page) or known_code_in(page)
     params = eidc.parse_detail(page)
     if not model or not params:
         return False, "没在这页里认出产品型号或参数，请确认是 EIDC 车辆参数页。"

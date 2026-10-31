@@ -38,3 +38,12 @@ def test_missing_cars_latest_batch_only():
         {"name": "c", "miit": {"batch": 411, "model_code": "X3"}}]}
     latest, miss = ms.missing_cars(data)
     assert latest == 412 and [m["name"] for m in miss] == ["a"]
+
+
+def test_known_code_fallback(tmp_path):
+    import json
+    p = tmp_path / "cars.json"
+    p.write_text(json.dumps({"cars": [{"miit": {"model_code": "LXA6530"}}]}), encoding="utf-8")
+    page = "<div>车辆型号：LXA6530 外形尺寸 5255×2000×1810</div>"
+    assert mc.model_code_of(page) is None
+    assert mc.known_code_in(page, str(p)) == "LXA6530"
