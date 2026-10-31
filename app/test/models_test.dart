@@ -1,4 +1,4 @@
-// 数据解析（真实快照，schema v4）与阶段/排序/日历逻辑测试。
+// 数据解析（真实快照，schema v5）与阶段/排序/日历逻辑测试。
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -30,21 +30,16 @@ TimelineEvent ev(
   );
 }
 
-Car car(String id, List<TimelineEvent> timeline) => Car(
-      id: id,
-      brand: '测试',
-      model: id,
-      name: id,
-      timeline: timeline,
-    );
+Car car(String id, List<TimelineEvent> timeline) =>
+    Car(id: id, brand: '测试', model: id, name: id, timeline: timeline);
 
 void main() {
   final today = DateTime(2026, 10, 30);
 
-  group('数据解析（真实快照，schema v4）', () {
-    test('快照结构完整、数据量合理（v4：miit_batches + miit 字段）', () async {
+  group('数据解析（真实快照，schema v5）', () {
+    test('快照结构完整、数据量合理（v5：审核与图片来源字段）', () async {
       final data = await loadSnapshot();
-      expect(data.schemaVersion, 4);
+      expect(data.schemaVersion, 5);
       expect(data.generatedAt, isNotNull);
       expect(data.sources.length, greaterThanOrEqualTo(2));
       expect(data.sources.map((s) => s.id), containsAll(['miit', 'autohome']));
@@ -118,9 +113,7 @@ void main() {
 
     test('抽查一台已上市车：有官网链接（official_url, kind=brand）', () async {
       final data = await loadSnapshot();
-      final withUrl = data.cars
-          .where((c) => c.officialUrl != null)
-          .toList();
+      final withUrl = data.cars.where((c) => c.officialUrl != null).toList();
       expect(withUrl, isNotEmpty);
       final c = withUrl.first;
       expect(c.officialUrl, startsWith('http'));
@@ -128,13 +121,16 @@ void main() {
       expect(c.params['official_url']?.source, isNotNull);
     });
 
-    test('抽查一台工信部车：miit 字段 + 批次 + 无图', () async {
+    test('抽查一台工信部车：miit 字段 + 批次 + 图片字段可选', () async {
       final data = await loadSnapshot();
       final miitCars = data.cars.where((c) => c.stage == 'miit').toList();
       expect(miitCars, isNotEmpty);
       final c = miitCars.first;
-      expect(c.imageUrl, isNull);
-      expect(c.images, isEmpty);
+      expect(
+        c.imageUrl,
+        anyOf(isNull, startsWith('http'), startsWith('images/miit/')),
+      );
+      expect(c.images, isA<List<String>>());
       expect(c.specs, isNotNull);
       expect(c.specs!.company, isNotNull);
       // v4：car.miit 申报信息齐全
@@ -144,10 +140,12 @@ void main() {
       expect(c.miit!.productName, isNotEmpty);
       expect(c.miit!.brand, isNotEmpty);
       expect(c.miit!.company, isNotEmpty);
-      expect(c.miit!.photoUrl, anyOf(isNull, startsWith('images/miit/'))); // 公告 doc 无照片（如实留空）
+      expect(c.miit!.photoUrl, anyOf(isNull, startsWith('images/miit/')));
       final miitEvent = c.timeline.firstWhere((t) => t.type == 'miit');
-      expect('${miitEvent.note ?? ''} ${miitEvent.dateText ?? ''}',
-          contains('批'));
+      expect(
+        '${miitEvent.note ?? ''} ${miitEvent.dateText ?? ''}',
+        contains('批'),
+      );
       expect(miitEvent.sourceUrl, isNotEmpty); // 公告原文链接
     });
 
@@ -161,7 +159,8 @@ void main() {
       final kinds = c.launchKindEvents.map((e) => e.eventKind).toSet();
       expect(
         kinds.every(
-            {'presale_event', 'tech_event', 'launch_event_conf'}.contains),
+          {'presale_event', 'tech_event', 'launch_event_conf'}.contains,
+        ),
         isTrue,
       );
       // 排序：预售 → 技术 → 上市
@@ -183,8 +182,10 @@ void main() {
       expect(c.energyType, isNull);
       expect(c.hasDims, isFalse);
       expect(c.miit, isNull);
-      expect(CarsData.fromJson(const {'cars': <Object>[]}).miitBatches,
-          isEmpty);
+      expect(
+        CarsData.fromJson(const {'cars': <Object>[]}).miitBatches,
+        isEmpty,
+      );
     });
 
     test('旧版 nev 能源类型按 sub_type 映射（v2/v3 兼容）', () {
@@ -233,43 +234,28 @@ void main() {
       // 银河TT："2026年09月 · 将于9月上市"，9 月已完全过去
       expect(
         isHappened(
-            ev('listed', dateText: '2026年09月 · 将于9月上市', confirmed: false),
-            oct31),
+          ev('listed', dateText: '2026年09月 · 将于9月上市', confirmed: false),
+          oct31,
+        ),
         isTrue,
       );
       // 同一天：将于10月上市 → 10 月还没完全过去（月末=今天，非"已过去"）
+      expect(isHappened(ev('listed', dateText: '将于10月上市'), oct31), isFalse);
       expect(
-        isHappened(ev('listed', dateText: '将于10月上市'), oct31),
-        isFalse,
-      );
-      expect(
-        isHappened(ev('listed', dateText: '将于10月上市'),
-            DateTime(2026, 11, 1)),
+        isHappened(ev('listed', dateText: '将于10月上市'), DateTime(2026, 11, 1)),
         isTrue,
       );
     });
 
     test('月份已过：年缺失按今天所在年推断；明年/去年补正', () {
       // 今天 2026-10-30："将于3月上市" → 2026-03 已过去
-      expect(
-        isHappened(ev('listed', dateText: '将于3月上市'), today),
-        isTrue,
-      );
+      expect(isHappened(ev('listed', dateText: '将于3月上市'), today), isTrue);
       // "将于明年3月上市" → 2027-03 未到
-      expect(
-        isHappened(ev('listed', dateText: '将于明年3月上市'), today),
-        isFalse,
-      );
+      expect(isHappened(ev('listed', dateText: '将于明年3月上市'), today), isFalse);
       // "将于去年12月上市" → 2025-12 已过去
-      expect(
-        isHappened(ev('listed', dateText: '将于去年12月上市'), today),
-        isTrue,
-      );
+      expect(isHappened(ev('listed', dateText: '将于去年12月上市'), today), isTrue);
       // 解析不出年月的"将于"文本仍是未来
-      expect(
-        isHappened(ev('listed', dateText: '将于近期上市'), today),
-        isFalse,
-      );
+      expect(isHappened(ev('listed', dateText: '将于近期上市'), today), isFalse);
     });
   });
 
@@ -306,10 +292,7 @@ void main() {
 
     test('规则2：全部未发生 → 最早未来节点的前一状态', () {
       // 未来上市 → 预热中
-      expect(
-        computeStage([ev('listed', date: '2026-11-01')], today),
-        'teaser',
-      );
+      expect(computeStage([ev('listed', date: '2026-11-01')], today), 'teaser');
       // 未来预售 → 发布会
       expect(
         computeStage([ev('presale', date: '2026-12-01')], today),
@@ -357,8 +340,7 @@ void main() {
     });
 
     test('只有 date=null 的未来节点 → 返回它', () {
-      final next = computeNextEvent(
-          [ev('listed', dateText: '将于11月上市')], today);
+      final next = computeNextEvent([ev('listed', dateText: '将于11月上市')], today);
       expect(next?.type, 'listed');
       expect(next?.date, isNull);
     });
@@ -390,8 +372,7 @@ void main() {
       );
       // 月份已过的"将于"节点也不是未来节点
       expect(
-        computeNextEvent(
-            [ev('listed', dateText: '2026年09月 · 将于9月上市')], t),
+        computeNextEvent([ev('listed', dateText: '2026年09月 · 将于9月上市')], t),
         isNull,
       );
     });
@@ -402,16 +383,20 @@ void main() {
       final a = car('a', [ev('listed', date: '2026-11-20')]);
       final b = car('b', [ev('listed', date: '2026-11-05')]);
       final c = car('c', [ev('listed', date: '2026-01-01')]); // 纯过去
-      final sorted =
-          sortByRecentActivity([c, a, b].map(_withNextEvent(today)).toList(), today);
+      final sorted = sortByRecentActivity(
+        [c, a, b].map(_withNextEvent(today)).toList(),
+        today,
+      );
       expect(sorted.map((x) => x.id).toList(), ['b', 'a', 'c']);
     });
 
     test('date=null 的未来节点排在日期确定之后', () {
       final a = car('a', [ev('listed', date: '2026-11-05')]);
       final b = car('b', [ev('listed', dateText: '将于12月上市')]);
-      final sorted =
-          sortByRecentActivity([b, a].map(_withNextEvent(today)).toList(), today);
+      final sorted = sortByRecentActivity(
+        [b, a].map(_withNextEvent(today)).toList(),
+        today,
+      );
       expect(sorted.map((x) => x.id).toList(), ['a', 'b']);
     });
 
@@ -419,8 +404,10 @@ void main() {
       final a = car('a', [ev('listed', date: '2026-09-10')]);
       final b = car('b', [ev('listed', date: '2026-10-20')]);
       final c = car('c', [ev('miit', date: '2026-08-01')]);
-      final sorted =
-          sortByRecentActivity([a, b, c].map(_withNextEvent(today)).toList(), today);
+      final sorted = sortByRecentActivity(
+        [a, b, c].map(_withNextEvent(today)).toList(),
+        today,
+      );
       expect(sorted.map((x) => x.id).toList(), ['b', 'a', 'c']);
     });
   });
@@ -456,7 +443,7 @@ void main() {
 /// 仓库合并后 nextEvent 已算好；测试里手动算一遍等价逻辑。
 Car Function(Car) _withNextEvent(DateTime today) {
   return (c) => c.copyWith(
-        nextEvent: computeNextEvent(c.timeline, today),
-        clearNextEvent: computeNextEvent(c.timeline, today) == null,
-      );
+    nextEvent: computeNextEvent(c.timeline, today),
+    clearNextEvent: computeNextEvent(c.timeline, today) == null,
+  );
 }
