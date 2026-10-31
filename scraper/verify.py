@@ -13,7 +13,9 @@ from http_util import PoliteSession
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "data")
 SERIES_RE = re.compile(r"/series/(\d+)")
-TITLE_WORDS = re.compile(r"完成|交付|第\d+台|将于|推出|正式|电池|月初|月底|季度|曝光|发布|等近\d+款|盘点|汇总|抢先看")
+TITLE_WORDS = re.compile(r"完成|交付|第\d+台|将于|推出|正式|电池|月初|月底|季度|曝光|发布|等近\d+款|盘点|汇总|抢先看|实车|车展|代言|就位|\d{1,2}月\d{1,2}日|之路")
+# 一条里写了两个车型（"A/B"、"A和B"）不是单一明确车型。
+MULTI_MODEL = re.compile(r"[^/]+/[^/]+|[A-Za-z0-9\u4e00-\u9fff]+和[A-Za-z0-9\u4e00-\u9fff]+")
 
 
 def parse_next_data(page):
@@ -45,16 +47,28 @@ def _is_explicit(event):
 
 
 def _name_rejected(car):
+    """车型名是不是新闻标题碎片/合集。工信部条目是官方型号（可能一条多个型号），不查。
+
+    版本名（"PHEV""激光雷达版""限量版"等）是合法车型写法，不因长度或空格误杀。
+    """
+    if car.get("miit"):
+        return False
     model = (car.get("model") or "").strip()
-    full = (car.get("name") or "").strip()
-    if len(model) > 12 or TITLE_WORDS.search(model) or TITLE_WORDS.search(full):
+    if not model or len(model) > 24:
         return True
-    # 多段中文短句，常见于品牌+车型字段被新闻标题误切。
-    chunks = [part for part in full.split() if part]
-    return len(chunks) >= 3 and sum(bool(re.search(r"[\u4e00-\u9fff]", p)) for p in chunks) >= 2
+    if TITLE_WORDS.search(model):
+        return True
+    return bool(MULTI_MODEL.fullmatch(model))
+
+
+# 汽车之家车系 state：20=在售，30=停产在售；10=即将销售/未上市，40=停售。
+_ON_SALE_STATES = ("20", "30")
 
 
 def _library_confirmed_listed(car):
+    state = car.get("series_state")
+    if state is not None and str(state).isdigit():
+        return str(state) in _ON_SALE_STATES
     params = car.get("params") or {}
     if any((params.get(k) or {}).get("value") for k in ("price_text", "price")):
         return True
@@ -114,13 +128,16 @@ def _image_for_car(car, session, data_dir, no_net, reasons):
         info = parse_next_data(page or "") if page else None
         if info and str(info.get("id")) == sid:
             cached = {"fetched_at": _now_iso(), "id": sid,
-                      "pngLogo": info.get("pngLogo"), "logo": info.get("logo")}
+                      "pngLogo": info.get("pngLogo"), "logo": info.get("logo"),
+                      "state": info.get("state")}
             os.makedirs(os.path.dirname(cache_path), exist_ok=True)
             with open(cache_path, "w", encoding="utf-8") as f:
                 json.dump(cached, f, ensure_ascii=False, indent=2)
         else:
             reasons.append("汽车之家车系图片获取失败或车系编号不匹配")
     if cached and str(cached.get("id")) == sid:
+        if cached.get("state") is not None:
+            car["series_state"] = cached.get("state")
         image = cached.get("pngLogo") or cached.get("logo")
         if image:
             if image.startswith("//"):
@@ -164,6 +181,9 @@ def verify_all(cars, today=None, session=None, data_dir=None, no_net=False):
         car["next_event"] = ({"type": future[0].get("type"), "date": future[0].get("date"),
                               "confirmed": future[0].get("confirmed", True)} if future else None)
         rejected = _name_rejected(car)
+        # 先取车系库信息（图片 + 在售状态），过期条目的"是否已上市"要用到。
+        image_source = _image_for_car(car, session, data_dir, no_net, reasons)
+        car["image_source"] = image_source
         stage = car.get("stage")
         if stage in ("listed", "on_sale") and tier:
             pass
@@ -184,8 +204,6 @@ def verify_all(cars, today=None, session=None, data_dir=None, no_net=False):
             has_independent = any(e.get("source") not in (None, "autohome") for e in valid_events)
             if tier == "news" and not (has_calendar or has_library or has_independent):
                 reasons.append("只有汽车之家新闻来源，缺少第二独立来源佐证")
-        image_source = _image_for_car(car, session, data_dir, no_net, reasons)
-        car["image_source"] = image_source
         unverified = tier == "news" and not car.get("miit") and not any(
             e.get("source") not in (None, "autohome") for e in valid_events)
         status = "rejected" if rejected else ("unverified" if unverified else "verified")
@@ -201,6 +219,11 @@ def main():
     path = os.path.join(DATA_DIR, "cars.json")
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
+    import autohome_params  # 离线重跑时也统一能源分类（HEV/轻混 → hybrid）
+    for car in data.get("cars") or []:
+        if car.get("params"):
+            car["params"] = autohome_params.normalize_energy_v3(car["params"])
+    data["schema_version"] = max(5, data.get("schema_version") or 0)
     verify_all(data.get("cars") or [], session=None if args.no_net else PoliteSession(),
                no_net=args.no_net)
     with open(path, "w", encoding="utf-8") as f:
