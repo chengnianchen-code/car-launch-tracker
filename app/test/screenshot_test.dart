@@ -268,6 +268,23 @@ void main() {
                 (image.image as AssetImage).assetName.startsWith(_miitAsset),
           );
       expect(assetImages, isNotEmpty, reason: '至少一张本地工信部 asset 图应渲染');
+      // 资产图在测试里要在真实异步里预解码，否则截图时还是空白。
+      final ctx = tester.element(find.byType(MiitBatchScreen));
+      for (final c in photoCars) {
+        final name = c.miit!.photoUrl!.split('/').last;
+        await precacheImage(AssetImage('$_miitAsset$name'), ctx);
+      }
+      // 滚到第一张有照片的卡片，让截图首屏就能看到工信部白底图。
+      final firstPhoto = find.byWidgetPredicate((w) =>
+          w is Image &&
+          w.image is AssetImage &&
+          (w.image as AssetImage).assetName.startsWith(_miitAsset));
+      await tester.ensureVisible(firstPhoto.first);
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 10; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        await tester.pump();
+      }
       await capture('miit_batch_photos.png');
 
       // 5. 车系库透明 PNG 来源详情。
