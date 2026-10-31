@@ -188,6 +188,7 @@ void main() {
   });
 
   testWidgets('统一规格驱动路由，reduce-motion 使用 150ms 淡入', (tester) async {
+    expect(MotionSpec.gather, const Duration(milliseconds: 200));
     late Duration normal;
     await tester.pumpWidget(
       MaterialApp(

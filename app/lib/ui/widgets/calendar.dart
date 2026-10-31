@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/car.dart';
 import '../../models/stage.dart';
 import '../theme.dart';
+import '../motion/motion_spec.dart';
 import 'car_image.dart';
 import 'pressable_scale.dart';
 import '../motion/focal_rect.dart';
@@ -31,7 +32,6 @@ class LaunchCalendarCard extends StatefulWidget {
     required this.onSelectDate,
     required this.onTapCar,
     this.onTapCarAt,
-    this.gathering = false,
   });
 
   /// date('YYYY-MM-DD') 集合（有节点的日期）。
@@ -49,19 +49,83 @@ class LaunchCalendarCard extends StatefulWidget {
 
   final ValueChanged<DateTime> onSelectDate;
   final ValueChanged<Car> onTapCar;
-  final void Function(Car car, Rect? rect)? onTapCarAt;
-  final bool gathering;
+  final Future<void> Function(Car car, Rect? rect)? onTapCarAt;
 
   @override
   State<LaunchCalendarCard> createState() => _LaunchCalendarCardState();
 }
 
-class _LaunchCalendarCardState extends State<LaunchCalendarCard> {
+class _LaunchCalendarCardState extends State<LaunchCalendarCard>
+    with SingleTickerProviderStateMixin {
   final Map<String, GlobalKey> _dayCellKeys = {};
+  final List<GlobalKey> _thumbKeys = [];
+  final Set<int> _hiddenThumbs = {};
+  OverlayEntry? _gatherEntry;
+  late final AnimationController _gatherController = AnimationController(
+    vsync: this,
+    duration: MotionSpec.gather,
+  );
   late DateTime _month;
 
   /// 本次切月方向（-1 上月 / +1 下月），决定滑动进入方向。
   int _slideDir = 1;
+
+  @override
+  void dispose() {
+    _gatherEntry?.remove();
+    _gatherController.dispose();
+    super.dispose();
+  }
+
+  Rect? _rectForKey(GlobalKey key) {
+    final context = key.currentContext;
+    return context == null ? null : focalRectOf(context);
+  }
+
+  Future<void> _tapDayCar(Car car, int index) async {
+    final callback = widget.onTapCarAt;
+    if (callback == null) {
+      widget.onTapCar(car);
+      return;
+    }
+    final target = _rectForKey(_thumbKeys[index]);
+    if (widget.dayCars.length <= 1 ||
+        MediaQuery.disableAnimationsOf(context) ||
+        target == null) {
+      await callback(car, target);
+      return;
+    }
+    final sources = <Rect>[];
+    for (var i = 0; i < widget.dayCars.take(3).length; i++) {
+      final rect = _rectForKey(_thumbKeys[i]);
+      if (rect != null) sources.add(rect);
+    }
+    if (sources.length <= 1) {
+      await callback(car, target);
+      return;
+    }
+    setState(
+      () => _hiddenThumbs.addAll(List.generate(sources.length, (i) => i)),
+    );
+    _gatherController.value = 0;
+    _gatherEntry = OverlayEntry(
+      builder: (_) => _GatherOverlay(
+        cars: widget.dayCars.take(sources.length).toList(),
+        sources: sources,
+        target: target,
+        selectedIndex: index,
+        animation: _gatherController,
+      ),
+    );
+    Overlay.of(context).insert(_gatherEntry!);
+    await _gatherController.forward();
+    await callback(car, target);
+    if (!mounted) return;
+    await _gatherController.reverse();
+    _gatherEntry?.remove();
+    _gatherEntry = null;
+    if (mounted) setState(_hiddenThumbs.clear);
+  }
 
   @override
   void initState() {
@@ -231,26 +295,20 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard> {
             style: TextStyle(color: AppTheme.textTertiary, fontSize: 13),
           )
         else
-          for (final car in dayCars.take(maxShow))
+          for (var index = 0; index < dayCars.take(maxShow).length; index++)
             DayCarTile(
-              car: car,
-              gathering: widget.gathering,
+              key: ValueKey('day-car-${dayCars[index].id}'),
+              car: dayCars[index],
+              thumbKey: _thumbKeys.length > index
+                  ? _thumbKeys[index]
+                  : _newThumbKey(index),
+              hideThumb: _hiddenThumbs.contains(index),
               onTap: widget.onTapCarAt == null
-                  ? () => widget.onTapCar(car)
+                  ? () => widget.onTapCar(dayCars[index])
                   : null,
               onTapAt: widget.onTapCarAt == null
                   ? null
-                  : (_) => widget.onTapCarAt!(
-                      car,
-                      _dayCellKeys[formatDate(widget.selectedDate)]
-                                  ?.currentContext ==
-                              null
-                          ? null
-                          : focalRectOf(
-                              _dayCellKeys[formatDate(widget.selectedDate)]!
-                                  .currentContext!,
-                            ),
-                    ),
+                  : (_) => _tapDayCar(dayCars[index], index),
             ),
         if (dayCars.length > maxShow)
           Padding(
@@ -265,6 +323,13 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard> {
           ),
       ],
     );
+  }
+
+  GlobalKey _newThumbKey(int index) {
+    while (_thumbKeys.length <= index) {
+      _thumbKeys.add(GlobalKey());
+    }
+    return _thumbKeys[index];
   }
 
   /// 生成当月 6 行 × 7 列的日期矩阵（null 为空位）。
@@ -470,15 +535,17 @@ class DayCarTile extends StatelessWidget {
   const DayCarTile({
     super.key,
     required this.car,
+    required this.thumbKey,
+    this.hideThumb = false,
     this.onTap,
     this.onTapAt,
-    this.gathering = false,
   });
 
   final Car car;
+  final GlobalKey thumbKey;
+  final bool hideThumb;
   final VoidCallback? onTap;
   final ValueChanged<Rect?>? onTapAt;
-  final bool gathering;
 
   @override
   Widget build(BuildContext context) {
@@ -500,21 +567,13 @@ class DayCarTile extends StatelessWidget {
           child: Row(
             children: [
               ClipRRect(
+                key: thumbKey,
                 borderRadius: BorderRadius.circular(10),
-                child: Builder(
-                  builder: (imageContext) {
-                    return AnimatedOpacity(
-                      opacity: gathering ? 0.35 : 1,
-                      duration: const Duration(milliseconds: 180),
-                      child: AnimatedScale(
-                        scale: gathering ? 0.18 : 1,
-                        duration: const Duration(milliseconds: 180),
-                        child: RepaintBoundary(
-                          child: CarImage(car: car, width: 40, height: 40),
-                        ),
-                      ),
-                    );
-                  },
+                child: Opacity(
+                  opacity: hideThumb ? 0 : 1,
+                  child: RepaintBoundary(
+                    child: CarImage(car: car, width: 40, height: 40),
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -550,4 +609,66 @@ class DayCarTile extends StatelessWidget {
       ),
     );
   }
+}
+
+class _GatherOverlay extends StatelessWidget {
+  const _GatherOverlay({
+    required this.cars,
+    required this.sources,
+    required this.target,
+    required this.selectedIndex,
+    required this.animation,
+  });
+  final List<Car> cars;
+  final List<Rect> sources;
+  final Rect target;
+  final int selectedIndex;
+  final Animation<double> animation;
+
+  @override
+  Widget build(BuildContext context) => Positioned.fill(
+    child: IgnorePointer(
+      child: AnimatedBuilder(
+        animation: animation,
+        builder: (context, _) {
+          final t = CurvedAnimation(
+            parent: animation,
+            curve: MotionSpec.gatherCurve,
+          ).value;
+          final order = [
+            for (var i = 0; i < cars.length; i++)
+              if (i != selectedIndex) i,
+            selectedIndex,
+          ];
+          return Stack(
+            children: [
+              for (final i in order)
+                Positioned.fromRect(
+                  rect: Rect.lerp(
+                    sources[i],
+                    target.translate(
+                      i == selectedIndex ? 0 : (i - selectedIndex) * 3.0 * t,
+                      i == selectedIndex ? 0 : (i - selectedIndex) * 2.0 * t,
+                    ),
+                    t,
+                  )!,
+                  child: Opacity(
+                    opacity: i == selectedIndex ? 1 : 1 - t,
+                    child: Transform.scale(
+                      scale: 1 - 0.12 * t,
+                      child: RepaintBoundary(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: CarImage(car: cars[i], width: 40, height: 40),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
 }

@@ -49,7 +49,7 @@
 ## 动效规格
 - 全局导航统一使用 `app/lib/ui/motion/motion_spec.dart` 与 `FocalPageRoute`：前进展开 420ms，返回 340ms，曲线使用 emphasized。
 - 视觉中心取被点元素的全局 Rect；取不到时从屏幕中心展开。页面以圆角矩形裁剪展开，背景页轻微变暗并缩小；返回时反向收回。保留 Cupertino 系统交互返回手势。
-- 日历当天多车入口先在约 180ms 内收拢为一个中心点，再由唯一日期/入口 Rect 展开；禁止多张缩略图分别 Hero 飞行。
+- 日历当天节点最多展示 3 辆车。多车点击时用 Overlay 从各缩略图真实位置在 `MotionSpec.gather`（200ms）内平移并轻缩放到被点缩略图位置，其他图略错位叠放并淡出，原位缩略图隐藏；收拢完成后才 push `FocalPageRoute`，以叠放点的 Rect 展开。返回先收回到该点，再在 200ms 内反向散开回原位。单车跳过收拢；reduce-motion 跳过收拢。缩略图不使用 Hero，Overlay 用 `RepaintBoundary` 和 `AnimatedBuilder`。
 - `MediaQuery.disableAnimations` 开启时，导航改为 150ms 淡入淡出，不执行裁剪展开。
 - 大图和滚动列表内容使用 `RepaintBoundary` 隔离绘制，避免转场逐帧重绘大列表。
 
