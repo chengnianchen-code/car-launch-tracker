@@ -22,6 +22,7 @@ import subprocess
 import urllib.parse
 from html.parser import HTMLParser
 import eidc
+import miit_catalog
 
 from normalize import car_id
 
@@ -51,8 +52,8 @@ _RE_SHENBAO = re.compile(r"道路机动车辆生产企业及产品公告.*拟发
 
 _RE_ATTR = re.compile(r'(\w+)="([^"]*)"')
 
-# 单批乘用车最多保留的车型数（控制体量；只取 doc 准入表最前面 N 条，见 SOURCES.md）
-LIMIT_PER_BATCH = 40
+# 单批乘用车最多保留的车型数（只是防异常的上限；见 SOURCES.md）
+LIMIT_PER_BATCH = 200  # 2026-10-31：不再查 EIDC，放开到 200，避免新势力车型被截掉
 
 
 def _batch_no_of(it):
@@ -491,6 +492,7 @@ def fetch(session, data_dir):
               "fetched_at": now, "ok": False, "count": 0, "error": None,
               "batches": []}
     cars = []
+    catalog_rows = []
     try:
         items = _fetch_column_list(session)
         if not items:
@@ -506,18 +508,26 @@ def fetch(session, data_dir):
         os.makedirs(download_dir, exist_ok=True)
         for kind, it in articles:
             try:
-                batch_cars, batch_info = _parse_one_article(
+                batch_cars, batch_info, batch_catalog = _parse_one_article(
                     session, kind, it, download_dir, now)
                 cars.extend(batch_cars)
+                catalog_rows.extend(batch_catalog)
                 if batch_info:
                     status["batches"].append(batch_info)
             except Exception as exc:  # 单篇失败不影响其他批次
                 log.error("解析%s文章失败 %s: %s", kind, it["href"], exc)
+        miit_catalog.apply_catalog(cars, catalog_rows, now)
+        log.info("MIIT 免验证码目录附件解析：%d 条乘用车记录", len(catalog_rows))
         eidc_stats = eidc.enrich(session, cars, now)
         status["eidc"] = eidc_stats
         log.info("MIIT EIDC 参数补充：尝试 %d，失败 %d，字段 %d，照片 %d",
                  eidc_stats["attempted"], eidc_stats["failed"],
                  eidc_stats["fields"], eidc_stats["photos"])
+        news_stats = miit_catalog.find_news_photos(session, cars, data_dir, now)
+        status["miit_news"] = news_stats
+        log.info("MIIT 媒体申报图尝试：普通请求 %d/60，核对文章 %d，照片 %d，失败 %d",
+                 news_stats["requests"], news_stats["articles_checked"],
+                 news_stats["photos"], news_stats["failed"])
     except Exception as exc:
         log.error("MIIT 来源失败: %s", exc)
         status["error"] = str(exc)[:300]
@@ -542,10 +552,10 @@ def _parse_one_article(session, kind, it, download_dir, fetched_at):
     doc_name = "miit_%s.doc" % (batch or kind)
     doc_path = os.path.join(download_dir, doc_name)
     # doc 缓存：已下载过的不重复下载（data/downloads/ 在 .gitignore）
+    body = _fetch_article_body(session, article_url)
+    if not body and not os.path.exists(doc_path):
+        raise RuntimeError("正文接口失败")
     if not os.path.exists(doc_path):
-        body = _fetch_article_body(session, article_url)
-        if not body:
-            raise RuntimeError("正文接口失败")
         doc_url = _find_attachment(body)
         if not doc_url:
             raise RuntimeError("未找到《道路机动车辆生产企业及产品》doc 附件")
@@ -613,6 +623,8 @@ def _parse_one_article(session, kind, it, download_dir, fetched_at):
         if params:
             car["params"] = params
         cars.append(car)
+    catalog_rows = miit_catalog.download_batch(
+        session, body, batch_num, os.path.dirname(download_dir), article_url) if body else []
     batch_info = {
         "batch": batch_num,
         "title": it["title"],
@@ -624,4 +636,4 @@ def _parse_one_article(session, kind, it, download_dir, fetched_at):
     }
     if truncated:
         batch_info["truncated"] = True
-    return cars, batch_info
+    return cars, batch_info, catalog_rows

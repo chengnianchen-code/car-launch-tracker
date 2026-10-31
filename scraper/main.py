@@ -14,6 +14,7 @@ import autohome_params
 import autohome_upcoming
 import brand_sites
 import miit
+import miit_catalog
 import normalize
 import verify
 from http_util import PoliteSession
@@ -285,6 +286,19 @@ def main():
     verify.verify_all(merged, datetime.date.today(), session)
     print_stats(log, stats, compute_task4_stats(merged, miit_batches))
 
+    # Count MIIT batch rows before cross-source merge/dedup so batch totals stay
+    # aligned with the official attachment intake, including repeated models.
+    coverage_rows = miit_catalog.coverage(
+        [c for c in all_cars if c.get("miit")], miit_batches)
+    coverage_path = os.path.join(LOG_DIR, "coverage.json")
+    coverage_doc = {"generated_at": datetime.datetime.now().astimezone()
+                    .isoformat(timespec="seconds"), "batches": coverage_rows}
+    with open(coverage_path, "w", encoding="utf-8") as f:
+        json.dump(coverage_doc, f, ensure_ascii=False, indent=2)
+    log.info("工信部目录覆盖统计: %s", json.dumps(coverage_rows, ensure_ascii=False))
+    log.info("覆盖统计已写入 %s", coverage_path)
+    print("工信部目录覆盖统计: %s" % json.dumps(coverage_rows, ensure_ascii=False))
+
     output = {
         "schema_version": SCHEMA_VERSION,
         "generated_at": datetime.datetime.now().astimezone().isoformat(
@@ -296,8 +310,19 @@ def main():
         output["miit_batches"] = miit_batches
     os.makedirs(DATA_DIR, exist_ok=True)
     out_path = os.path.join(DATA_DIR, "cars.json")
-    with open(out_path, "w", encoding="utf-8") as f:
+    # 合并用户在浏览器里亲手过滑块后提交的 EIDC 参数页（只补空字段）
+    try:
+        import miit_capture
+        n = miit_capture.apply_captures(output.get("cars") or [], miit_capture.load_captures())
+        if n:
+            log.info("合并真人提交的 EIDC 参数：%d 辆", n)
+    except Exception:
+        traceback.print_exc()
+    # 原子写入：先写临时文件再改名，App 拉数据时不会读到写了一半的文件
+    tmp_path = out_path + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
+    os.replace(tmp_path, out_path)
     log.info("已写入 %s", out_path)
 
 

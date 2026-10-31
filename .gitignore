@@ -12,3 +12,6 @@ data/cache/
 data/images/
 dist/
 logs/
+data/.auto_update.lock/
+data/.cars.prev.json
+data/.notify_state.json

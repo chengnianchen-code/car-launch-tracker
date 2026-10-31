@@ -92,7 +92,7 @@ v2 → v3 变更：
 | verification | object | 审核结果：`status` 为 `verified`/`unverified`/`rejected`，`tier` 为来源等级，`reasons` 为中文原因数组，`checked_at` 为 ISO8601 |
 | pending | bool | 是否存在明确且晚于今天的待发布节点 |
 | pending_date | string\|null | 最早符合条件的待发布日期（YYYY-MM-DD），否则为 null |
-| image_source | object | 图片来源，含 `kind`、来源页 `url`、`fetched_at`；类型为 `autohome_series_png`/`autohome_pic_library`/`autohome_calendar`/`miit_eidc`/`none` |
+| image_source | object | 图片来源，含 `kind`、来源页 `url`、`fetched_at`；类型为 `autohome_series_png`/`autohome_pic_library`/`autohome_calendar`/`miit_eidc`/`miit_news_article`/`none` |
 
 ## miit（工信部条目，v4 补文档）
 
@@ -104,12 +104,18 @@ v2 → v3 变更：
          "product_name": "插电式混合动力多用途乘用车",
          "brand": "长安",              // 商标
          "company": "重庆长安汽车股份有限公司",
-         "photo_url": null}
+         "photo_url": null,
+         "common_name": "理想i6"}
 ```
 
-- 字段能拿到才写：公告 doc 只有 批次/产品型号/产品名称/商标/企业，
-  **没有** 白底图（photo_url 恒为 null）、外形尺寸、轴距、整备质量、
-  燃料种类、发动机/电机型号与功率（调查见 SOURCES.md）；
+- `common_name` 可由附件2/3目录补充，保留 `model_code` 等公告原文；目录数值参数记入
+  `params`，来源为 `miit_catalog`，带 `source_url` 与 `fetched_at`；
+- 显示名优先用“品牌 + 通用名称”，`model` 仍保留公告型号。
+- 文章正文核对公告型号后采用的图片记 `photo_url`（相对 `data/` 的本地路径）、
+  `photo_label="申报图（媒体转载）"` 和 `image_source`；图片来源链接为文章页。
+- 目录匹配须同企业或同商标，且目录完整型号以公告型号开头；多条数值按升序数组
+  表示范围/多个值；不能跨企业匹配；
+- 公告 doc 本身没有白底图、尺寸、轴距、燃料种类、发动机/电机功率（见 SOURCES.md）；
 - 同一型号跨批次重复申报时按批次号更大（更新）的一条保留；
 - 尺寸/轴距/功率等参数若将来从申报公示 doc 解析到，进 `params`
   （如 `length_mm`/`wheelbase_mm`/`engine_kw`/`motor_kw`）。
@@ -126,6 +132,8 @@ v2 → v3 变更：
 | length_mm / width_mm / height_mm | int | 车身尺寸（长/宽/高，mm） |
 | wheelbase_mm | int | 轴距（mm） |
 | battery_kwh | number | 电池容量（kWh）；插混/增程/HEV 也有 |
+| curb_weight_kg | number\|number[] | 整车整备质量（目录多型号/配置匹配时为升序值数组） |
+| ev_range_km | number\|number[] | 目录纯电动续驶里程（km） |
 | motor_kw | number | 电机总功率（kW） |
 | displacement_l | number | 发动机排量（L） |
 | engine_kw | number | 发动机最大功率（kW） |
@@ -145,7 +153,7 @@ v2 → v3 变更：
 }
 ```
 
-- `source`：来源 id（`autohome_params`、`miit` 或 `wikidata`）；
+- `source`：来源 id（`autohome_params`、`miit`、`miit_catalog` 或 `wikidata`）；
 - `fetched_at`：该值抓取时间（ISO8601）；
 - `source_url`：出处链接（车系参数页或工信部文章页）。
 - **约定：查不到的字段整个省略**（params 里没有该 key），不用 `value=null`。

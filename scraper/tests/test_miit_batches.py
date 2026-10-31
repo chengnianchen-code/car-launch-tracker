@@ -59,12 +59,17 @@ class TestCapRows(unittest.TestCase):
         self.assertFalse(truncated)
 
     def test_over_limit(self):
-        rows = [{"model": "M%d" % i} for i in range(45)]
+        n = miit.LIMIT_PER_BATCH
+        rows = [{"model": "M%d" % i} for i in range(n + 5)]
         out, truncated = miit.cap_rows(rows)
-        self.assertEqual(len(out), 40)
+        self.assertEqual(len(out), n)
         self.assertTrue(truncated)
         self.assertEqual(out[0]["model"], "M0")  # 保留 doc 里最前面的
-        self.assertEqual(out[-1]["model"], "M39")
+        self.assertEqual(out[-1]["model"], "M%d" % (n - 1))
+
+    def test_limit_is_generous(self):
+        # 不再查 EIDC，上限只防异常；正常一批乘用车不会被截掉
+        self.assertGreaterEqual(miit.LIMIT_PER_BATCH, 150)
 
 
 if __name__ == "__main__":
