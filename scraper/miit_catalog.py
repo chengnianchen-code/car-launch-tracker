@@ -84,6 +84,7 @@ def parse_catalog_txt(txt):
         # Sequence markers are standalone cells; rows may have extra columns
         # (fuel consumption, battery mass, remarks) beyond the mapped fields.
         j = header_end
+        previous_company = previous_brand = ""
         while j < len(cells):
             if _header_fields(cells, j):
                 break
@@ -102,12 +103,29 @@ def parse_catalog_txt(txt):
             model = row.get("model", "").strip()
             common = row.get("common_name", "").strip()
             company = row.get("company", "").strip()
+            brand = row.get("brand", "").strip()
+            # Word tables omit the text of vertically merged cells in later
+            # rows. textutil keeps the empty cell, so carry those two values
+            # forward without changing the remaining column positions.
+            if not company:
+                company = previous_company
+            if not brand:
+                brand = previous_brand
+            if company:
+                previous_company = company
+            if brand:
+                previous_brand = brand
+            row["company"] = company
+            if "brand" in fields:
+                row["brand"] = brand
+            common = _clean_common_name(common)
             # Exclude commercial entries and malformed/header-like rows.
-            if model and common and company and re.search(r"\d", model):
+            if (model and _valid_common_name(common, brand) and company
+                    and re.search(r"\d", model)):
                 if not re.search(r"客车|货车|专用车|仓栅|厢式|冷藏|牵引", common):
-                    if not row.get("brand") or row["brand"].strip():
-                        row["model"] = model
-                        rows.append(row)
+                    row["model"] = model
+                    row["common_name"] = common
+                    rows.append(row)
             j += row_step
         i = max(j, i + 1)
     # Deduplicate rows repeated in a Word table continuation.
@@ -178,19 +196,46 @@ def _normalized(value):
     return re.sub(r"[^0-9a-z\u4e00-\u9fff]+", "", (value or "").lower())
 
 
+def _clean_common_name(value):
+    """Normalize duplicate aliases in official catalog common-name cells."""
+    names = []
+    for part in re.split(r"[,，、;；]", (value or "").strip()):
+        part = re.sub(r"\s+", " ", part).strip(" \t.,，、;；:：")
+        if part and part not in names:
+            names.append(part)
+    names = [name for name in names if not any(
+        name != other and _normalized(name) and _normalized(other).endswith(_normalized(name))
+        for other in names)]
+    return ",".join(names)
+
+
+def _valid_common_name(value, brand=""):
+    value = _clean_common_name(value)
+    norm = _normalized(value)
+    brand_norm = _normalized(re.sub(r"牌$", "", brand or ""))
+    return (len(norm) >= 2 and not re.fullmatch(r"[\W_]+", value or "")
+            and value != "牌" and (not brand_norm or norm != brand_norm))
+
+
 def match_row(car, rows):
-    """Match same company (or same known trademark) and catalog model prefix."""
+    """Match same company, exact trademark when present, and model prefix."""
     miit = car.get("miit") or {}
     company, brand = _normalized(miit.get("company")), _normalized(miit.get("brand") or car.get("brand"))
     codes = [x.strip() for x in re.split(r"[、，,]", miit.get("model_code") or "") if x.strip()]
     matches = []
     for row in rows:
         same_company = company and company == _normalized(row.get("company"))
-        same_brand = brand and row.get("brand") and brand == _normalized(row.get("brand"))
-        if not (same_company or same_brand):
+        if not same_company:
             continue
+        if row.get("brand"):
+            catalog_brand = _normalized(re.sub(r"牌$", "", row.get("brand", "")))
+            if not brand or catalog_brand != brand:
+                continue
         catalog_code = _normalized(row.get("model"))
-        if any(catalog_code.startswith(_normalized(code)) for code in codes if code):
+        if any(catalog_code.startswith(_normalized(code))
+               and (len(catalog_code) == len(_normalized(code))
+                    or not catalog_code[len(_normalized(code))].isdigit())
+               for code in codes if code):
             matches.append(row)
     return matches
 
@@ -212,8 +257,10 @@ def apply_catalog(cars, rows, fetched_at):
         matches = match_row(car, rows)
         if not matches:
             continue
-        common_names = sorted(set(r["common_name"].strip() for r in matches if r.get("common_name")))
-        if common_names:
+        common_names = sorted(set(_clean_common_name(r.get("common_name"))
+                                  for r in matches if _valid_common_name(
+                                      r.get("common_name"), r.get("brand", ""))))
+        if len(common_names) == 1:
             common = " / ".join(common_names)
             car["miit"]["common_name"] = common
             car.setdefault("field_sources", {})["common_name"] = {
@@ -224,6 +271,8 @@ def apply_catalog(cars, rows, fetched_at):
             if brand and _normalized(common).startswith(_normalized(brand)):
                 display_common = common[len(brand):].strip()
             car["name"] = ("%s %s" % (brand, display_common)).strip()
+        if len(common_names) != 1:
+            continue
         target = car.setdefault("params", {})
         mapping = {"curb_weight_kg": "curb_weight_kg", "battery_kwh": "battery_kwh",
                    "ev_range_km": "ev_range_km", "displacement_l": "displacement_ml"}

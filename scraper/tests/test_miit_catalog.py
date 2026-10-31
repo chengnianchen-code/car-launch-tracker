@@ -43,6 +43,64 @@ class TestMiitCatalog(unittest.TestCase):
         self.assertEqual(car["params"]["battery_kwh"]["source_url"],
                          "https://www.miit.gov.cn/article")
 
+    def test_merged_company_and_trademark_cells_are_inherited(self):
+        txt = ("附件2\x07序号\x07企业名称\x07商标\x07产品型号\x07通用名称\x07"
+               "整车整备质量(kg)\x07发动机排量(ml)\x07动力蓄电池总能量(kWh)\x07备注\x07"
+               "\x07\x071\x07奇瑞汽车有限公司\x07爱咖牌\x07NEQ6500A1\x07V27\x071800\x071499\x0735\x07\x07"
+               "\x072\x07\x07\x07NEQ6500A2\x07V27\x071850\x071499\x0736\x07\x07")
+        rows = miit_catalog.parse_catalog_txt(txt)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1]["company"], "奇瑞汽车有限公司")
+        self.assertEqual(rows[1]["brand"], "爱咖牌")
+
+    def test_model_prefix_does_not_match_digit_continuation(self):
+        rows = [{"company": "吉利汽车有限公司", "brand": "吉利牌",
+                 "model": "MR6521DCHEV116", "common_name": "银河M8"}]
+        car = {"brand": "吉利", "miit": {"company": "吉利汽车有限公司",
+                "brand": "吉利", "model_code": "MR652"}}
+        self.assertEqual(miit_catalog.match_row(car, rows), [])
+        car["miit"]["model_code"] = "MR6521"
+        self.assertEqual(len(miit_catalog.match_row(car, rows)), 1)
+
+    def test_brand_must_match_exactly_and_company_is_required(self):
+        rows = [{"company": "吉利汽车有限公司", "brand": "吉利牌",
+                 "model": "MR6521A", "common_name": "银河M8"}]
+        car = {"brand": "银河", "miit": {"company": "吉利汽车有限公司",
+                "brand": "银河", "model_code": "MR6521"}}
+        self.assertEqual(miit_catalog.match_row(car, rows), [])
+        rows[0]["brand"] = "银河牌"
+        self.assertEqual(len(miit_catalog.match_row(car, rows)), 1)
+        car["miit"]["company"] = "其他公司"
+        self.assertEqual(miit_catalog.match_row(car, rows), [])
+
+    def test_invalid_and_repeated_common_names(self):
+        for name in ("牌", "...", "A", "吉利"):
+            self.assertFalse(miit_catalog._valid_common_name(name, "吉利牌"))
+        self.assertEqual(miit_catalog._clean_common_name("环游者,环游者"), "环游者")
+
+    def test_ambiguous_common_names_do_not_change_car_or_write_params(self):
+        car = {"brand": "甲", "name": "原始名称", "params": {},
+               "miit": {"company": "甲汽车有限公司", "brand": "甲",
+                        "model_code": "CA6500"}}
+        rows = [{"company": "甲汽车有限公司", "model": "CA6500A", "common_name": "甲 i6",
+                 "curb_weight_kg": "1800", "source_url": "url"},
+                {"company": "甲汽车有限公司", "model": "CA6500B", "common_name": "甲 i7",
+                 "curb_weight_kg": "1900", "source_url": "url"}]
+        miit_catalog.apply_catalog([car], rows, "2026-10-31T12:00:00+08:00")
+        self.assertEqual(car["name"], "原始名称")
+        self.assertNotIn("common_name", car["miit"])
+        self.assertEqual(car["params"], {})
+
+    def test_repeated_alias_is_deduplicated_before_apply(self):
+        car = {"brand": "捷途", "name": "原始", "miit": {
+            "company": "奇瑞汽车有限公司", "brand": "捷途", "model_code": "SQR6450"}}
+        rows = [{"company": "奇瑞汽车有限公司", "model": "SQR6450A",
+                 "common_name": "捷途环游者,环游者", "curb_weight_kg": "1800",
+                 "source_url": "url"}]
+        miit_catalog.apply_catalog([car], rows, "2026-10-31T12:00:00+08:00")
+        self.assertEqual(car["miit"]["common_name"], "捷途环游者")
+        self.assertEqual(car["name"], "捷途 环游者")
+
 
 if __name__ == "__main__":
     unittest.main()
