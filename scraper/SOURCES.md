@@ -49,21 +49,22 @@
   再用 `getPic` 验证照片；列表接口已确认可作型号定位入口。
 - 请求量：2 次验证请求（一次列表 POST、一次参数页 GET）；没有扩大到最近批次全量。
 
-**滑块后参数补充（2026-10-31 任务5A2）**
+**参数补充更新（2026-10-31 任务5A3）**
 
-- 新增 `scraper/eidc.py`：按型号 POST `doCpQueryByeOne`，从 `cpList` 取 `dataTag/gid/pc`，
-  再同一 `PoliteSession` POST `queryCpData`，附 65 位字母数字 `NECaptchaValidate`、
-  浏览器 UA、Origin、Referer、Cookie 会话；不请求 GET 验证页、不接第三方打码。
-- 解析参数页的外形尺寸、轴距、燃料种类、发动机排量/功率、电机功率、电池容量；
-  只补空字段，最多查最近批次的 5 个型号，两次请求间隔至少 1.5 秒。
-- 单元测试用 `scraper/tests/fixtures/eidc_params_sample.html` 覆盖解析；这是按参数页标签结构
-  保存的离线样例，不是这次网络取得的真实响应。`scraper/.venv/bin/python -m pytest scraper/tests`
-  当前通过 117 项。
-- 本机实测列表 POST 返回 nginx HTTP 403（548 字节），因此没有真实参数 HTML 可解析，
-  本次新增的线上有效尺寸参数为 **0**；需要在可正常访问 EIDC 的网络会话重新运行抓取后确认。
-- 照片只在同会话 `getPic` 返回图片内容时写入 `miit.photo_url`。本次列表接口即被 403 拒绝，
-  未到详情页或 `getPic`；照片成功 **0**，具体原因是上游列表接口 403，未判定为图片接口本身失败。
-  参数请求成功但照片被拒时会保留参数并记录 `photo_failures` 与日志原因，不写入不可用图片地址。
+- 请求按正常浏览器会话执行：先 GET `INDEX_URL` 接收 Cookie，再 POST `doCpQueryByeOne`；
+  使用 Chrome UA、Origin、Referer 和 `X-Requested-With`。不伪造 `NECaptchaValidate`，
+  参数页若要求滑块验证，必须由正常前端流程完成后再取数据。
+- 参数解析增加真实页面分开的 `外形尺寸长/宽/高`、`轴距`、`整备质量`、`排量`、
+  `发动机功率`、`燃料种类`字段；单字段尺寸会分别进入 `length_mm/width_mm/height_mm`。
+  示例车型 LXA6512REEVX12 的已知实测值为 5135×2000×1800 mm、轴距 3045 mm。
+- `MAX_LOOKUPS` 上限提高到 30，`PoliteSession` 请求间隔为 1.5 秒；已有非空值不覆盖。
+- 解析单测覆盖分字段 HTML 和旧式整格尺寸 HTML。当前网络无法取得真实详情响应：本机
+  先 GET 入口返回 nginx 403（548 字节），随后列表 POST 也返回 nginx 403（548 字节）；
+  入口 403 1 次、列表 403 1 次、成功 0 次。因此没有真实参数 HTML fixture，也没有本次
+  新写入的 EIDC 参数；`data/cars.json` 不因失败请求而改写。测试 fixture 是离线结构样例，
+  不能冒称真实响应。待官方入口在正常会话可用时，再保存脱敏详情 HTML 并重跑最多 30 款。
+- `getPic` 本次未请求（列表入口失败），照片成功/失败均未测；后续详情参数可取时，
+  仅在响应内容确为图片时记录照片地址。
 
 - **实测：公告 doc（《道路机动车辆生产企业及产品》（第411批））没有**
   外形尺寸/轴距/燃料种类/排量/功率/电池等字段——全文检索"外形尺寸/轴距/燃料种类/

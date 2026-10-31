@@ -22,10 +22,17 @@ class TestParseDetail(unittest.TestCase):
         self.assertEqual(params["motor_kw"], 200)
         self.assertEqual(params["battery_kwh"], 44.5)
 
-    def test_random_validation_shape(self):
-        token = eidc._random_validate()
-        self.assertEqual(len(token), 65)
-        self.assertTrue(token.isalnum())
+    def test_split_dimension_fields(self):
+        with open(os.path.join(FIXTURES, "eidc_split_fields_sample.html"), encoding="utf-8") as f:
+            params = eidc.parse_detail(f.read())
+        self.assertEqual(params["length_mm"], 5135)
+        self.assertEqual(params["width_mm"], 2000)
+        self.assertEqual(params["height_mm"], 1800)
+        self.assertEqual(params["wheelbase_mm"], 3045)
+        self.assertEqual(params["curb_weight_kg"], 2450)
+        self.assertEqual(params["displacement_l"], 1.499)
+        self.assertEqual(params["engine_kw"], 115)
+        self.assertEqual(params["fuel_text"], "汽油/电混合动力")
 
 
 if __name__ == "__main__":

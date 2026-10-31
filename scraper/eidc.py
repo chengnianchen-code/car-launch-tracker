@@ -4,8 +4,6 @@ import html
 import json
 import logging
 import re
-import secrets
-import string
 import urllib.parse
 
 log = logging.getLogger("miit_eidc")
@@ -14,10 +12,13 @@ LIST_URL = BASE + "doCpQueryByeOne"
 DETAIL_URL = BASE + "queryCpData"
 INDEX_URL = BASE + "index?querylb=cp"
 SOURCE = "miit"
-MAX_LOOKUPS = 5
+MAX_LOOKUPS = 30
 PAUSE_SECONDS = 1.5
 
 _LABELS = {
+    "外形尺寸长": ("length_mm",), "外形尺寸宽": ("width_mm",),
+    "外形尺寸高": ("height_mm",), "整备质量": ("curb_weight_kg",),
+    "排量": ("displacement_l",),
     "外形尺寸（长×宽×高）": ("length_mm", "width_mm", "height_mm"),
     "外形尺寸(长×宽×高)": ("length_mm", "width_mm", "height_mm"),
     "轴距": ("wheelbase_mm",), "发动机排量": ("displacement_l",),
@@ -58,7 +59,9 @@ def parse_detail(html_text):
         else:
             num = _number(val)
             if num is not None:
-                out[fields[0]] = round(num / 1000, 3) if fields[0] == "displacement_l" and num > 20 else num
+                if fields[0] == "displacement_l" and num > 20:
+                    num = round(num / 1000, 3)
+                out[fields[0]] = int(num) if num.is_integer() else num
     # Some pages render dimensions inline in a single label/value cell.
     for label, value in zip(cells, cells[1:]):
         if "外形尺寸" in label:
@@ -81,15 +84,14 @@ def _cp_list(payload):
     return []
 
 
-def _random_validate():
-    alphabet = string.ascii_letters + string.digits
-    return "".join(secrets.choice(alphabet) for _ in range(65))
-
-
 def fetch_model(session, model, fetched_at=None):
     """查询一型号。失败返回 (None, reason)，不重试验证/WAF失败。"""
     headers = {"Origin": "https://service.miit-eidc.org.cn", "Referer": INDEX_URL,
                "X-Requested-With": "XMLHttpRequest"}
+    # 先访问查询入口，建立正常 Cookie 会话。
+    index = session.get(INDEX_URL)
+    if index is None:
+        return None, "入口页请求失败（HTTP/网络错误）"
     payload = session.post(LIST_URL, data={"querylb": "cp", "querydata": model,
                             "pageSize": "10", "pageNum": "1"}, headers=headers)
     if payload is None:
@@ -102,7 +104,6 @@ def fetch_model(session, model, fetched_at=None):
     if not row:
         return None, "型号列表无匹配记录"
     params = {k: row.get(k, "") for k in ("dataTag", "gid", "pc")}
-    params["NECaptchaValidate"] = _random_validate()
     detail = session.post(DETAIL_URL, data=params, headers=headers)
     if detail is None:
         return None, "参数页 POST 失败（HTTP/网络错误或验证未通过）"
@@ -135,7 +136,7 @@ def enrich(session, cars, fetched_at=None, limit=MAX_LOOKUPS):
     """最近批次优先少量补参；已有非空字段不覆盖。"""
     eligible = sorted((c for c in cars if c.get("miit")),
                       key=lambda c: (-(c["miit"].get("batch") or 0), c.get("model") or ""))
-    count = attempted = failed = photos = photo_failures = 0
+    count = attempted = failed = succeeded = photos = photo_failures = 0
     errors = []
     for car in eligible[:limit]:
         attempted += 1
@@ -144,6 +145,7 @@ def enrich(session, cars, fetched_at=None, limit=MAX_LOOKUPS):
             failed += 1
             errors.append("%s: %s" % (car.get("model"), err))
             continue
+        succeeded += 1
         params = car.setdefault("params", {})
         photo = result.pop("_photo_url", None)
         photo_error = result.pop("_photo_error", None)
@@ -158,6 +160,6 @@ def enrich(session, cars, fetched_at=None, limit=MAX_LOOKUPS):
         elif photo_error:
             photo_failures += 1
             errors.append("%s 照片: %s" % (car.get("model"), photo_error))
-    return {"attempted": attempted, "failed": failed, "fields": count,
+    return {"attempted": attempted, "succeeded": succeeded, "failed": failed, "fields": count,
             "photos": photos, "photo_failures": photo_failures,
             "errors": errors[:10]}
