@@ -104,3 +104,21 @@ class TestMiitCatalog(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_common_name_ending_with_pai_is_rejected():
+    import miit_catalog as mc
+    assert not mc._valid_common_name("问界牌", "")
+    assert not mc._valid_common_name("问界", "问界")
+    assert mc._valid_common_name("V9X,远山", "魏牌")
+
+
+def test_display_name_uses_first_alias():
+    import miit_catalog as mc
+    car = {"brand": "魏牌", "name": "魏牌 CC6530",
+           "miit": {"brand": "魏牌", "company": "长城汽车股份有限公司", "model_code": "CC6530"}}
+    rows = [{"company": "长城汽车股份有限公司", "brand": "魏牌牌", "model": "CC6530BJ01",
+             "common_name": "V9X,远山", "curb_weight_kg": "2650", "source_url": "u"}]
+    mc.apply_catalog([car], rows, "t")
+    assert car["name"] == "魏牌 V9X"
+    assert car["miit"]["common_name"] == "V9X,远山"

@@ -213,8 +213,10 @@ def _valid_common_name(value, brand=""):
     value = _clean_common_name(value)
     norm = _normalized(value)
     brand_norm = _normalized(re.sub(r"牌$", "", brand or ""))
+    # 通用名称不会以「牌」结尾；「问界牌」这类是续行错位拿到的商标
     return (len(norm) >= 2 and not re.fullmatch(r"[\W_]+", value or "")
-            and value != "牌" and (not brand_norm or norm != brand_norm))
+            and not value.endswith("牌")
+            and (not brand_norm or norm != brand_norm))
 
 
 def match_row(car, rows):
@@ -257,9 +259,11 @@ def apply_catalog(cars, rows, fetched_at):
         matches = match_row(car, rows)
         if not matches:
             continue
+        car_brand = (car.get("miit") or {}).get("brand") or car.get("brand") or ""
         common_names = sorted(set(_clean_common_name(r.get("common_name"))
                                   for r in matches if _valid_common_name(
-                                      r.get("common_name"), r.get("brand", ""))))
+                                      r.get("common_name"), r.get("brand", ""))
+                                  and _valid_common_name(r.get("common_name"), car_brand)))
         if len(common_names) == 1:
             common = " / ".join(common_names)
             car["miit"]["common_name"] = common
@@ -267,7 +271,8 @@ def apply_catalog(cars, rows, fetched_at):
                 "source": SOURCE, "fetched_at": fetched_at,
                 "source_url": matches[0]["source_url"]}
             brand = car.get("brand") or ""
-            display_common = common
+            # 官方通用名称可能列了别名（「V9X,远山」），车名只用第一个，完整写在 common_name
+            display_common = common.split(",")[0].strip()
             if brand and _normalized(common).startswith(_normalized(brand)):
                 display_common = common[len(brand):].strip()
             car["name"] = ("%s %s" % (brand, display_common)).strip()

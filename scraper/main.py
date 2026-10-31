@@ -48,7 +48,9 @@ def load_old_params():
     try:
         with open(path, encoding="utf-8") as f:
             old = json.load(f)
-        return {c.get("id"): c.get("params")
+        # miit_catalog 字段每次都按公告附件重算，不沿用旧值（避免旧的错配留下来）
+        return {c.get("id"): {k: v for k, v in c.get("params").items()
+                              if not (isinstance(v, dict) and v.get("source") == "miit_catalog")}
                 for c in old.get("cars") or []
                 if c.get("params")}
     except (OSError, ValueError):
