@@ -63,7 +63,7 @@ small{{color:#999}} li{{margin:8px 0}} textarea{{width:100%;height:70px;backgrou
 看到「已保存」就好了，App 下次刷新就能看到。</li></ol>
 <a class="btn" href="{eidc}" target="_blank" rel="noopener">打开工信部查询页</a>
 <p><small>如果查询后页面显示「403 Forbidden」，是工信部网站拦了这个网络（2026-10-31 实测家里网络查询会被拦），
-这时补不了，换个网络（比如手机关掉 Wi-Fi 用流量）再试，或者先不补。补不了也不影响 App 其他功能。</small></p></div>
+这时补不了，过一两天再试，或者先不补（存到 Mac 需要手机连着家里 Wi-Fi，所以换流量也不行）。补不了也不影响 App 其他功能。</small></p></div>
 <div class="card"><b>待补车型</b><ul>{items}</ul></div>
 </main><script>
 var host=location.host;
