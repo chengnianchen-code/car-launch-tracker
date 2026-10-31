@@ -15,3 +15,5 @@ logs/
 data/.auto_update.lock/
 data/.cars.prev.json
 data/.notify_state.json
+data/status.json
+data/miit/
