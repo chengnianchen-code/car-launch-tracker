@@ -440,6 +440,9 @@ def fetch(session, data_dir=None):
         # 页面月份按时间倒序排列，取最近 RECENT_MONTHS 个月
         for month_text, entries in groups[:RECENT_MONTHS]:
             for ent in entries:
+                if is_ambiguous_roundup(ent.get("title"), ent.get("title")):
+                    skipped += 1
+                    continue
                 parsed = parse_title(ent["title"], month_text)
                 if not parsed["events"] or not parsed["model"]:
                     skipped += 1
@@ -455,6 +458,20 @@ def fetch(session, data_dir=None):
     status["count"] = len(cars)
     status["ok"] = status["error"] is None
     return cars, status
+
+
+_ROUNDUP_TITLE = re.compile(r"(?:大盘点|探馆汇总|抢先看|近\s*\d+\s*款|\d+\s*款.{0,8}盘点)")
+
+
+def is_ambiguous_roundup(title, model=None):
+    """合集/盘点稿不代表一辆明确车型，避免落入待发布列表。"""
+    title = title or ""
+    model = model or ""
+    if _ROUNDUP_TITLE.search(title):
+        return True
+    if re.search(r"等|多款|近\s*\d+\s*款|汇总|探馆|盘点|抢先看", title) and ("/" in model or re.search(r"[/、，,]", model)):
+        return True
+    return bool(re.search(r"[/、，,]", model) and re.search(r"等|盤點|盘点|汇总|探馆|抢先看", title))
 
 
 _EVENT_ACTION = {"listed": "上市", "presale": "预售", "on_sale": "开售",

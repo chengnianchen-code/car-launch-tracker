@@ -281,9 +281,11 @@ def parse_doc_txt(txt):
             i += 5
         else:
             i += 1
-    # 只保留乘用车（轿车 / 多用途 / 运动型 / 越野 乘用车）
-    rows = [r for r in rows
-            if ("乘用车" in r["vehicle_type"] or "轿车" in r["vehicle_type"])]
+    # 只保留民用家用乘用车。排除专用/商用车，以及名称里偶然包含乘用车的车型。
+    allowed = ("轿车", "多用途乘用车", "运动型乘用车", "越野乘用车")
+    excluded = re.compile(r"公交|客车|货车|载货|仓栅|厢式|专用|专用车|冷藏|救护|邮政|旅居|底盘|运输车|垃圾车")
+    rows = [r for r in rows if any(t in r["vehicle_type"] for t in allowed)
+            and not excluded.search(r["vehicle_type"])]
     return rows
 
 

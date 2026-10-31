@@ -4,11 +4,17 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from autohome import _build_car, parse_title
+from autohome import _build_car, parse_title, is_ambiguous_roundup
 
 
 class TestParseTitle(unittest.TestCase):
     MONTH = "2026年10月"
+
+    def test_roundup_titles_filtered(self):
+        self.assertTrue(is_ambiguous_roundup("小米 澎程/全新宝马iX3等 近30款新车抢先看", "澎程/全新宝马iX3"))
+        self.assertTrue(is_ambiguous_roundup("2026新车大盘点", "某车"))
+        self.assertTrue(is_ambiguous_roundup("多款新车亮相", "甲/乙等"))
+        self.assertFalse(is_ambiguous_roundup("全新宝马iX3将于11月上市", "iX3"))
 
     def _evs(self, p):
         return [(e["type"], e["date"], e["confirmed"]) for e in p["events"]]

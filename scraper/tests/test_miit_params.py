@@ -55,6 +55,16 @@ class TestEnergyFromVehicleType(unittest.TestCase):
 
 
 class TestDocParams(unittest.TestCase):
+    def test_only_civilian_passenger_types(self):
+        rows = miit.parse_doc_txt(read_fixture("miit_411_excerpt.txt"))
+        self.assertTrue(rows)
+        self.assertTrue(all(any(t in r["vehicle_type"] for t in
+                                ("轿车", "多用途乘用车", "运动型乘用车", "越野乘用车"))
+                            for r in rows))
+        self.assertFalse(any(any(t in r["vehicle_type"] for t in
+                                 ("货车", "客车", "公交", "仓栅", "厢式", "专用"))
+                             for r in rows))
+
     def test_extract_from_gongshi_sample(self):
         """申报公示格式样例：尺寸/轴距/燃料/发动机/电机/电池都能解析。"""
         txt = read_fixture("miit_gongshi_sample.txt")

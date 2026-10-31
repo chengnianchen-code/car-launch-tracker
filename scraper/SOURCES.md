@@ -35,6 +35,20 @@
 
 **基本参数（params，实测 2026-10-31 第411批公告 doc）**
 
+**官方车辆查询系统（2026-10-31 任务5A）**
+
+- 新入口：`https://service.miit-eidc.org.cn/miitxxgk/gonggao/xxgk/index?querylb=cp`。
+  型号列表 POST `doCpQueryByeOne`，表单 `querylb=cp&querydata=<型号>&pageSize=10&pageNum=1`，
+  带浏览器 UA、Origin、Referer，可返回 JSON `cpList`。实测查询 `LXA6512` 返回 HTTP 200、
+  两条理想车型（gid/pc/dataTag/clxh 均可用）。
+- 参数页 `queryCpData?dataTag=Z&gid=ABE75236&pc=406` 的普通 GET 实测 HTTP 200，
+  但正文是标题“访问行为验证”的滑块验证 HTML（6971 字节），不是参数数据。未提交或伪造
+  `NECaptchaValidate`；不绕过验证码/WAF。未能取得参数 HTML，因此本次未写入官方参数。
+- 未对 `getPic` 发起批量下载：参数页未通过正常前端验证，无有效前端会话/token；照片结果
+  不能确认。本次工信部图仍留空。后续可在正常浏览器完成滑块后，同会话按少量车型获取参数，
+  再用 `getPic` 验证照片；列表接口已确认可作型号定位入口。
+- 请求量：2 次验证请求（一次列表 POST、一次参数页 GET）；没有扩大到最近批次全量。
+
 - **实测：公告 doc（《道路机动车辆生产企业及产品》（第411批））没有**
   外形尺寸/轴距/燃料种类/排量/功率/电池等字段——全文检索"外形尺寸/轴距/燃料种类/
   排量/电动机/储能装置/峰值功率"均为 0 次命中；正文只有产品准入表
