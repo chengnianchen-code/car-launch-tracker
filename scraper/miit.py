@@ -21,6 +21,7 @@ import re
 import subprocess
 import urllib.parse
 from html.parser import HTMLParser
+import eidc
 
 from normalize import car_id
 
@@ -495,6 +496,11 @@ def fetch(session, data_dir):
                     status["batches"].append(batch_info)
             except Exception as exc:  # 单篇失败不影响其他批次
                 log.error("解析%s文章失败 %s: %s", kind, it["href"], exc)
+        eidc_stats = eidc.enrich(session, cars, now)
+        status["eidc"] = eidc_stats
+        log.info("MIIT EIDC 参数补充：尝试 %d，失败 %d，字段 %d，照片 %d",
+                 eidc_stats["attempted"], eidc_stats["failed"],
+                 eidc_stats["fields"], eidc_stats["photos"])
     except Exception as exc:
         log.error("MIIT 来源失败: %s", exc)
         status["error"] = str(exc)[:300]

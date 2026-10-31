@@ -49,6 +49,20 @@ class PoliteSession:
                 time.sleep(2 * (attempt + 1))
         return None
 
+    def post(self, url, **kwargs):
+        """POST 并遵守同一请求间隔；最终失败返回 None。"""
+        self._wait()
+        try:
+            resp = self.session.post(url, timeout=self.timeout, **kwargs)
+            self._last_request = time.monotonic()
+            if resp.status_code == 200:
+                return resp
+            log.warning("HTTP %s for %s", resp.status_code, url)
+        except requests.RequestException as exc:
+            self._last_request = time.monotonic()
+            log.warning("POST failed %s: %s", url, exc)
+        return None
+
     def get_text(self, url, encoding=None, **kwargs):
         resp = self.get(url, **kwargs)
         if resp is None:
