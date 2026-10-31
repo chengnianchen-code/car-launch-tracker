@@ -78,8 +78,11 @@ document.getElementById('copy').onclick=function(){{cp(js);this.textContent='已
 def build(data):
     latest, miss = missing_cars(data)
     gen = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+    miit_cars = [c for c in data.get("cars", []) if (c.get("miit") or {}).get("batch")]
+    with_photo = sum(1 for c in miit_cars if (c.get("miit") or {}).get("photo_url"))
     status = {"generated_at": gen,
-              "miit_pending": {"batch": latest, "missing": len(miss), "helper_path": "miit/helper.html"}}
+              "miit_pending": {"batch": latest, "missing": len(miss), "helper_path": "miit/helper.html",
+                               "photos_have": with_photo, "photos_total": len(miit_cars)}}
     items = "".join(
         "<li><b>%s</b> %s<br>%s<small>%s</small></li>" % (
             html.escape(m["brand"] or ""), html.escape(m["name"] or ""),
