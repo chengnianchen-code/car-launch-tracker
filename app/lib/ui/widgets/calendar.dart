@@ -1,11 +1,8 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../../models/car.dart';
 import '../../models/stage.dart';
 import '../theme.dart';
-import '../motion/motion_spec.dart';
 import 'car_image.dart';
 import 'pressable_scale.dart';
 import '../motion/focal_rect.dart';
@@ -32,6 +29,7 @@ class LaunchCalendarCard extends StatefulWidget {
     required this.today,
     required this.dayCars,
     required this.onSelectDate,
+    this.onTapEventDate,
     required this.onTapCar,
     this.onTapCarAt,
   });
@@ -50,6 +48,7 @@ class LaunchCalendarCard extends StatefulWidget {
   final List<Car> dayCars;
 
   final ValueChanged<DateTime> onSelectDate;
+  final void Function(DateTime date, Rect rect)? onTapEventDate;
   final ValueChanged<Car> onTapCar;
   final Future<void> Function(Car car, Rect? rect)? onTapCarAt;
 
@@ -61,23 +60,10 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
     with SingleTickerProviderStateMixin {
   final Map<String, GlobalKey> _dayCellKeys = {};
   final List<GlobalKey> _thumbKeys = [];
-  final Set<int> _hiddenThumbs = {};
-  OverlayEntry? _gatherEntry;
-  late final AnimationController _gatherController = AnimationController(
-    vsync: this,
-    duration: MotionSpec.gather,
-  );
   late DateTime _month;
 
   /// 本次切月方向（-1 上月 / +1 下月），决定滑动进入方向。
   int _slideDir = 1;
-
-  @override
-  void dispose() {
-    _gatherEntry?.remove();
-    _gatherController.dispose();
-    super.dispose();
-  }
 
   Rect? _rectForKey(GlobalKey key) {
     final context = key.currentContext;
@@ -90,54 +76,7 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
       widget.onTapCar(car);
       return;
     }
-    final target = _rectForKey(_thumbKeys[index]);
-    if (widget.dayCars.length <= 1 ||
-        MediaQuery.disableAnimationsOf(context) ||
-        target == null) {
-      await callback(car, target);
-      return;
-    }
-    final sources = <Rect>[];
-    for (var i = 0; i < widget.dayCars.take(3).length; i++) {
-      final rect = _rectForKey(_thumbKeys[i]);
-      if (rect != null) sources.add(rect);
-    }
-    if (sources.length <= 1) {
-      await callback(car, target);
-      return;
-    }
-    setState(
-      () => _hiddenThumbs.addAll(List.generate(sources.length, (i) => i)),
-    );
-    _gatherController.value = 0;
-    _gatherEntry = OverlayEntry(
-      builder: (_) => _GatherOverlay(
-        cars: widget.dayCars.take(sources.length).toList(),
-        sources: sources,
-        target: target,
-        selectedIndex: index,
-        animation: _gatherController,
-      ),
-    );
-    Overlay.of(context).insert(_gatherEntry!);
-    // Start navigation from the gather controller's completion notification.
-    // This keeps the collapsed overlay and hidden source thumbnails in place
-    // while the route enters and while its reverse transition runs.
-    final navigated = Completer<void>();
-    void onGatherStatus(AnimationStatus status) {
-      if (status != AnimationStatus.completed) return;
-      _gatherController.removeStatusListener(onGatherStatus);
-      callback(car, target).then(navigated.complete, onError: navigated.completeError);
-    }
-
-    _gatherController.addStatusListener(onGatherStatus);
-    _gatherController.forward();
-    await navigated.future;
-    if (!mounted) return;
-    await _gatherController.reverse();
-    _gatherEntry?.remove();
-    _gatherEntry = null;
-    if (mounted) setState(_hiddenThumbs.clear);
+    await callback(car, _rectForKey(_thumbKeys[index]));
   }
 
   @override
@@ -265,7 +204,13 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
                           ),
                           isToday: _sameDay(day, widget.today),
                           isSelected: _sameDay(day, widget.selectedDate),
-                          onTap: () => widget.onSelectDate(day),
+                          onTap: () {
+                            widget.onSelectDate(day);
+                            final rect = _rectForKey(_dayCellKeys[formatDate(day)!]!);
+                            if (widget.eventDates.contains(formatDate(day)) && rect != null) {
+                              widget.onTapEventDate?.call(day, rect);
+                            }
+                          },
                         ),
                 ),
             ],
@@ -315,7 +260,7 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
               thumbKey: _thumbKeys.length > index
                   ? _thumbKeys[index]
                   : _newThumbKey(index),
-              hideThumb: _hiddenThumbs.contains(index),
+              hideThumb: false,
               onTap: widget.onTapCarAt == null
                   ? () => widget.onTapCar(dayCars[index])
                   : null,
@@ -625,64 +570,3 @@ class DayCarTile extends StatelessWidget {
   }
 }
 
-class _GatherOverlay extends StatelessWidget {
-  const _GatherOverlay({
-    required this.cars,
-    required this.sources,
-    required this.target,
-    required this.selectedIndex,
-    required this.animation,
-  });
-  final List<Car> cars;
-  final List<Rect> sources;
-  final Rect target;
-  final int selectedIndex;
-  final Animation<double> animation;
-
-  @override
-  Widget build(BuildContext context) => Positioned.fill(
-    child: IgnorePointer(
-      child: AnimatedBuilder(
-        animation: animation,
-        builder: (context, _) {
-          final t = CurvedAnimation(
-            parent: animation,
-            curve: MotionSpec.gatherCurve,
-          ).value;
-          final order = [
-            for (var i = 0; i < cars.length; i++)
-              if (i != selectedIndex) i,
-            selectedIndex,
-          ];
-          return Stack(
-            children: [
-              for (final i in order)
-                Positioned.fromRect(
-                  rect: Rect.lerp(
-                    sources[i],
-                    target.translate(
-                      i == selectedIndex ? 0 : (i - selectedIndex) * 3.0 * t,
-                      i == selectedIndex ? 0 : (i - selectedIndex) * 2.0 * t,
-                    ),
-                    t,
-                  )!,
-                  child: Opacity(
-                    opacity: i == selectedIndex ? 1 : 1 - t,
-                    child: Transform.scale(
-                      scale: 1 - 0.12 * t,
-                      child: RepaintBoundary(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: CarImage(car: cars[i], width: 40, height: 40),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
-    ),
-  );
-}

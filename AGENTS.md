@@ -66,11 +66,12 @@
 - 更新：每月乘联分会发布后改 JSON 里的 month/source/manufacturers，数字必须来自公开来源，不要估算。
 
 ## 动效规格
-- 全局导航统一使用 `app/lib/ui/motion/motion_spec.dart` 与 `FocalPageRoute`：前进展开 420ms，返回 340ms，曲线使用 emphasized。
-- 视觉中心取被点元素的全局 Rect；取不到时从屏幕中心展开。页面以圆角矩形裁剪展开，背景页轻微变暗并缩小；返回时反向收回。保留 Cupertino 系统交互返回手势。
-- 日历当天节点最多展示 3 辆车。多车点击时用 Overlay 从各缩略图真实位置在 `MotionSpec.gather`（200ms）内平移并轻缩放到被点缩略图位置，其他图略错位叠放并淡出，原位缩略图隐藏；收拢完成后才 push `FocalPageRoute`，以叠放点的 Rect 展开。返回先收回到该点，再在 200ms 内反向散开回原位。单车跳过收拢；reduce-motion 跳过收拢。缩略图不使用 Hero，Overlay 用 `RepaintBoundary` 和 `AnimatedBuilder`。
-- `MediaQuery.disableAnimations` 开启时，导航改为 150ms 淡入淡出，不执行裁剪展开。
-- 大图和滚动列表内容使用 `RepaintBoundary` 隔离绘制，避免转场逐帧重绘大列表。
+- 全局导航只用 `app/lib/ui/motion/container_route.dart` 的 `ContainerRoute` 和 `motion_spec.dart` 的 token。前进 360ms、返回 320ms，使用快速 ease-out 弹簧式减速曲线；系统返回手势和返回键共用反向动画。
+- 转场起点使用被点卡片车图区域的全局 Rect；无车图时使用整卡 Rect。容器从起点矩形扩展到全屏，圆角同步归零。目标页按全屏布局后缩放进容器，前段显示起点视觉并淡出；背景页保持静止，不变暗、不模糊、不移动。返回为镜像收回至起点位置。
+- 首页分类卡、工信部批次行、车辆卡、设置和编辑入口均使用统一容器路由。全 App 不使用 Hero，也不保留其他页面转场路由。
+- 日历有事件日期可打开当天车辆列表；日期格及其中缩略图作为同一视觉整体转场，不让多车缩略图单独飞行。首页“当天节点”车辆行保留，点车进入详情仍走统一容器路由。
+- `MediaQuery.disableAnimations` 开启时统一使用 150ms 淡入淡出，不执行容器裁剪变换。
+- 大图和滚动列表内容用 `RepaintBoundary` 隔离绘制，避免转场逐帧重绘大列表。
 
 ## 规矩
 - 中文说明和提交信息，说大白话。

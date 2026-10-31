@@ -21,7 +21,7 @@ import 'package:car_launch_tracker/ui/widgets/car_list_card.dart';
 import 'package:car_launch_tracker/ui/widgets/miit_car_card.dart';
 import 'package:car_launch_tracker/ui/widgets/pressable_scale.dart';
 import 'package:car_launch_tracker/ui/motion/motion_spec.dart';
-import 'package:car_launch_tracker/ui/soft_page_route.dart';
+import 'package:car_launch_tracker/ui/motion/container_route.dart';
 
 final Uint8List kTinyPng = Uint8List.fromList([
   0x89,
@@ -189,8 +189,8 @@ void main() {
     expect(find.byType(Hero), findsNothing);
   });
 
-  testWidgets('统一规格驱动路由，reduce-motion 使用 150ms 淡入', (tester) async {
-    expect(MotionSpec.gather, const Duration(milliseconds: 200));
+  testWidgets('统一规格驱动容器路由，reduce-motion 使用 150ms 淡入', (tester) async {
+    
     late Duration normal;
     await tester.pumpWidget(
       MaterialApp(
@@ -198,18 +198,18 @@ void main() {
           builder: (context) {
             normal = MotionSpec.duration(context);
             final reduceContext = context;
-            final route = FocalPageRoute<void>(
+            final route = ContainerRoute<void>(
               context: reduceContext,
               builder: (_) => const SizedBox(),
             );
-            expect(route.transitionDuration, MotionSpec.expand);
-            expect(route.reverseTransitionDuration, MotionSpec.reverse);
+            expect(route.transitionDuration, MotionSpec.forward);
+            expect(route.reverseTransitionDuration, MotionSpec.backward);
             return const SizedBox();
           },
         ),
       ),
     );
-    expect(normal, MotionSpec.expand);
+    expect(normal, MotionSpec.forward);
     late Duration reduced;
     await tester.pumpWidget(
       MaterialApp(
@@ -218,7 +218,7 @@ void main() {
           child: Builder(
             builder: (context) {
               reduced = MotionSpec.duration(context);
-              final route = FocalPageRoute<void>(
+              final route = ContainerRoute<void>(
                 context: context,
                 builder: (_) => const SizedBox(),
               );
@@ -306,12 +306,12 @@ void main() {
       home: const HomeScreen(),
     );
 
-    // 点 23 号 → 选中变化触发弹跳；动画中段缩放应超过 1
-    await tester.tap(find.text('23'));
+    // 点无事件日期避免进入当天列表，选中变化触发弹跳。
+    await tester.tap(find.text('1'));
     await tester.pump(); // 重建：didUpdateWidget 启动弹跳 ticker
     await tester.pump(const Duration(milliseconds: 170));
     final scaleFinder = find
-        .ancestor(of: find.text('23'), matching: find.byType(ScaleTransition))
+        .ancestor(of: find.text('1'), matching: find.byType(ScaleTransition))
         .first;
     expect(
       tester.widget<ScaleTransition>(scaleFinder).scale.value,

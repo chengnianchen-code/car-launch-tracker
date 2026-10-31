@@ -9,7 +9,7 @@ import '../models/stage.dart';
 import 'app_scope.dart';
 import 'edit_screen.dart';
 import 'theme.dart';
-import 'soft_page_route.dart';
+import 'motion/container_route.dart';
 import 'widgets/car_image.dart';
 import 'widgets/pressable_scale.dart';
 import 'widgets/tags.dart';
@@ -72,7 +72,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final car = _car;
     if (car == null) return;
     final saved = await Navigator.of(context).push<bool>(
-      FocalPageRoute<bool>(
+      ContainerRoute<bool>(
         context: context,
         builder: (_) => EditScreen(car: car),
       ),

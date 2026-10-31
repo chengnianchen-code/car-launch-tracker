@@ -173,7 +173,7 @@ void main() {
     }
   });
 
-  testWidgets('日历：点日期切换当天列表；无节点日期显示空文案', (tester) async {
+  testWidgets('日历：点有事件日期打开当天列表；返回后无节点日期显示空文案', (tester) async {
     await pumpApp(tester, client: MockClient((req) async {
       return http.Response(snapshot, 200,
           headers: {'content-type': 'application/json; charset=utf-8'});
@@ -182,8 +182,9 @@ void main() {
     // 点 23 号（3 个节点）
     await tester.tap(find.text('23'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('10月23日 · 当天节点'), findsOneWidget);
-    expect(find.byType(DayCarTile), findsNWidgets(3));
+    expect(find.textContaining('10月23日 · 3辆'), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pumpAndSettle();
 
     // 点 1 号（无节点）→ 空文案
     await tester.tap(find.text('1'));

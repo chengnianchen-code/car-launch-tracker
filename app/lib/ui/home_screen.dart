@@ -11,9 +11,10 @@ import '../repository/car_repository.dart';
 import 'app_scope.dart';
 import 'category_screen.dart';
 import 'detail_screen.dart';
+import 'day_list_screen.dart';
 import 'edit_screen.dart';
 import 'settings_screen.dart';
-import 'soft_page_route.dart';
+import 'motion/container_route.dart';
 import 'theme.dart';
 import 'widgets/calendar.dart';
 import 'widgets/category_card.dart';
@@ -89,9 +90,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _openDetail(Car car, [Rect? focalRect]) async {
     await Navigator.of(context).push(
-      FocalPageRoute<void>(
+      ContainerRoute<void>(
         context: context,
-        focalRect: focalRect,
+        startRect: focalRect,
         builder: (_) => DetailScreen(
           car: car,
           miitBatches: _result?.miitBatches ?? const [],
@@ -104,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void _openCategory(CarCategory category) {
     Navigator.of(context)
         .push(
-          FocalPageRoute<void>(
+          ContainerRoute<void>(
             context: context,
             builder: (_) => CategoryScreen(category: category),
           ),
@@ -118,7 +119,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _openEdit() async {
     final saved = await Navigator.of(context).push<bool>(
-      FocalPageRoute<bool>(
+      ContainerRoute<bool>(
         context: context,
         builder: (_) => const EditScreen(),
       ),
@@ -129,7 +130,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void _openSettings() {
     Navigator.of(context)
         .push(
-          FocalPageRoute<void>(
+          ContainerRoute<void>(
             context: context,
             builder: (_) => const SettingsScreen(),
           ),
@@ -193,6 +194,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     today: today,
                     dayCars: dayCars,
                     onSelectDate: (d) => setState(() => _selectedDate = d),
+                    onTapEventDate: (date, rect) {
+                      final matching = carsOnDate(cars, date);
+                      if (matching.isEmpty) return;
+                      Navigator.of(context).push(ContainerRoute<void>(
+                        context: context,
+                        startRect: rect,
+                        builder: (_) => DayListScreen(date: date, cars: matching),
+                      ));
+                    },
                     onTapCar: _openDetail,
                     onTapCarAt: _openCalendarCar,
                   )
