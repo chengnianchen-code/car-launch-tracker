@@ -174,3 +174,10 @@ APK 输出在 `app/build/app/outputs/flutter-apk/`：
   手动新增的车始终保留；手动来源标注为"手动"。
 - 抓取端抓不到的参数字段整个省略，App 显示"—"，绝不编造。
 
+
+## 自动更新（家里 Wi-Fi，不上云）
+- Mac 上两个用户级 LaunchAgent：`com.xinche.serve` 常驻数据服务；`com.xinche.update` 每天 0:00 抓取并审核（`scripts/auto_update.sh`，日志在 `logs/`）。
+- 手机 App 启动/回到前台时在 Wi-Fi 下自动拉新数据和图片，先试 `http://MacBook-Air-3.local:8787`，再试上次成功的 IP。不用重装。
+- 工信部车的通用名称、整备质量、电池、排量来自公告附件 2/3（官方、无验证码）；长宽高、轴距、白底照片只有 EIDC 查询系统有，需要人自己过滑块。
+- 补照片（可选）：Mac 通知或 App 横幅提示后，手机浏览器打开 `http://MacBook-Air-3.local:8787/miit/helper.html` 按步骤操作；电脑上可运行 `./miit_verify.sh`。
+- 停用自动更新：`launchctl bootout gui/$(id -u)/com.xinche.update`。
