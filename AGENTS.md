@@ -66,11 +66,12 @@
 - 更新：每月乘联分会发布后改 JSON 里的 month/source/manufacturers，数字必须来自公开来源，不要估算。
 
 ## 动效规格
-- 全局导航只用 `app/lib/ui/motion/container_route.dart` 的 `ContainerRoute` 和 `motion_spec.dart` 的 token。前进 360ms、返回 320ms，使用快速 ease-out 弹簧式减速曲线；系统返回手势和返回键共用反向动画。
-- 转场起点：卡片里用 `MotionOrigin`（`focal_rect.dart`）包住车图区域，`PressableScale` 按下时 `FocalRectTracker.recordFrom` 记录它的全局 Rect、圆角和车图 widget；卡片没有 `MotionOrigin`（如分类卡）时用整卡 Rect。日历日期格由 `calendar.dart` 的 `_dayOrigin` 直接传入 `FocalOrigin`（日期格快照）。
-- 容器从起点矩形扩展到全屏，圆角从卡片圆角线性归零。目标页按全屏布局后等比 cover 缩放进容器（顶部对齐）；起点车图保持原比例贴容器顶部，与目标页头图基本重合，只在前 30% 进度里与目标页交叉淡化（打开时车图很快淡出，返回时车图在最后落位前才浮现），避免重影。背景页保持静止，不变暗、不模糊、不移动。
+- 全局导航只用 `app/lib/ui/motion/container_route.dart` 的 `ContainerRoute` 和 `motion_spec.dart` 的 token。前进 520ms、返回 460ms，曲线 easeOutCubic（返回用其 flipped）；系统返回手势和返回键共用反向动画。
+- 转场起点：整张卡片。`CarListCard`/`MiitCarCard` 用 `MotionOrigin(borderRadius: 24, color: AppTheme.surface)` 包住卡片 Material，`PressableScale` 按下时 `FocalRectTracker.recordFrom` 记录其全局 Rect、圆角、底色和卡片内容；没有 `MotionOrigin` 的卡片（如分类卡）用 PressableScale 包住的整块。日历日期格由 `calendar.dart` 的 `_dayOrigin` 传入 `FocalOrigin`（日期格快照）。
+- 容器从整张卡片展开到全屏，圆角从 24 归零，容器底色 = 卡片底色。先出后进（fade-through）：t∈[0,.2] 卡片内容淡出，t∈[.2,.45] 目标页淡入，两者任何一帧都不同时可见（无重影）；返回反过来。背景页静止，不变暗、不移动。
 - 返回：pop 时重新量一次起点位置，空间上镜像缩回原车图；时间曲线用 `containerCurve.flipped`，松手立刻开始收、最后轻落，不会先停顿再猛缩。
-- 逐帧验收：`RUN_SCREENSHOTS=1 flutter test test/motion_frames_test.dart` 每 40ms 截一帧到 `test/screenshots/v7_frames/<场景>/`（card_detail、calendar_3cars、calendar_4cars、miit_detail），并断言首帧容器 = 起点、展开单调变大、返回单调变小、终点回到原位、全程无 Hero、日历缩略图回原位。
+- 逐帧验收：`RUN_SCREENSHOTS=1 flutter test test/motion_frames_test.dart` 每 40ms 截一帧（打开 0–640ms，返回 40–560ms）到 `test/screenshots/v7_frames/<场景>/`（card_detail、calendar_3cars、calendar_4cars、miit_detail），并断言首帧容器 = 起点、展开单调变大、返回单调变小、终点回到原位、全程无 Hero、卡片内容与目标页不同时可见、日历缩略图回原位。
+- 工信部能源分类：产品名称写「插电式」/「增程」的一律混动（增程优先，`miit.py` 与 `Car.energyType` 双重保证），公告 doc 抓到的燃料种类不得覆盖为纯电。
 - 工信部申报照片（`images/miit/`）在卡片和详情头图一律 `BoxFit.cover`、`CarImage.miitAlignment`（略偏上）铺满，不留黑白边；无图用整块渐变占位。`CarRepository` 缓存已读的图片字节，详情头图同步出图，转场中不会先空一帧。
 - 首页分类卡、工信部批次行、车辆卡、设置和编辑入口均使用统一容器路由。全 App 不使用 Hero，也不保留其他页面转场路由。
 - 日历有事件日期可打开当天车辆列表；日期格及其中缩略图作为同一视觉整体转场，不让多车缩略图单独飞行。首页“当天节点”车辆行保留，点车进入详情仍走统一容器路由。

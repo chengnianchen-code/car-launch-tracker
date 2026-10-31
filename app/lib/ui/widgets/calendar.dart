@@ -86,7 +86,11 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
       } catch (_) {}
     }
     return FocalOrigin(
-        rect: rect, preview: preview, context: context, radius: 14);
+        rect: rect,
+        preview: preview,
+        context: context,
+        radius: 14,
+        color: AppTheme.surface);
   }
 
 

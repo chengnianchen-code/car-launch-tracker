@@ -17,7 +17,7 @@ import '../motion/focal_rect.dart';
 ///   点击浏览器打开 source_url；没有任何三类事件显示"发布会时间待公布"）；
 /// - 已上市：车图 → 车名 + 能源徽标 + 阶段 → 参数精简行。
 /// 车图统一深色底与宽向填充，收掉原图左右空白。
-/// 交互：PressableScale 按压缩放；车图 Hero 共享元素进详情页。
+/// 交互：PressableScale 按压缩放；整张卡片作为 ContainerRoute 起点展开进详情页。
 class CarListCard extends StatelessWidget {
   const CarListCard({super.key, required this.car, this.onTap});
 
@@ -30,43 +30,44 @@ class CarListCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       child: PressableScale(
-        child: Material(
+        child: MotionOrigin(
+          borderRadius: 24,
           color: AppTheme.surface,
-          borderRadius: BorderRadius.circular(24),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: MotionOrigin(
-                    borderRadius: 20,
+          child: Material(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.circular(24),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AspectRatio(
+                    aspectRatio: 16 / 9,
                     child: RepaintBoundary(child: CarImage(car: car)),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _nameRow(cat),
-                      const SizedBox(height: 8),
-                      Text(
-                        paramsSummary(car),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppTheme.textSecondary,
-                          fontSize: 12.5,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _nameRow(cat),
+                        const SizedBox(height: 8),
+                        Text(
+                          paramsSummary(car),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppTheme.textSecondary,
+                            fontSize: 12.5,
+                          ),
                         ),
-                      ),
-                      if (cat == 'pending') _buildPendingEvents(),
-                    ],
+                        if (cat == 'pending') _buildPendingEvents(),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

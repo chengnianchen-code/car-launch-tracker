@@ -295,8 +295,8 @@ def parse_doc_txt(txt):
 # 产品名称里的能源类型词（顺序敏感："插电式"要在"混合动力"前判断）。
 # 三分类：所有混合动力归 hybrid。
 _ENERGY_MARKERS = [
+    ("增程", "hybrid", "erev"),   # 「插电式增程混合动力」算增程
     ("插电式", "hybrid", "phev"),
-    ("增程", "hybrid", "erev"),
     ("燃料电池", "bev", "fcev"),
     ("纯电动", "bev", None),
     ("轻混", "hybrid", "mhev"),
@@ -318,6 +318,8 @@ def energy_from_vehicle_type(vtype):
     if "PHEV" in upper:
         return "hybrid", "phev", "插电式"
     if "EREV" in upper or "REEV" in upper:
+        return "hybrid", "erev", "增程"
+    if "增程" in text:
         return "hybrid", "erev", "增程"
     if "HEV" in upper:
         return "hybrid", "hev", "混合动力"
@@ -425,7 +427,9 @@ def _doc_params_for_row(txt, row, article_url, fetched_at):
         if field == "fuel_text":
             # 燃料种类原文：由它推导 energy_type（比产品名称更准），不单独存
             ftype, fsub = derive_energy_from_fuel(value)
-            if ftype:
+            # 产品名称已写明插电式/增程（混动）时以名称为准：doc 里的燃料种类
+            # 可能是相邻条目错位抓到的，不能把混动改成纯电
+            if ftype and not (etype == "hybrid" and sub in ("phev", "erev")):
                 params["energy_type"] = {
                     "value": ftype, "source": SOURCE_ID,
                     "fetched_at": fetched_at, "source_url": article_url,
@@ -452,12 +456,12 @@ def derive_energy_from_fuel(fuel_text):
         return None, None
     if "燃料电池" in t or "氢" in t:
         return "bev", "fcev"
-    if "纯电动" in t:
-        return "bev", None
-    if "插电" in t:
-        return "hybrid", "phev"
     if "增程" in t:
         return "hybrid", "erev"
+    if "插电" in t:
+        return "hybrid", "phev"
+    if "纯电动" in t:
+        return "bev", None
     if "轻混" in t or "48v" in t.lower() or "mhev" in t.lower():
         return "hybrid", "mhev"
     has_elec = "电" in t

@@ -141,7 +141,7 @@ void main() {
       }
 
       /// 点 [tapTarget] → 每 40ms 截一帧到展开结束 → 停 → 返回 → 每 40ms 截一帧。
-      /// 断言：首帧容器 = [origin]；展开单调变大；返回单调变小；返回末帧 = 原位置；没有 Hero。
+      /// 断言：首帧容器 = [origin]（整张卡片）；卡片内容与目标页任何一帧不同时可见；展开单调变大；返回单调变小；返回末帧 = 原位置；没有 Hero。
       Future<void> drive(String scene, Finder tapTarget, Rect origin) async {
         ContainerRoute.debugRect.value = null;
         await warm();
@@ -156,9 +156,12 @@ void main() {
             reason: '$scene 起点 $first vs $origin');
         var prev = first;
         await capture(scene, 'open', 1);
-        for (var ms = 40; ms <= 480; ms += 40) {
+        for (var ms = 40; ms <= 640; ms += 40) {
           await tester.pump(const Duration(milliseconds: 40));
           final r = ContainerRoute.debugRect.value!;
+          final (pv, pg) = ContainerRoute.debugOpacity;
+          expect(pv * pg, 0,
+              reason: '$scene $ms 卡片内容($pv)和目标页($pg)同时可见＝重影');
           expect(r.width + .01, greaterThanOrEqualTo(prev.width),
               reason: '$scene open $ms $prev -> $r');
           expect(r.height + .01, greaterThanOrEqualTo(prev.height),
@@ -170,9 +173,12 @@ void main() {
         tester.state<NavigatorState>(find.byType(Navigator)).pop();
         await tester.pump();
         prev = ContainerRoute.debugRect.value!;
-        for (var ms = 40; ms <= 440; ms += 40) {
+        for (var ms = 40; ms <= 560; ms += 40) {
           await tester.pump(const Duration(milliseconds: 40));
           final r = ContainerRoute.debugRect.value!;
+          final (pv, pg) = ContainerRoute.debugOpacity;
+          expect(pv * pg, 0,
+              reason: '$scene $ms 卡片内容($pv)和目标页($pg)同时可见＝重影');
           expect(r.width - .01, lessThanOrEqualTo(prev.width),
               reason: '$scene back $ms $prev -> $r');
           expect(r.height - .01, lessThanOrEqualTo(prev.height),
@@ -187,6 +193,7 @@ void main() {
         expect(find.byType(DayListScreen), findsNothing);
       }
 
+      // 起点 = 整张卡片（MotionOrigin 包住卡片 Material）
       Rect originOf(Finder card) => tester.getRect(
           find.descendant(of: card, matching: find.byType(MotionOrigin)).first);
 

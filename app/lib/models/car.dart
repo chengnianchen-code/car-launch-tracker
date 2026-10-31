@@ -422,14 +422,21 @@ class Car {
 
   /// energy_type 三分类：`bev` / `hybrid` / `ice` / null（未知）。
   /// 旧版 `nev` 按 sub_type 自动映射（见 [normalizeEnergyType]）。
-  String? get energyType => normalizeEnergyType(
+  String? get energyType => _miitEnergy?.$1 ?? normalizeEnergyType(
     params['energy_type']?.textValue,
     params['energy_type']?.subType,
     energyDetail,
   );
 
   /// 能源细分：bev/phev/reev/erev/fcev/hev。
-  String? get energySubType => params['energy_type']?.subType;
+  String? get energySubType =>
+      _miitEnergy?.$2 ?? params['energy_type']?.subType;
+
+  /// 工信部公告「产品名称」写明插电式/增程的，以它为准（混动），
+  /// 不让公告 doc 里错位抓到的「燃料种类」把它改成纯电。
+  /// 「插电式增程混合动力」算增程。
+  (String, String, String)? get _miitEnergy =>
+      miitEnergyFromProductName(miit?.productName);
 
   /// 官网链接（params.official_url.value）；无链接/空返回 null。
   String? get officialUrl {
@@ -455,7 +462,8 @@ class Car {
   }
 
   /// 能源类型原文（如"纯电动""汽油"）。
-  String? get energyDetail => params['energy_detail']?.textValue;
+  String? get energyDetail =>
+      _miitEnergy?.$3 ?? params['energy_detail']?.textValue;
 
   int? _intParam(String key) => params[key]?.numValue?.toInt();
   num? _numParam(String key) => params[key]?.numValue;
@@ -740,4 +748,12 @@ class CarsData {
 
   static CarsData parse(String jsonStr) =>
       CarsData.fromJson(jsonDecode(jsonStr) as Map<String, dynamic>);
+}
+
+/// 工信部产品名称 → (energy_type, sub_type, 燃料类型文字)；名称里没写插电/增程返回 null。
+(String, String, String)? miitEnergyFromProductName(String? name) {
+  final n = name ?? '';
+  if (n.contains('增程')) return ('hybrid', 'erev', '增程式混合动力');
+  if (n.contains('插电')) return ('hybrid', 'phev', '插电式混合动力');
+  return null;
 }

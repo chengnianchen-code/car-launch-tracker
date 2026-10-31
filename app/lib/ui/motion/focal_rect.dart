@@ -7,13 +7,21 @@ Rect? focalRectOf(BuildContext context) {
   return render.localToGlobal(Offset.zero) & render.size;
 }
 
-/// 标记卡片里的「车图区域」：转场从这里展开、返回时缩回这里。
-/// 一张卡片里只放一个；没有 MotionOrigin 的卡片用整张卡片做起点。
+/// 标记转场起点（整张卡片）：转场从它的边界展开、返回时缩回它。
+/// 一张卡片里只放一个；没有 MotionOrigin 的卡片用 PressableScale 包住的整块做起点。
 class MotionOrigin extends StatelessWidget {
-  const MotionOrigin({super.key, required this.child, this.borderRadius = 16});
+  const MotionOrigin({
+    super.key,
+    required this.child,
+    this.borderRadius = 16,
+    this.color,
+  });
 
   final Widget child;
   final double borderRadius;
+
+  /// 卡片底色：容器在两段内容交替的空档里显示这个颜色，与卡片无缝衔接。
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => child;
@@ -21,8 +29,15 @@ class MotionOrigin extends StatelessWidget {
 
 /// 一次点击记录下来的起点：位置、圆角、起点内容（车图）和起点 context（返回时重新量位置）。
 class FocalOrigin {
-  FocalOrigin({required this.rect, this.preview, this.context, this.radius = 16});
+  FocalOrigin({
+    required this.rect,
+    this.preview,
+    this.context,
+    this.radius = 16,
+    this.color,
+  });
   final Rect rect;
+  final Color? color;
   final Widget? preview;
   final BuildContext? context;
   final double radius;
@@ -43,7 +58,7 @@ abstract final class FocalRectTracker {
   static FocalOrigin? _last;
   static DateTime _at = DateTime.fromMillisecondsSinceEpoch(0);
 
-  /// 从被点的卡片 [cardContext] 里找 MotionOrigin（车图）；找不到就用整张卡片。
+  /// 从被点的卡片 [cardContext] 里找 MotionOrigin（整张卡片）；找不到就用 [cardContext] 本身。
   static void recordFrom(BuildContext cardContext) {
     _at = DateTime.now();
     Element? found;
@@ -63,7 +78,12 @@ abstract final class FocalRectTracker {
       if (rect != null) {
         final w = origin.widget as MotionOrigin;
         _last = FocalOrigin(
-            rect: rect, preview: w.child, context: origin, radius: w.borderRadius);
+          rect: rect,
+          preview: w.child,
+          context: origin,
+          radius: w.borderRadius,
+          color: w.color,
+        );
         return;
       }
     }

@@ -21,9 +21,27 @@ class TestEnergyFromVehicleType(unittest.TestCase):
             ("hybrid", "phev", "插电式"))
 
     def test_reev_word_after_plug(self):
-        """"插电式增程…"按插电式（phev）记（标记顺序敏感）。"""
+        """"插电式增程…"按增程（erev）记，归混动。"""
         self.assertEqual(miit.energy_from_vehicle_type("插电式增程混合动力厢式货车"),
-                         ("hybrid", "phev", "插电式"))
+                         ("hybrid", "erev", "增程"))
+
+    def test_product_name_hybrid_beats_misaligned_fuel_text(self):
+        """问界 M8（SKE6522）：产品名称写插电式增程，doc 燃料种类错位成纯电动，也必须是混动。"""
+        txt = "SKE6522 燃料种类：纯电动 "
+        row = {"model": "SKE6522", "vehicle_type": "插电式增程混合动力多用途乘用车"}
+        orig = miit.extract_doc_params
+        miit.extract_doc_params = lambda t, m: {"fuel_text": "纯电动"}
+        try:
+            params = miit._doc_params_for_row(txt, row, "u", "t")
+        finally:
+            miit.extract_doc_params = orig
+        self.assertEqual(params["energy_type"]["value"], "hybrid")
+        self.assertEqual(params["energy_type"]["sub_type"], "erev")
+        self.assertNotEqual(params["energy_detail"]["value"], "纯电动")
+
+    def test_fuel_text_plug_before_bev(self):
+        self.assertEqual(miit.derive_energy_from_fuel("插电式混合动力（纯电动+汽油）"),
+                         ("hybrid", "phev"))
 
     def test_reev(self):
         self.assertEqual(miit.energy_from_vehicle_type("增程式混合动力轿车"),
@@ -128,10 +146,10 @@ class TestDocParamsForRow(unittest.TestCase):
         rows = miit.parse_doc_txt(txt)
         phev = next(r for r in rows if r["model"] == "CA6500")
         params = miit._doc_params_for_row(txt, phev, self.URL, self.FETCHED)
-        # 燃料种类"汽油/电混合动力"比产品名称更准：ice + hev
+        # 产品名称写明插电式：以名称为准（插混），燃料种类不覆盖
         self.assertEqual(params["energy_type"]["value"], "hybrid")
-        self.assertEqual(params["energy_type"]["sub_type"], "hev")
-        self.assertEqual(params["energy_detail"]["value"], "汽油/电混合动力")
+        self.assertEqual(params["energy_type"]["sub_type"], "phev")
+        self.assertEqual(params["energy_detail"]["value"], "插电式")
         self.assertEqual(params["length_mm"]["value"], 5200)
         self.assertEqual(params["wheelbase_mm"]["value"], 3100)
         self.assertEqual(params["engine_kw"]["value"], 175)
