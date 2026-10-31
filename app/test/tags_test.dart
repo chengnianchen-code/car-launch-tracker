@@ -5,13 +5,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:car_launch_tracker/ui/theme.dart';
 import 'package:car_launch_tracker/ui/widgets/tags.dart';
 
-Future<void> pumpBadge(WidgetTester tester, String? energyType,
-    {String? subType}) async {
-  await tester.pumpWidget(MaterialApp(
-    home: Scaffold(
-      body: EnergyBadge(energyType: energyType, subType: subType),
+Future<void> pumpBadge(
+  WidgetTester tester,
+  String? energyType, {
+  String? subType,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: EnergyBadge(energyType: energyType, subType: subType),
+      ),
     ),
-  ));
+  );
 }
 
 Color? _textColor(WidgetTester tester, String label) =>
@@ -45,14 +50,14 @@ void main() {
     expect(find.text('增程'), findsOneWidget);
   });
 
-  testWidgets('燃油（ice）：灰色"燃油"，无细分小字', (tester) async {
+  testWidgets('燃油（ice）：红色"燃油"，无细分小字', (tester) async {
     await pumpBadge(tester, 'ice');
     expect(find.text('燃油'), findsOneWidget);
     expect(_textColor(tester, '燃油'), AppTheme.iceColor);
     expect(find.text('油电混合'), findsNothing);
   });
 
-  testWidgets('油电混合（ice+hev）：灰色"燃油" + 小字"油电混合"', (tester) async {
+  testWidgets('油电混合（ice+hev）：红色"燃油" + 小字"油电混合"', (tester) async {
     await pumpBadge(tester, 'ice', subType: 'hev');
     expect(find.text('燃油'), findsOneWidget);
     expect(find.text('油电混合'), findsOneWidget);
@@ -61,7 +66,7 @@ void main() {
   testWidgets('未知（null）：灰色"待确认"', (tester) async {
     await pumpBadge(tester, null);
     expect(find.text('待确认'), findsOneWidget);
-    expect(_textColor(tester, '待确认'), AppTheme.iceColor);
+    expect(_textColor(tester, '待确认'), AppTheme.unknownEnergyColor);
   });
 
   testWidgets('旧 nev 映射：bev/phev → 纯电/混动；推不出 → 待确认', (tester) async {

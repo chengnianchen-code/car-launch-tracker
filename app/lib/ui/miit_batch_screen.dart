@@ -4,6 +4,7 @@ import '../models/car.dart';
 import '../models/categories.dart';
 import 'app_scope.dart';
 import 'detail_screen.dart';
+import 'soft_page_route.dart';
 import 'theme.dart';
 import 'widgets/entrance.dart';
 import 'widgets/miit_car_card.dart';
@@ -64,7 +65,7 @@ class _MiitBatchScreenState extends State<MiitBatchScreen> {
 
   void _openDetail(Car car) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      SoftPageRoute<void>(
         builder: (_) => DetailScreen(car: car, miitBatches: widget.miitBatches),
       ),
     );

@@ -22,36 +22,95 @@ import 'package:car_launch_tracker/ui/widgets/miit_car_card.dart';
 import 'package:car_launch_tracker/ui/widgets/pressable_scale.dart';
 
 final Uint8List kTinyPng = Uint8List.fromList([
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
-  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
-  0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x62, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
-  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x62,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0x0D,
+  0x0A,
+  0x2D,
+  0xB4,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
 ]);
 
 Future<String> snapshotJson() =>
     rootBundle.loadString('assets/snapshot/cars.json');
 
 Car testCar({String id = '测试-ev', String stage = 'listed'}) => Car(
-      id: id,
-      brand: '测试',
-      model: 'EV',
-      name: '测试 EV',
-      imageUrl: null,
-      stage: stage,
-      params: {
-        'energy_type':
-            CarParam(value: 'bev', source: 'autohome_params'),
-      },
-      timeline: [
-        TimelineEvent(
-            type: 'listed',
-            date: DateTime(2026, 10, 16),
-            confirmed: true,
-            source: 'autohome'),
-      ],
-    );
+  id: id,
+  brand: '测试',
+  model: 'EV',
+  name: '测试 EV',
+  imageUrl: null,
+  stage: stage,
+  params: {'energy_type': CarParam(value: 'bev', source: 'autohome_params')},
+  timeline: [
+    TimelineEvent(
+      type: 'listed',
+      date: DateTime(2026, 10, 16),
+      confirmed: true,
+      source: 'autohome',
+    ),
+  ],
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -82,27 +141,32 @@ void main() {
       client: client,
       cacheDirProvider: () async => dir,
     );
-    await tester.pumpWidget(CarLaunchApp(
-      repository: repository,
-      settings: settings,
-      imageProviderFactory: (url) => MemoryImage(kTinyPng),
-      home: home,
-    ));
+    await tester.pumpWidget(
+      CarLaunchApp(
+        repository: repository,
+        settings: settings,
+        imageProviderFactory: (url) => MemoryImage(kTinyPng),
+        home: home,
+      ),
+    );
     await tester.pumpAndSettle();
     return repository;
   }
 
-  testWidgets('Hero 共享元素：列表卡片与详情页车图 tag 均为 car-photo-<id>',
-      (tester) async {
+  testWidgets('Hero 共享元素：列表卡片与详情页车图 tag 均为 car-photo-<id>', (tester) async {
     final car = testCar();
     await pumpApp(
       tester,
       client: MockClient((req) async => http.Response('{"cars": []}', 200)),
-      home: Scaffold(body: ListView(children: [CarListCard(car: car)])),
+      home: Scaffold(
+        body: ListView(children: [CarListCard(car: car)]),
+      ),
     );
     expect(
-      tester.widget<Hero>(find.byType(Hero)).tag,
-      'car-photo-测试-ev',
+      tester
+          .widgetList<Hero>(find.byType(Hero))
+          .any((hero) => hero.tag == 'car-photo-测试-ev'),
+      isTrue,
     );
 
     // 工信部卡片同样带 Hero tag
@@ -110,11 +174,15 @@ void main() {
     await pumpApp(
       tester,
       client: MockClient((req) async => http.Response('{"cars": []}', 200)),
-      home: Scaffold(body: ListView(children: [MiitCarCard(car: car)])),
+      home: Scaffold(
+        body: ListView(children: [MiitCarCard(car: car)]),
+      ),
     );
     expect(
-      tester.widget<Hero>(find.byType(Hero)).tag,
-      'car-photo-测试-ev',
+      tester
+          .widgetList<Hero>(find.byType(Hero))
+          .any((hero) => hero.tag == 'car-photo-测试-ev'),
+      isTrue,
     );
 
     // 详情页大图位置是同一 tag 的另一端
@@ -125,8 +193,10 @@ void main() {
       home: DetailScreen(car: car),
     );
     expect(
-      tester.widget<Hero>(find.byType(Hero)).tag,
-      'car-photo-测试-ev',
+      tester
+          .widgetList<Hero>(find.byType(Hero))
+          .any((hero) => hero.tag == 'car-photo-测试-ev'),
+      isTrue,
     );
   });
 
@@ -134,12 +204,16 @@ void main() {
     await pumpApp(
       tester,
       client: MockClient((req) async => http.Response('{"cars": []}', 200)),
-      home: Scaffold(body: ListView(children: [CarListCard(car: testCar())])),
+      home: Scaffold(
+        body: ListView(children: [CarListCard(car: testCar())]),
+      ),
     );
 
     final pressable = find.byType(PressableScale).first;
     final scaleFinder = find.descendant(
-        of: pressable, matching: find.byType(AnimatedScale));
+      of: pressable,
+      matching: find.byType(AnimatedScale),
+    );
     expect(tester.widget<AnimatedScale>(scaleFinder).scale, 1.0);
 
     // 按下：缩到 0.97
@@ -157,8 +231,11 @@ void main() {
     await pumpApp(
       tester,
       client: MockClient((req) async {
-        return http.Response(snapshot, 200,
-            headers: {'content-type': 'application/json; charset=utf-8'});
+        return http.Response(
+          snapshot,
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
       }),
       home: const HomeScreen(),
     );
@@ -166,12 +243,20 @@ void main() {
     expect(find.text('2026年10月'), findsOneWidget);
 
     // 左滑 → 下月
-    await tester.fling(find.byType(LaunchCalendarCard), const Offset(-300, 0), 800);
+    await tester.fling(
+      find.byType(LaunchCalendarCard),
+      const Offset(-300, 0),
+      800,
+    );
     await tester.pumpAndSettle();
     expect(find.text('2026年11月'), findsOneWidget);
 
     // 右滑 → 回上月
-    await tester.fling(find.byType(LaunchCalendarCard), const Offset(300, 0), 800);
+    await tester.fling(
+      find.byType(LaunchCalendarCard),
+      const Offset(300, 0),
+      800,
+    );
     await tester.pumpAndSettle();
     expect(find.text('2026年10月'), findsOneWidget);
   });
@@ -180,8 +265,11 @@ void main() {
     await pumpApp(
       tester,
       client: MockClient((req) async {
-        return http.Response(snapshot, 200,
-            headers: {'content-type': 'application/json; charset=utf-8'});
+        return http.Response(
+          snapshot,
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
       }),
       home: const HomeScreen(),
     );
@@ -193,9 +281,11 @@ void main() {
     final scaleFinder = find
         .ancestor(of: find.text('23'), matching: find.byType(ScaleTransition))
         .first;
-    expect(tester.widget<ScaleTransition>(scaleFinder).scale.value,
-        greaterThan(1.1),
-        reason: '弹跳峰值应明显大于 1（约 1.15）');
+    expect(
+      tester.widget<ScaleTransition>(scaleFinder).scale.value,
+      greaterThan(1.1),
+      reason: '弹跳峰值应明显大于 1（约 1.15）',
+    );
 
     // 动画结束回到 1
     await tester.pumpAndSettle();
@@ -205,33 +295,47 @@ void main() {
   testWidgets('下拉刷新完成后调用 HapticFeedback.lightImpact', (tester) async {
     final haptics = <MethodCall>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform, (call) async {
-      haptics.add(call);
-      return null;
-    });
-    addTearDown(() => tester.binding.defaultBinaryMessenger
-        .setMockMethodCallHandler(SystemChannels.platform, null));
+      SystemChannels.platform,
+      (call) async {
+        haptics.add(call);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
 
     await pumpApp(
       tester,
       client: MockClient((req) async {
-        return http.Response(snapshot, 200,
-            headers: {'content-type': 'application/json; charset=utf-8'});
+        return http.Response(
+          snapshot,
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
       }),
       home: const HomeScreen(),
     );
 
     // 下拉超过触发阈值 → 触发 CupertinoSliverRefreshControl（与用户手势一致）
     await tester.fling(
-        find.byType(CustomScrollView).first, const Offset(0, 400), 1000);
+      find.byType(CustomScrollView).first,
+      const Offset(0, 400),
+      1000,
+    );
     await tester.pump();
     await tester.pump(const Duration(seconds: 1)); // 指示器动画
     await tester.pumpAndSettle();
 
     expect(
-      haptics.any((c) =>
-          c.method == 'HapticFeedback.vibrate' &&
-          c.arguments == 'HapticFeedbackType.lightImpact'),
+      haptics.any(
+        (c) =>
+            c.method == 'HapticFeedback.vibrate' &&
+            c.arguments == 'HapticFeedbackType.lightImpact',
+      ),
       isTrue,
       reason: '刷新完成后应有一次轻震动',
     );

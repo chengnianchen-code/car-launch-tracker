@@ -12,6 +12,7 @@ import 'category_screen.dart';
 import 'detail_screen.dart';
 import 'edit_screen.dart';
 import 'settings_screen.dart';
+import 'soft_page_route.dart';
 import 'theme.dart';
 import 'widgets/calendar.dart';
 import 'widgets/category_card.dart';
@@ -66,7 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openDetail(Car car) {
     Navigator.of(context)
         .push(
-          MaterialPageRoute<void>(
+          SoftPageRoute<void>(
             builder: (_) => DetailScreen(
               car: car,
               miitBatches: _result?.miitBatches ?? const [],
@@ -79,7 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openCategory(CarCategory category) {
     Navigator.of(context)
         .push(
-          MaterialPageRoute<void>(
+          SoftPageRoute<void>(
             builder: (_) => CategoryScreen(category: category),
           ),
         )

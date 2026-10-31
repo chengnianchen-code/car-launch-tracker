@@ -40,11 +40,12 @@ class AppTheme {
   /// 混动徽标：iOS 蓝。
   static const hybridColor = Color(0xFF0A84FF);
 
-  /// 燃油徽标：iOS 灰。
-  static const iceColor = Color(0xFF8E8E93);
+  /// 燃油徽标：红色；待确认由中性灰单独表示。
+  static const iceColor = Color(0xFFFF453A);
+  static const unknownEnergyColor = Color(0xFF8E8E93);
 
-  /// 车图浅色底（BoxFit.contain 空余处，保证整车可见）。
-  static const imageBg = Color(0xFFF2F2F7);
+  /// 深色车图底，与整车图自然融合，避免浅色留白形成白边。
+  static const imageBg = Color(0xFF151517);
 
   /// 阶段徽标颜色（iOS 系统色）。
   static Color stageColor(String? stage) => switch (stage) {

@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 
 import '../models/car.dart';
@@ -6,6 +5,7 @@ import '../models/categories.dart';
 import 'app_scope.dart';
 import 'detail_screen.dart';
 import 'miit_batch_screen.dart';
+import 'soft_page_route.dart';
 import 'theme.dart';
 import 'widgets/car_list_card.dart';
 import 'widgets/entrance.dart';
@@ -78,7 +78,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
   void _openDetail(Car car) {
     Navigator.of(context)
         .push(
-          MaterialPageRoute<void>(
+          SoftPageRoute<void>(
             builder: (_) => DetailScreen(car: car, miitBatches: _batches),
           ),
         )
@@ -89,7 +89,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
   void _openBatch(MiitBatch batch) {
     Navigator.of(context)
         .push(
-          CupertinoPageRoute<void>(
+          SoftPageRoute<void>(
             builder: (_) =>
                 MiitBatchScreen(batch: batch, miitBatches: _batches),
           ),

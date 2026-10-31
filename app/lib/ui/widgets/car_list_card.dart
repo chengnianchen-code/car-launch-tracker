@@ -15,7 +15,7 @@ import 'tags.dart';
 ///   （预售发布会/技术发布会/上市发布会，每条一行：日期 + 新闻标题，
 ///   点击浏览器打开 source_url；没有任何三类事件显示"发布会时间待公布"）；
 /// - 已上市：车图 → 车名 + 能源徽标 + 阶段 → 参数精简行。
-/// 车图统一 BoxFit.contain + 浅色底，不裁切。
+/// 车图统一深色底与宽向填充，收掉原图左右空白。
 /// 交互：PressableScale 按压缩放；车图 Hero 共享元素进详情页。
 class CarListCard extends StatelessWidget {
   const CarListCard({super.key, required this.car, this.onTap});
@@ -77,14 +77,20 @@ class CarListCard extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Text(
-            car.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppTheme.textPrimary,
-              fontSize: 16.5,
-              fontWeight: FontWeight.w700,
+          child: Hero(
+            tag: 'car-name-${car.id}',
+            child: Material(
+              color: Colors.transparent,
+              child: Text(
+                car.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppTheme.textPrimary,
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ),
         ),

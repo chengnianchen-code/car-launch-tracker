@@ -8,8 +8,8 @@ import '../theme.dart';
 /// 车图：有图加载图（local_image 优先于 image_url），
 /// 失败或无图时显示优雅占位（品牌名首字 + 渐变）。
 ///
-/// 统一不裁切：默认 BoxFit.contain + 浅色底（AppTheme.imageBg），
-/// 空余处浅色保证整车可见；圆角由调用方（ClipRRect 等）负责。
+/// 统一使用深色底与 contain：完整展示车身，深色底承接原图画布与空余区域，
+/// 避免浅色底形成明显侧条。圆角由调用方负责。
 class CarImage extends StatelessWidget {
   const CarImage({
     super.key,

@@ -56,7 +56,7 @@ class EnergyBadge extends StatelessWidget {
       'bev' => (AppTheme.nevColor, '纯电'),
       'hybrid' => (AppTheme.hybridColor, '混动'),
       'ice' => (AppTheme.iceColor, '燃油'),
-      _ => (AppTheme.iceColor, '待确认'),
+      _ => (AppTheme.unknownEnergyColor, '待确认'),
     };
     // 细分小字：与主标签重复的不显示
     final subLabel = switch (subType) {

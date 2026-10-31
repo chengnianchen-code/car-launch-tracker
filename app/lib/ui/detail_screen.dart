@@ -130,14 +130,20 @@ class _DetailScreenState extends State<DetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    cat == 'miit'
-                        ? (car.miit?.displayName(car) ?? car.name)
-                        : car.name,
-                    style: const TextStyle(
-                      color: AppTheme.textPrimary,
-                      fontSize: 23,
-                      fontWeight: FontWeight.w800,
+                  Hero(
+                    tag: 'car-name-${car.id}',
+                    child: Material(
+                      color: Colors.transparent,
+                      child: Text(
+                        cat == 'miit'
+                            ? (car.miit?.displayName(car) ?? car.name)
+                            : car.name,
+                        style: const TextStyle(
+                          color: AppTheme.textPrimary,
+                          fontSize: 23,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
