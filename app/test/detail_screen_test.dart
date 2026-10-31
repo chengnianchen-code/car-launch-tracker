@@ -18,26 +18,93 @@ import 'package:car_launch_tracker/repository/settings_store.dart';
 import 'package:car_launch_tracker/ui/detail_screen.dart';
 import 'package:car_launch_tracker/ui/edit_screen.dart';
 import 'package:car_launch_tracker/ui/widgets/tags.dart';
+import 'package:car_launch_tracker/ui/widgets/miit_car_card.dart';
 
 final Uint8List kTinyPng = Uint8List.fromList([
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
-  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
-  0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x62, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
-  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x62,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0x0D,
+  0x0A,
+  0x2D,
+  0xB4,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
 ]);
 
 CarParam p(Object? v, {String? sub, String? kind}) => CarParam(
-    value: v,
-    source: 'autohome_params',
-    fetchedAt: '2026-10-31T00:40:00+08:00',
-    sourceUrl: 'https://www.autohome.com.cn/config/series/1.html',
-    subType: sub,
-    kind: kind);
+  value: v,
+  source: 'autohome_params',
+  fetchedAt: '2026-10-31T00:40:00+08:00',
+  sourceUrl: 'https://www.autohome.com.cn/config/series/1.html',
+  subType: sub,
+  kind: kind,
+);
 
-Car makeCar(String id, Map<String, CarParam> params,
-    {String? stage, List<TimelineEvent>? timeline}) {
+Car makeCar(
+  String id,
+  Map<String, CarParam> params, {
+  String? stage,
+  List<TimelineEvent>? timeline,
+}) {
   return Car(
     id: id,
     brand: '测试',
@@ -46,18 +113,21 @@ Car makeCar(String id, Map<String, CarParam> params,
     imageUrl: null,
     stage: stage ?? 'listed',
     params: params,
-    timeline: timeline ??
+    timeline:
+        timeline ??
         [
           TimelineEvent(
-              type: 'listed',
-              date: DateTime(2026, 10, 16),
-              confirmed: true,
-              source: 'autohome'),
+            type: 'listed',
+            date: DateTime(2026, 10, 16),
+            confirmed: true,
+            source: 'autohome',
+          ),
           TimelineEvent(
-              type: 'presale',
-              dateText: '将于11月预售',
-              confirmed: false,
-              source: 'autohome'),
+            type: 'presale',
+            dateText: '将于11月预售',
+            confirmed: false,
+            source: 'autohome',
+          ),
         ],
   );
 }
@@ -114,21 +184,28 @@ void main() {
     final settings = SettingsStore();
     final repository = CarRepository(
       settings: settings,
-      client: MockClient((req) async => http.Response('{"cars": []}', 200,
-          headers: {'content-type': 'application/json; charset=utf-8'})),
+      client: MockClient(
+        (req) async => http.Response(
+          '{"cars": []}',
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+      ),
       cacheDirProvider: () async => dir,
     );
     final launched = <Uri>[];
-    await tester.pumpWidget(CarLaunchApp(
-      repository: repository,
-      settings: settings,
-      imageProviderFactory: (url) => MemoryImage(kTinyPng),
-      urlLauncher: (uri) async {
-        launched.add(uri);
-        return true;
-      },
-      home: DetailScreen(car: car, miitBatches: miitBatches),
-    ));
+    await tester.pumpWidget(
+      CarLaunchApp(
+        repository: repository,
+        settings: settings,
+        imageProviderFactory: (url) => MemoryImage(kTinyPng),
+        urlLauncher: (uri) async {
+          launched.add(uri);
+          return true;
+        },
+        home: DetailScreen(car: car, miitBatches: miitBatches),
+      ),
+    );
     await tester.pumpAndSettle();
     return launched;
   }
@@ -138,10 +215,14 @@ void main() {
       final car = makeCar('nev', {
         'energy_type': p('bev'),
         'energy_detail': p('纯电动'),
-        'length_mm': p(4780), 'width_mm': p(1895), 'height_mm': p(1460),
+        'length_mm': p(4780),
+        'width_mm': p(1895),
+        'height_mm': p(1460),
         'wheelbase_mm': p(2850),
-        'battery_kwh': p(77.0), 'motor_kw': p(200),
-        'price_text': p('22.98万'), 'range_km': p(640),
+        'battery_kwh': p(77.0),
+        'motor_kw': p(200),
+        'price_text': p('22.98万'),
+        'range_km': p(640),
       });
       await pumpDetail(tester, car);
       expect(find.text('车辆基本参数'), findsOneWidget);
@@ -165,9 +246,12 @@ void main() {
       final car = makeCar('ice', {
         'energy_type': p('ice'),
         'energy_detail': p('汽油'),
-        'length_mm': p(5011), 'width_mm': p(1961), 'height_mm': p(1773),
+        'length_mm': p(5011),
+        'width_mm': p(1961),
+        'height_mm': p(1773),
         'wheelbase_mm': p(2950),
-        'displacement_l': p(2.0), 'engine_kw': p(185),
+        'displacement_l': p(2.0),
+        'engine_kw': p(185),
       });
       await pumpDetail(tester, car);
       expect(find.text('发动机排量'), findsOneWidget);
@@ -183,8 +267,10 @@ void main() {
       final car = makeCar('phev', {
         'energy_type': p('hybrid', sub: 'phev'),
         'energy_detail': p('插电式混合动力'),
-        'battery_kwh': p(25.3), 'motor_kw': p(175),
-        'displacement_l': p(1.5), 'engine_kw': p(74),
+        'battery_kwh': p(25.3),
+        'motor_kw': p(175),
+        'displacement_l': p(1.5),
+        'engine_kw': p(74),
       });
       await pumpDetail(tester, car);
       expect(find.text('电池容量'), findsOneWidget);
@@ -228,9 +314,11 @@ void main() {
       final launched = await pumpDetail(tester, car);
       expect(find.text('官网链接待补充'), findsOneWidget);
       final button = tester.widget<FilledButton>(
-          find.ancestor(
-              of: find.text('官网链接待补充'),
-              matching: find.byType(FilledButton)));
+        find.ancestor(
+          of: find.text('官网链接待补充'),
+          matching: find.byType(FilledButton),
+        ),
+      );
       expect(button.onPressed, isNull);
       await tester.tap(find.text('官网链接待补充'));
       await tester.pumpAndSettle();
@@ -240,9 +328,12 @@ void main() {
     testWidgets('点参数行 ⓘ 弹出来源与抓取时间', (tester) async {
       final car = makeCar('nev', {
         'energy_type': p('bev'),
-        'length_mm': p(4780), 'width_mm': p(1895), 'height_mm': p(1460),
+        'length_mm': p(4780),
+        'width_mm': p(1895),
+        'height_mm': p(1460),
         'wheelbase_mm': p(2850),
-        'battery_kwh': p(77.0), 'motor_kw': p(200),
+        'battery_kwh': p(77.0),
+        'motor_kw': p(200),
       });
       await pumpDetail(tester, car);
       // 长按"轴距"行
@@ -258,7 +349,25 @@ void main() {
 
   group('待发布详情页（时间线保留）', () {
     testWidgets('宣发节奏时间线保留：已发生/未发生/待确认', (tester) async {
-      final car = makeCar('pending', {}, stage: 'teaser', timeline: [TimelineEvent(type: 'official_images', date: DateTime(2026, 10, 1), confirmed: true, source: 'test'), TimelineEvent(type: 'teaser', date: DateTime(2026, 11, 3), confirmed: true, source: 'test')]);
+      final car = makeCar(
+        'pending',
+        {},
+        stage: 'teaser',
+        timeline: [
+          TimelineEvent(
+            type: 'official_images',
+            date: DateTime(2026, 10, 1),
+            confirmed: true,
+            source: 'test',
+          ),
+          TimelineEvent(
+            type: 'teaser',
+            date: DateTime(2026, 11, 3),
+            confirmed: true,
+            source: 'test',
+          ),
+        ],
+      );
       await pumpDetail(tester, car);
       expect(find.text('宣发节奏'), findsOneWidget);
       expect(find.text('已发生'), findsWidgets);
@@ -271,6 +380,55 @@ void main() {
   });
 
   group('工信部详情页（公告信息分组 + 查看公告原文）', () {
+    test('工信部卡片名称优先用通用名称首个别名，目录列表值显示范围', () {
+      final base = makeMiitCar();
+      final car = Car(
+        id: base.id,
+        brand: base.brand,
+        model: base.model,
+        name: base.name,
+        stage: base.stage,
+        miit: MiitInfo(
+          batch: 411,
+          modelCode: 'CA6500',
+          productName: '纯电动多用途乘用车',
+          brand: '红旗',
+          commonName: '红旗V9X,V9X远山',
+        ),
+        params: {
+          'curb_weight_kg': CarParam(
+            value: [2100, 2300],
+            source: 'miit_catalog',
+          ),
+          'battery_kwh': CarParam(value: 100, source: 'miit_catalog'),
+          'ev_range_km': CarParam(value: [500, 600], source: 'miit_catalog'),
+          'displacement_l': CarParam(value: 2.0, source: 'miit_catalog'),
+        },
+      );
+      expect(MiitCarCard.displayName(car), '红旗 V9X');
+      expect(MiitCarCard.paramLines(car), contains(('整备质量', '2100–2300 kg')));
+      expect(MiitCarCard.paramLines(car), contains(('电池', '100 kWh')));
+      expect(MiitCarCard.paramLines(car), contains(('纯电续航', '500–600 km')));
+      expect(MiitCarCard.paramLines(car), contains(('排量', '2 L')));
+    });
+
+    testWidgets('目录参数来源显示工信部公告附件说明', (tester) async {
+      final base = makeMiitCar();
+      final car = Car(
+        id: base.id,
+        brand: base.brand,
+        model: base.model,
+        name: base.name,
+        stage: base.stage,
+        miit: base.miit,
+        params: {'battery_kwh': CarParam(value: 100, source: 'miit_catalog')},
+      );
+      await pumpDetail(tester, car);
+      await tester.tap(find.text('电池'));
+      await tester.pumpAndSettle();
+      expect(find.text('工信部公告附件（车船税/购置税目录）'), findsOneWidget);
+    });
+
     testWidgets('公告信息分组：型号/产品名称/商标/企业/批次/燃料类型 + 查看公告原文', (tester) async {
       final launched = await pumpDetail(tester, makeMiitCar());
       expect(find.text('公告信息'), findsOneWidget);
@@ -324,8 +482,9 @@ void main() {
       final launched = await pumpDetail(tester, noUrl, miitBatches: batches);
       await tester.tap(find.text('查看公告原文'));
       await tester.pumpAndSettle();
-      expect(
-          launched, [Uri.parse('https://www.miit.gov.cn/art_batch411.html')]);
+      expect(launched, [
+        Uri.parse('https://www.miit.gov.cn/art_batch411.html'),
+      ]);
     });
   });
 

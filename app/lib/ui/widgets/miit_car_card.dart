@@ -29,7 +29,14 @@ class MiitCarCard extends StatelessWidget {
       add('外形尺寸', '${car.lengthMm}×${car.widthMm}×${car.heightMm}', 'mm');
     }
     add('轴距', car.wheelbaseMm, 'mm');
-    add('整备质量', car.miit?.curbWeightKg, 'kg');
+    add(
+      '整备质量',
+      _catalogValue(car, 'curb_weight_kg') ?? car.miit?.curbWeightKg,
+      'kg',
+    );
+    add('电池', _catalogValue(car, 'battery_kwh'), 'kWh');
+    add('纯电续航', _catalogValue(car, 'ev_range_km'), 'km');
+    add('排量', _catalogValue(car, 'displacement_l'), 'L');
     if (car.energyDetail != null) add('燃料类型', car.energyDetail);
     add('发动机型号', car.miit?.engineModel);
     add('电机型号', car.miit?.motorModel);
@@ -38,6 +45,27 @@ class MiitCarCard extends StatelessWidget {
 
   /// 卡片名称：品牌 + 产品名称（如"红旗 插电式混合动力多用途乘用车"）。
   static String displayName(Car car) => car.miit?.displayName(car) ?? car.name;
+
+  static Object? _catalogValue(Car car, String key) =>
+      car.params[key]?.value is List
+      ? _formatRange(car.params[key]!.value as List)
+      : car.params[key]?.value is num
+      ? _numberText(car.params[key]!.value as num)
+      : car.params[key]?.value;
+
+  static String? _formatRange(List values) {
+    final numbers =
+        values.map((v) => num.tryParse(v.toString())).whereType<num>().toList()
+          ..sort();
+    if (numbers.isEmpty) return null;
+    return numbers.length == 1
+        ? _numberText(numbers.first)
+        : '${_numberText(numbers.first)}–${_numberText(numbers.last)}';
+  }
+
+  static String _numberText(num value) => value == value.roundToDouble()
+      ? value.toInt().toString()
+      : value.toString();
 
   @override
   Widget build(BuildContext context) {
@@ -92,6 +120,19 @@ class MiitCarCard extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (miit?.commonName?.trim().isNotEmpty == true &&
+                          miit?.productName != null) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          miit!.productName!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppTheme.textTertiary,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 8),
                       Text(
                         [

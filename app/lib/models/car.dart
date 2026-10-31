@@ -246,10 +246,15 @@ class CarParam {
 /// 能源三分类归一化（schema v4）：`bev`/`hybrid`/`ice` 原样返回；
 /// 旧 v2/v3 的 `nev` 按 sub_type 映射：bev/fcev → bev，phev/reev/erev → hybrid，
 /// 推导不出 → null（界面显示"待确认"）。
-String? normalizeEnergyType(String? raw, String? subType, [String? energyDetail]) {
+String? normalizeEnergyType(
+  String? raw,
+  String? subType, [
+  String? energyDetail,
+]) {
   final sub = subType?.toLowerCase();
   final detail = energyDetail?.toLowerCase() ?? '';
-  if (sub == 'hev' || sub == 'mhev' ||
+  if (sub == 'hev' ||
+      sub == 'mhev' ||
       RegExp(r'混合|混动|轻混|hev|48v').hasMatch(detail)) {
     return 'hybrid';
   }
@@ -272,6 +277,7 @@ class MiitInfo {
     this.brand,
     this.company,
     this.photoUrl,
+    this.commonName,
     this.curbWeightKg,
     this.engineModel,
     this.motorModel,
@@ -295,6 +301,9 @@ class MiitInfo {
   /// 白底图 URL（公告 doc 无照片，目前恒为 null）。
   final String? photoUrl;
 
+  /// 工信部公告附件目录提供的官方通用名称（逗号分隔时可含别名）。
+  final String? commonName;
+
   /// 整备质量（kg，如有）。
   final num? curbWeightKg;
 
@@ -307,6 +316,15 @@ class MiitInfo {
   /// 展示名：品牌 + 产品名称（如"红旗 插电式混合动力多用途乘用车"）。
   String displayName(Car car) {
     final b = brand ?? car.brand;
+    final common = commonName?.split(',').first.trim();
+    if (common != null && common.isNotEmpty) {
+      final cleaned = b != null && b.isNotEmpty && common.startsWith(b)
+          ? common.substring(b.length).trim()
+          : common;
+      if (cleaned.isNotEmpty) {
+        return b == null || b.isEmpty ? cleaned : '$b $cleaned';
+      }
+    }
     final product = productName;
     if (b == null || b.isEmpty) return product ?? car.name;
     if (product == null || product.isEmpty) return '$b ${car.model}';
@@ -320,6 +338,7 @@ class MiitInfo {
     brand: json['brand'] as String?,
     company: json['company'] as String?,
     photoUrl: json['photo_url'] as String?,
+    commonName: json['common_name'] as String?,
     curbWeightKg: json['curb_weight_kg'] as num?,
     engineModel: json['engine_model'] as String?,
     motorModel: json['motor_model'] as String?,
@@ -332,6 +351,7 @@ class MiitInfo {
     'brand': brand,
     'company': company,
     'photo_url': photoUrl,
+    'common_name': commonName,
     'curb_weight_kg': curbWeightKg,
     'engine_model': engineModel,
     'motor_model': motorModel,
@@ -504,7 +524,8 @@ class Car {
       fieldSources: fieldSources,
       seriesUrl: json['series_url'] as String?,
       pendingDate: json['pending_date'] as String?,
-      verificationStatus: (json['verification'] as Map<String, dynamic>?)?['status'] as String?,
+      verificationStatus:
+          (json['verification'] as Map<String, dynamic>?)?['status'] as String?,
       imageSource: json['image_source'] as Map<String, dynamic>?,
     );
   }
@@ -528,7 +549,8 @@ class Car {
     'field_sources': fieldSources.map((k, v) => MapEntry(k, v.toJson())),
     'series_url': seriesUrl,
     if (pendingDate != null) 'pending_date': pendingDate,
-    if (verificationStatus != null) 'verification': {'status': verificationStatus},
+    if (verificationStatus != null)
+      'verification': {'status': verificationStatus},
     if (imageSource != null) 'image_source': imageSource,
   };
 

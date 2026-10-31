@@ -25,12 +25,73 @@ import 'package:car_launch_tracker/ui/widgets/miit_car_card.dart';
 import 'package:car_launch_tracker/ui/widgets/tags.dart';
 
 final Uint8List kTinyPng = Uint8List.fromList([
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
-  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
-  0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x62, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
-  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x62,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0x0D,
+  0x0A,
+  0x2D,
+  0xB4,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
 ]);
 
 Future<String> snapshotJson() =>
@@ -60,19 +121,26 @@ void main() {
     final settings = SettingsStore();
     final repository = CarRepository(
       settings: settings,
-      client: MockClient((req) async => http.Response(snapshot, 200,
-          headers: {'content-type': 'application/json; charset=utf-8'})),
+      client: MockClient(
+        (req) async => http.Response(
+          snapshot,
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+      ),
       cacheDirProvider: () async => dir,
     );
     // 预热：先走一次远程把数据写进缓存（CategoryScreen 用缓存重载，不依赖
     // rootBundle 快照的真实异步 IO）。
     await repository.load();
-    await tester.pumpWidget(CarLaunchApp(
-      repository: repository,
-      settings: settings,
-      imageProviderFactory: (url) => MemoryImage(kTinyPng),
-      home: CategoryScreen(category: categoryById(categoryId)!),
-    ));
+    await tester.pumpWidget(
+      CarLaunchApp(
+        repository: repository,
+        settings: settings,
+        imageProviderFactory: (url) => MemoryImage(kTinyPng),
+        home: CategoryScreen(category: categoryById(categoryId)!),
+      ),
+    );
     await tester.pumpAndSettle();
     return repository;
   }
@@ -96,7 +164,9 @@ void main() {
   testWidgets('待发布列表只展示有明确未来日期的车辆', (tester) async {
     await pumpCategory(tester, categoryId: 'pending');
     expect(find.byType(CarListCard), findsWidgets);
-    for (final card in tester.widgetList<CarListCard>(find.byType(CarListCard))) {
+    for (final card in tester.widgetList<CarListCard>(
+      find.byType(CarListCard),
+    )) {
       expect(categoryOf(card.car, AppClock.now())?.id, 'pending');
     }
   });
@@ -132,16 +202,18 @@ void main() {
       cacheDirProvider: () async => dir,
     );
     final launched = <Uri>[];
-    await tester.pumpWidget(CarLaunchApp(
-      repository: repository,
-      settings: settings,
-      imageProviderFactory: (url) => MemoryImage(kTinyPng),
-      urlLauncher: (uri) async {
-        launched.add(uri);
-        return true;
-      },
-      home: Scaffold(body: CarListCard(car: car)),
-    ));
+    await tester.pumpWidget(
+      CarLaunchApp(
+        repository: repository,
+        settings: settings,
+        imageProviderFactory: (url) => MemoryImage(kTinyPng),
+        urlLauncher: (uri) async {
+          launched.add(uri);
+          return true;
+        },
+        home: Scaffold(body: CarListCard(car: car)),
+      ),
+    );
     await tester.pumpAndSettle();
     // 事件行：类型 + 日期（11月3日）+ 新闻标题
     expect(find.text('上市发布会 · 11月3日'), findsOneWidget);
@@ -152,16 +224,17 @@ void main() {
   });
 
   testWidgets('已上市列表：按上市日期降序', (tester) async {
-    final repository =
-        await pumpCategory(tester, categoryId: 'listed');
+    final repository = await pumpCategory(tester, categoryId: 'listed');
     // 期望排序：用仓库载入的车（stage/nextEvent 已按"今天"重算）
     final loaded = await repository.load(refreshFromRemote: false);
     final listed = sortForCategory(
-        loaded.cars.where((c) => categoryOf(c)?.id == 'listed').toList(),
-        categoryById('listed')!);
+      loaded.cars.where((c) => categoryOf(c)?.id == 'listed').toList(),
+      categoryById('listed')!,
+    );
     // 第一张卡片是排序后第一辆
-    final firstCard =
-        tester.widget<CarListCard>(find.byType(CarListCard).first);
+    final firstCard = tester.widget<CarListCard>(
+      find.byType(CarListCard).first,
+    );
     expect(firstCard.car.id, listed.first.id);
   });
 
@@ -191,14 +264,22 @@ void main() {
     // 白底图位：有官方照片显示照片，无图时显示占位图。
     expect(find.byType(CarImage), findsWidgets);
     // 名称（品牌+产品名称）/型号/生产企业/能源标识
-    final firstCard =
-        tester.widget<MiitCarCard>(find.byType(MiitCarCard).first);
-    expect(MiitCarCard.displayName(firstCard.car),
-        '${firstCard.car.miit!.brand} ${firstCard.car.miit!.productName}');
+    final firstCard = tester.widget<MiitCarCard>(
+      find.byType(MiitCarCard).first,
+    );
+    expect(
+      MiitCarCard.displayName(firstCard.car),
+      firstCard.car.miit!.displayName(firstCard.car),
+    );
     expect(find.textContaining('型号 '), findsWidgets);
     expect(find.byType(EnergyBadge), findsWidgets);
-    // 无值的公告参数行不显示
-    expect(find.textContaining('整备质量'), findsNothing);
+    // 无值的目录参数行不显示，有值时按升序范围展示。
+    final curbWeight = firstCard.car.params['curb_weight_kg']?.value;
+    if (curbWeight == null) {
+      expect(find.textContaining('整备质量'), findsNothing);
+    } else {
+      expect(find.textContaining('整备质量'), findsOneWidget);
+    }
     // 点卡片进入工信部详情页（公告信息）
     await tester.tap(find.byType(MiitCarCard).first);
     await tester.pumpAndSettle();
@@ -210,22 +291,28 @@ void main() {
     await pumpCategory(tester, categoryId: 'pending');
     // 银河星耀6（无 params）在待发布分类里：数据级断言 + 界面滚动到它
     final data = CarsData.parse(snapshot);
-    final noParams =
-        data.cars.firstWhere((c) => c.id == '银河-星耀6');
+    final noParams = data.cars.firstWhere((c) => c.id == '银河-星耀6');
     expect(noParams.params, isEmpty);
     expect(paramsSummary(noParams), '参数待公布');
-    await tester.dragUntilVisible(find.text('参数待公布'),
-        find.byType(ListView), const Offset(0, -300));
+    await tester.dragUntilVisible(
+      find.text('参数待公布'),
+      find.byType(ListView),
+      const Offset(0, -300),
+    );
     expect(find.text('参数待公布'), findsWidgets);
   });
 
   testWidgets('搜索框过滤车辆', (tester) async {
     await pumpCategory(tester, categoryId: 'listed');
-    final before = tester.widgetList<CarListCard>(find.byType(CarListCard)).length;
+    final before = tester
+        .widgetList<CarListCard>(find.byType(CarListCard))
+        .length;
 
     await tester.enterText(find.byType(TextField), '锐界');
     await tester.pumpAndSettle();
-    final after = tester.widgetList<CarListCard>(find.byType(CarListCard)).length;
+    final after = tester
+        .widgetList<CarListCard>(find.byType(CarListCard))
+        .length;
     expect(after, lessThan(before));
     expect(after, greaterThan(0));
     expect(find.textContaining('锐界'), findsWidgets);

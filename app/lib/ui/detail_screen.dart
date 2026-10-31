@@ -143,6 +143,18 @@ class _DetailScreenState extends State<DetailScreen> {
                       ),
                     ),
                   ),
+                  if (cat == 'miit' &&
+                      car.miit?.commonName?.trim().isNotEmpty == true &&
+                      car.miit?.productName != null) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      car.miit!.productName!,
+                      style: const TextStyle(
+                        color: AppTheme.textTertiary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -340,7 +352,9 @@ class _DetailScreenState extends State<DetailScreen> {
     }
 
     add('产品型号', miit?.modelCode);
-    add('产品名称', miit?.productName);
+    if (miit?.commonName == null || miit!.commonName!.trim().isEmpty) {
+      add('产品名称', miit?.productName);
+    }
     add('商标', miit?.brand);
     add('生产企业', miit?.company);
     final batch = miitBatchNumber(car);
@@ -349,7 +363,14 @@ class _DetailScreenState extends State<DetailScreen> {
       add('外形尺寸', '${car.lengthMm}×${car.widthMm}×${car.heightMm}');
     }
     add('轴距', car.wheelbaseMm);
-    add('整备质量', miit?.curbWeightKg);
+    add(
+      '整备质量',
+      _miitParamValue(car, 'curb_weight_kg') ?? miit?.curbWeightKg,
+      'kg',
+    );
+    add('电池', _miitParamValue(car, 'battery_kwh'), 'kWh');
+    add('纯电续航', _miitParamValue(car, 'ev_range_km'), 'km');
+    add('排量', _miitParamValue(car, 'displacement_l'), 'L');
     add('燃料类型', car.energyDetail);
     add('发动机型号', miit?.engineModel);
     add('电机型号', miit?.motorModel);
@@ -370,7 +391,11 @@ class _DetailScreenState extends State<DetailScreen> {
             child: Column(
               children: [
                 for (var i = 0; i < rows.length; i++) ...[
-                  _ParamRow(label: rows[i].$1, valueText: rows[i].$2),
+                  _ParamRow(
+                    label: rows[i].$1,
+                    valueText: rows[i].$2,
+                    param: _miitParamForLabel(car, rows[i].$1),
+                  ),
                   if (i != rows.length - 1)
                     const Divider(
                       height: 1,
@@ -439,6 +464,35 @@ class _DetailScreenState extends State<DetailScreen> {
       ],
     );
   }
+}
+
+Object? _miitParamValue(Car car, String key) {
+  final value = car.params[key]?.value;
+  if (value is num) {
+    return value == value.roundToDouble()
+        ? value.toInt().toString()
+        : value.toString();
+  }
+  if (value is! List) return value;
+  final numbers =
+      value.map((v) => num.tryParse(v.toString())).whereType<num>().toList()
+        ..sort();
+  if (numbers.isEmpty) return null;
+  String text(num n) =>
+      n == n.roundToDouble() ? n.toInt().toString() : n.toString();
+  return numbers.length == 1
+      ? text(numbers.first)
+      : '${text(numbers.first)}–${text(numbers.last)}';
+}
+
+CarParam? _miitParamForLabel(Car car, String label) {
+  const keys = {
+    '整备质量': 'curb_weight_kg',
+    '电池': 'battery_kwh',
+    '纯电续航': 'ev_range_km',
+    '排量': 'displacement_l',
+  };
+  return keys[label] == null ? null : car.params[keys[label]];
 }
 
 /// 底部大圆角主按钮（查看官网 / 查看公告原文）；onTap 为 null 时置灰。
@@ -514,7 +568,7 @@ class _ParamRow extends StatelessWidget {
               const SizedBox(height: 10),
               _sourceLine(
                 '来源',
-                p == null ? '—' : LaunchStages.sourceName(p.source),
+                p == null ? '—' : _miitParamSourceLabel(p.source),
               ),
               _sourceLine(
                 '抓取时间',
@@ -770,3 +824,7 @@ String _imageSourceLabel(String? kind) => switch (kind) {
   'miit_eidc' => '工信部',
   _ => '未知',
 };
+
+String _miitParamSourceLabel(String source) => source == 'miit_catalog'
+    ? '工信部公告附件（车船税/购置税目录）'
+    : LaunchStages.sourceName(source);
