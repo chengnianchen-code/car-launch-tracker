@@ -5,6 +5,7 @@ import '../../models/stage.dart';
 import '../theme.dart';
 import 'car_image.dart';
 import 'pressable_scale.dart';
+import '../motion/focal_rect.dart';
 
 bool _sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
@@ -29,6 +30,8 @@ class LaunchCalendarCard extends StatefulWidget {
     required this.dayCars,
     required this.onSelectDate,
     required this.onTapCar,
+    this.onTapCarAt,
+    this.gathering = false,
   });
 
   /// date('YYYY-MM-DD') 集合（有节点的日期）。
@@ -46,12 +49,15 @@ class LaunchCalendarCard extends StatefulWidget {
 
   final ValueChanged<DateTime> onSelectDate;
   final ValueChanged<Car> onTapCar;
+  final void Function(Car car, Rect? rect)? onTapCarAt;
+  final bool gathering;
 
   @override
   State<LaunchCalendarCard> createState() => _LaunchCalendarCardState();
 }
 
 class _LaunchCalendarCardState extends State<LaunchCalendarCard> {
+  final Map<String, GlobalKey> _dayCellKeys = {};
   late DateTime _month;
 
   /// 本次切月方向（-1 上月 / +1 下月），决定滑动进入方向。
@@ -171,9 +177,15 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard> {
                   child: day == null
                       ? const SizedBox(height: 44)
                       : _DayCell(
+                          key: _dayCellKeys.putIfAbsent(
+                            formatDate(day)!,
+                            GlobalKey.new,
+                          ),
                           date: day,
                           hasEvent: widget.eventDates.contains(formatDate(day)),
-                          isPending: widget.pendingDates.contains(formatDate(day)),
+                          isPending: widget.pendingDates.contains(
+                            formatDate(day),
+                          ),
                           isToday: _sameDay(day, widget.today),
                           isSelected: _sameDay(day, widget.selectedDate),
                           onTap: () => widget.onSelectDate(day),
@@ -220,7 +232,26 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard> {
           )
         else
           for (final car in dayCars.take(maxShow))
-            DayCarTile(car: car, onTap: () => widget.onTapCar(car)),
+            DayCarTile(
+              car: car,
+              gathering: widget.gathering,
+              onTap: widget.onTapCarAt == null
+                  ? () => widget.onTapCar(car)
+                  : null,
+              onTapAt: widget.onTapCarAt == null
+                  ? null
+                  : (_) => widget.onTapCarAt!(
+                      car,
+                      _dayCellKeys[formatDate(widget.selectedDate)]
+                                  ?.currentContext ==
+                              null
+                          ? null
+                          : focalRectOf(
+                              _dayCellKeys[formatDate(widget.selectedDate)]!
+                                  .currentContext!,
+                            ),
+                    ),
+            ),
         if (dayCars.length > maxShow)
           Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -304,6 +335,7 @@ class _WeekdayRow extends StatelessWidget {
 
 class _DayCell extends StatefulWidget {
   const _DayCell({
+    super.key,
     required this.date,
     required this.hasEvent,
     required this.isPending,
@@ -418,7 +450,9 @@ class _DayCellState extends State<_DayCell>
                       width: 4.5,
                       height: 4.5,
                       decoration: BoxDecoration(
-                        color: widget.isPending ? const Color(0xFFFF9F0A) : AppTheme.textTertiary,
+                        color: widget.isPending
+                            ? const Color(0xFFFF9F0A)
+                            : AppTheme.textTertiary,
                         shape: BoxShape.circle,
                       ),
                     )
@@ -433,10 +467,18 @@ class _DayCellState extends State<_DayCell>
 
 /// 日历卡片底部的"当天节点"车辆行：缩略图 + 车名 + 节点类型。
 class DayCarTile extends StatelessWidget {
-  const DayCarTile({super.key, required this.car, this.onTap});
+  const DayCarTile({
+    super.key,
+    required this.car,
+    this.onTap,
+    this.onTapAt,
+    this.gathering = false,
+  });
 
   final Car car;
   final VoidCallback? onTap;
+  final ValueChanged<Rect?>? onTapAt;
+  final bool gathering;
 
   @override
   Widget build(BuildContext context) {
@@ -451,18 +493,28 @@ class DayCarTile extends StatelessWidget {
     ].join(' · ');
     return PressableScale(
       child: InkWell(
-        onTap: onTap,
+        onTap: onTapAt == null ? onTap : () => onTapAt!(focalRectOf(context)),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(
             children: [
-              // Hero 共享元素：点当天车辆行 → 详情页大图过渡
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: Hero(
-                  tag: 'car-photo-${car.id}',
-                  child: CarImage(car: car, width: 40, height: 40),
+                child: Builder(
+                  builder: (imageContext) {
+                    return AnimatedOpacity(
+                      opacity: gathering ? 0.35 : 1,
+                      duration: const Duration(milliseconds: 180),
+                      child: AnimatedScale(
+                        scale: gathering ? 0.18 : 1,
+                        duration: const Duration(milliseconds: 180),
+                        child: RepaintBoundary(
+                          child: CarImage(car: car, width: 40, height: 40),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
               const SizedBox(width: 10),

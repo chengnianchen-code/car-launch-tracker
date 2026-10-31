@@ -78,7 +78,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
   void _openDetail(Car car) {
     Navigator.of(context)
         .push(
-          SoftPageRoute<void>(
+          FocalPageRoute<void>(
+            context: context,
             builder: (_) => DetailScreen(car: car, miitBatches: _batches),
           ),
         )
@@ -89,7 +90,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
   void _openBatch(MiitBatch batch) {
     Navigator.of(context)
         .push(
-          SoftPageRoute<void>(
+          FocalPageRoute<void>(
+            context: context,
             builder: (_) =>
                 MiitBatchScreen(batch: batch, miitBatches: _batches),
           ),

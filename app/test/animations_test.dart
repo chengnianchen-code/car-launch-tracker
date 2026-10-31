@@ -1,4 +1,4 @@
-// 动画/交互测试：Hero 共享元素 tag、PressableScale 按压缩放、
+// 动画/交互测试：统一焦点路由、PressableScale 按压缩放、
 // 骨架屏（加载中）、日历滑动切月 + 选中日期弹跳、下拉刷新轻震动。
 import 'dart:io';
 
@@ -20,6 +20,8 @@ import 'package:car_launch_tracker/ui/widgets/calendar.dart';
 import 'package:car_launch_tracker/ui/widgets/car_list_card.dart';
 import 'package:car_launch_tracker/ui/widgets/miit_car_card.dart';
 import 'package:car_launch_tracker/ui/widgets/pressable_scale.dart';
+import 'package:car_launch_tracker/ui/motion/motion_spec.dart';
+import 'package:car_launch_tracker/ui/soft_page_route.dart';
 
 final Uint8List kTinyPng = Uint8List.fromList([
   0x89,
@@ -153,7 +155,7 @@ void main() {
     return repository;
   }
 
-  testWidgets('Hero 共享元素：列表卡片与详情页车图 tag 均为 car-photo-<id>', (tester) async {
+  testWidgets('卡片和详情不使用多个 Hero，避免与焦点展开冲突', (tester) async {
     final car = testCar();
     await pumpApp(
       tester,
@@ -162,14 +164,9 @@ void main() {
         body: ListView(children: [CarListCard(car: car)]),
       ),
     );
-    expect(
-      tester
-          .widgetList<Hero>(find.byType(Hero))
-          .any((hero) => hero.tag == 'car-photo-测试-ev'),
-      isTrue,
-    );
+    expect(find.byType(Hero), findsNothing);
 
-    // 工信部卡片同样带 Hero tag
+    // 工信部卡片也由页面焦点转场承担视觉连续性。
     await tester.pumpWidget(const SizedBox());
     await pumpApp(
       tester,
@@ -178,26 +175,58 @@ void main() {
         body: ListView(children: [MiitCarCard(car: car)]),
       ),
     );
-    expect(
-      tester
-          .widgetList<Hero>(find.byType(Hero))
-          .any((hero) => hero.tag == 'car-photo-测试-ev'),
-      isTrue,
-    );
+    expect(find.byType(Hero), findsNothing);
 
-    // 详情页大图位置是同一 tag 的另一端
+    // 详情页不声明额外共享元素。
     await tester.pumpWidget(const SizedBox());
     await pumpApp(
       tester,
       client: MockClient((req) async => http.Response('{"cars": []}', 200)),
       home: DetailScreen(car: car),
     );
-    expect(
-      tester
-          .widgetList<Hero>(find.byType(Hero))
-          .any((hero) => hero.tag == 'car-photo-测试-ev'),
-      isTrue,
+    expect(find.byType(Hero), findsNothing);
+  });
+
+  testWidgets('统一规格驱动路由，reduce-motion 使用 150ms 淡入', (tester) async {
+    late Duration normal;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            normal = MotionSpec.duration(context);
+            final reduceContext = context;
+            final route = FocalPageRoute<void>(
+              context: reduceContext,
+              builder: (_) => const SizedBox(),
+            );
+            expect(route.transitionDuration, MotionSpec.expand);
+            expect(route.reverseTransitionDuration, MotionSpec.reverse);
+            return const SizedBox();
+          },
+        ),
+      ),
     );
+    expect(normal, MotionSpec.expand);
+    late Duration reduced;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: Builder(
+            builder: (context) {
+              reduced = MotionSpec.duration(context);
+              final route = FocalPageRoute<void>(
+                context: context,
+                builder: (_) => const SizedBox(),
+              );
+              expect(route.transitionDuration, MotionSpec.reduced);
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+    expect(reduced, MotionSpec.reduced);
   });
 
   testWidgets('PressableScale：按下缩到 0.97，松手回弹到 1', (tester) async {

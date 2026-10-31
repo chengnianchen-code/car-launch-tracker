@@ -29,6 +29,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   CarLoadResult? _result;
   DateTime? _selectedDate;
+  bool _calendarGathering = false;
 
   DateTime get _today => AppClock.now();
   bool _initialized = false;
@@ -64,10 +65,12 @@ class _HomeScreenState extends State<HomeScreen> {
     HapticFeedback.lightImpact();
   }
 
-  void _openDetail(Car car) {
+  void _openDetail(Car car, [Rect? focalRect]) {
     Navigator.of(context)
         .push(
-          SoftPageRoute<void>(
+          FocalPageRoute<void>(
+            context: context,
+            focalRect: focalRect,
             builder: (_) => DetailScreen(
               car: car,
               miitBatches: _result?.miitBatches ?? const [],
@@ -80,23 +83,42 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openCategory(CarCategory category) {
     Navigator.of(context)
         .push(
-          SoftPageRoute<void>(
+          FocalPageRoute<void>(
+            context: context,
             builder: (_) => CategoryScreen(category: category),
           ),
         )
         .then((_) => _refresh());
   }
 
+  Future<void> _openCalendarCar(Car car, Rect? focalRect) async {
+    setState(() {
+      _calendarGathering = true;
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    if (!mounted) return;
+    setState(() => _calendarGathering = false);
+    _openDetail(car, focalRect);
+  }
+
   void _openEdit() async {
-    final saved = await Navigator.of(
-      context,
-    ).push<bool>(MaterialPageRoute<bool>(builder: (_) => const EditScreen()));
+    final saved = await Navigator.of(context).push<bool>(
+      FocalPageRoute<bool>(
+        context: context,
+        builder: (_) => const EditScreen(),
+      ),
+    );
     if (saved == true && mounted) _refresh();
   }
 
   void _openSettings() {
     Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()))
+        .push(
+          FocalPageRoute<void>(
+            context: context,
+            builder: (_) => const SettingsScreen(),
+          ),
+        )
         .then((_) => _refresh());
   }
 
@@ -156,6 +178,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     dayCars: dayCars,
                     onSelectDate: (d) => setState(() => _selectedDate = d),
                     onTapCar: _openDetail,
+                    onTapCarAt: _openCalendarCar,
+                    gathering: _calendarGathering,
                   )
                 else
                   // 加载中：骨架日历卡（不显示 0/空白）

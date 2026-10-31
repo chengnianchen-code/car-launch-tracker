@@ -9,6 +9,7 @@ import '../models/stage.dart';
 import 'app_scope.dart';
 import 'edit_screen.dart';
 import 'theme.dart';
+import 'soft_page_route.dart';
 import 'widgets/car_image.dart';
 import 'widgets/pressable_scale.dart';
 import 'widgets/tags.dart';
@@ -70,9 +71,12 @@ class _DetailScreenState extends State<DetailScreen> {
   Future<void> _openEdit() async {
     final car = _car;
     if (car == null) return;
-    final saved = await Navigator.of(
-      context,
-    ).push<bool>(MaterialPageRoute<bool>(builder: (_) => EditScreen(car: car)));
+    final saved = await Navigator.of(context).push<bool>(
+      FocalPageRoute<bool>(
+        context: context,
+        builder: (_) => EditScreen(car: car),
+      ),
+    );
     if (saved == true && mounted) _reload();
   }
 
@@ -109,18 +113,14 @@ class _DetailScreenState extends State<DetailScreen> {
               ),
             ],
             flexibleSpace: FlexibleSpaceBar(
-              // Hero 共享元素：卡片车图 → 详情页大图（返回时缩回）
-              background: Hero(
-                tag: 'car-photo-${car.id}',
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    CarImage(
-                      car: car,
-                      url: cat == 'miit' ? car.miit?.photoUrl : null,
-                    ),
-                  ],
-                ),
+              background: Stack(
+                fit: StackFit.expand,
+                children: [
+                  CarImage(
+                    car: car,
+                    url: cat == 'miit' ? car.miit?.photoUrl : null,
+                  ),
+                ],
               ),
             ),
           ),
@@ -130,19 +130,16 @@ class _DetailScreenState extends State<DetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Hero(
-                    tag: 'car-name-${car.id}',
-                    child: Material(
-                      color: Colors.transparent,
-                      child: Text(
-                        cat == 'miit'
-                            ? (car.miit?.displayName(car) ?? car.name)
-                            : car.name,
-                        style: const TextStyle(
-                          color: AppTheme.textPrimary,
-                          fontSize: 23,
-                          fontWeight: FontWeight.w800,
-                        ),
+                  Material(
+                    color: Colors.transparent,
+                    child: Text(
+                      cat == 'miit'
+                          ? (car.miit?.displayName(car) ?? car.name)
+                          : car.name,
+                      style: const TextStyle(
+                        color: AppTheme.textPrimary,
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
@@ -174,10 +171,21 @@ class _DetailScreenState extends State<DetailScreen> {
           if (cat == 'pending')
             SliverToBoxAdapter(child: _buildTimeline(car, today)),
           if (car.imageSource != null)
-            SliverToBoxAdapter(child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              child: Text('图片来源：${_imageSourceLabel(car.imageSource!['kind'] as String?)}', style: const TextStyle(color: AppTheme.textTertiary, fontSize: 12)),
-            )),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 8,
+                ),
+                child: Text(
+                  '图片来源：${_imageSourceLabel(car.imageSource!['kind'] as String?)}',
+                  style: const TextStyle(
+                    color: AppTheme.textTertiary,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ),
           const SliverToBoxAdapter(child: SizedBox(height: 32)),
         ],
       ),
@@ -756,7 +764,9 @@ class _TimelineRow extends StatelessWidget {
 }
 
 String _imageSourceLabel(String? kind) => switch (kind) {
-  'autohome_series_png' || 'autohome_pic_library' || 'autohome_calendar' => '汽车之家车系图库',
+  'autohome_series_png' ||
+  'autohome_pic_library' ||
+  'autohome_calendar' => '汽车之家车系图库',
   'miit_eidc' => '工信部',
   _ => '未知',
 };

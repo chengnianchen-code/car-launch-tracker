@@ -46,6 +46,13 @@
 - 打包：`cd app && flutter build apk --release --split-per-abi`，交付 `app-arm64-v8a-release.apk`（OPPO）。
 - 省额度：每段任务开新会话，只给精简说明；只跑必要验证。
 
+## 动效规格
+- 全局导航统一使用 `app/lib/ui/motion/motion_spec.dart` 与 `FocalPageRoute`：前进展开 420ms，返回 340ms，曲线使用 emphasized。
+- 视觉中心取被点元素的全局 Rect；取不到时从屏幕中心展开。页面以圆角矩形裁剪展开，背景页轻微变暗并缩小；返回时反向收回。保留 Cupertino 系统交互返回手势。
+- 日历当天多车入口先在约 180ms 内收拢为一个中心点，再由唯一日期/入口 Rect 展开；禁止多张缩略图分别 Hero 飞行。
+- `MediaQuery.disableAnimations` 开启时，导航改为 150ms 淡入淡出，不执行裁剪展开。
+- 大图和滚动列表内容使用 `RepaintBoundary` 隔离绘制，避免转场逐帧重绘大列表。
+
 ## 规矩
 - 中文说明和提交信息，说大白话。
 - 改完本地 git commit；不要 git push、不要部署、不要全局安装、不要建定时任务、不要删项目外文件；需要时停下来说明。

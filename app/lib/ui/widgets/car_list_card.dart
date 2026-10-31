@@ -40,10 +40,7 @@ class CarListCard extends StatelessWidget {
               children: [
                 AspectRatio(
                   aspectRatio: 16 / 9,
-                  child: Hero(
-                    tag: 'car-photo-${car.id}',
-                    child: CarImage(car: car),
-                  ),
+                  child: RepaintBoundary(child: CarImage(car: car)),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
@@ -77,19 +74,16 @@ class CarListCard extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Hero(
-            tag: 'car-name-${car.id}',
-            child: Material(
-              color: Colors.transparent,
-              child: Text(
-                car.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppTheme.textPrimary,
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w700,
-                ),
+          child: Material(
+            color: Colors.transparent,
+            child: Text(
+              car.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppTheme.textPrimary,
+                fontSize: 16.5,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),

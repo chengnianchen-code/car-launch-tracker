@@ -20,6 +20,7 @@ import 'package:car_launch_tracker/ui/category_screen.dart';
 import 'package:car_launch_tracker/ui/detail_screen.dart';
 import 'package:car_launch_tracker/ui/miit_batch_screen.dart';
 import 'package:car_launch_tracker/ui/widgets/car_list_card.dart';
+import 'package:car_launch_tracker/ui/widgets/car_image.dart';
 import 'package:car_launch_tracker/ui/widgets/miit_car_card.dart';
 import 'package:car_launch_tracker/ui/widgets/tags.dart';
 
@@ -187,8 +188,8 @@ void main() {
     expect(find.byType(MiitBatchScreen), findsOneWidget);
     expect(find.textContaining('第411批 · '), findsOneWidget); // 列表页标题
     expect(find.byType(MiitCarCard), findsWidgets);
-    // 白底图位：photo_url 为 null 用占位图
-    expect(find.textContaining('暂无图片'), findsWidgets);
+    // 白底图位：有官方照片显示照片，无图时显示占位图。
+    expect(find.byType(CarImage), findsWidgets);
     // 名称（品牌+产品名称）/型号/生产企业/能源标识
     final firstCard =
         tester.widget<MiitCarCard>(find.byType(MiitCarCard).first);

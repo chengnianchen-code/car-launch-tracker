@@ -73,7 +73,8 @@ class _MiitBatchScreenState extends State<MiitBatchScreen> {
 
   void _openDetail(Car car) {
     Navigator.of(context).push(
-      SoftPageRoute<void>(
+      FocalPageRoute<void>(
+        context: context,
         builder: (_) => DetailScreen(car: car, miitBatches: widget.miitBatches),
       ),
     );

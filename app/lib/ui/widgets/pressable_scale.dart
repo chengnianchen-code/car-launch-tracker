@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../motion/focal_rect.dart';
+
 /// 统一的按压缩放交互：按下缩到 [pressedScale]（默认 0.97），
 /// 松手/手势取消回弹到 1（easeOutBack 轻微过冲，模拟 iOS 回弹）。
 ///
@@ -35,7 +37,10 @@ class _PressableScaleState extends State<PressableScale> {
   @override
   Widget build(BuildContext context) {
     return Listener(
-      onPointerDown: (_) => _setPressed(true),
+      onPointerDown: (_) {
+        FocalRectTracker.record(focalRectOf(context));
+        _setPressed(true);
+      },
       onPointerUp: (_) => _setPressed(false),
       onPointerCancel: (_) => _setPressed(false),
       child: AnimatedScale(

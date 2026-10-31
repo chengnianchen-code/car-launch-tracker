@@ -58,11 +58,12 @@ class MiitCarCard extends StatelessWidget {
                 // 白底图位：photo_url 为 null 用占位图（BoxFit.contain + 浅色底）
                 AspectRatio(
                   aspectRatio: 16 / 9,
-                  child: Hero(
-                    tag: 'car-photo-${car.id}',
-                    child: Builder(builder: (context) {
-                      return CarImage(car: car, url: miit?.photoUrl);
-                    }),
+                  child: RepaintBoundary(
+                    child: Builder(
+                      builder: (context) {
+                        return CarImage(car: car, url: miit?.photoUrl);
+                      },
+                    ),
                   ),
                 ),
                 Padding(
