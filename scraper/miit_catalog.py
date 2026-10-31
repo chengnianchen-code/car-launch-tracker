@@ -273,8 +273,8 @@ def apply_catalog(cars, rows, fetched_at):
             brand = car.get("brand") or ""
             # 官方通用名称可能列了别名（「V9X,远山」），车名只用第一个，完整写在 common_name
             display_common = common.split(",")[0].strip()
-            if brand and _normalized(common).startswith(_normalized(brand)):
-                display_common = common[len(brand):].strip()
+            if brand and display_common.startswith(brand):
+                display_common = display_common[len(brand):].strip() or display_common
             car["name"] = ("%s %s" % (brand, display_common)).strip()
         if len(common_names) != 1:
             continue

@@ -122,3 +122,13 @@ def test_display_name_uses_first_alias():
     mc.apply_catalog([car], rows, "t")
     assert car["name"] == "魏牌 V9X"
     assert car["miit"]["common_name"] == "V9X,远山"
+
+
+def test_display_name_strips_brand_from_first_alias():
+    import miit_catalog as mc
+    car = {"brand": "比亚迪", "name": "比亚迪 BYD7153",
+           "miit": {"brand": "比亚迪", "company": "比亚迪汽车工业有限公司", "model_code": "BYD7153"}}
+    rows = [{"company": "比亚迪汽车工业有限公司", "brand": "比亚迪牌", "model": "BYD7153ST5HEV",
+             "common_name": "比亚迪秦PLUS,比亚迪秦L", "curb_weight_kg": "1500", "source_url": "u"}]
+    mc.apply_catalog([car], rows, "t")
+    assert car["name"] == "比亚迪 秦PLUS"
