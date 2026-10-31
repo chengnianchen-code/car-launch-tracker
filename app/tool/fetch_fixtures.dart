@@ -19,8 +19,8 @@ import 'dart:io';
 const snapshotPath = 'assets/snapshot/cars.json';
 const outDir = 'test/fixtures/images';
 const today = '2026-10-31'; // 与 screenshot_test.dart 注入的"今天"一致
-const listedDetailCarId = '福特-锐界l';
-const pendingDetailCarId = '大众-idera8x';
+const listedDetailCarId = '魏牌-高山8hev';
+const pendingDetailCarId = '银河-星耀6';
 const listedSearchKeyword = '通';
 
 /// 与 scraper/SCHEMA.md 阶段规则 1 一致。
@@ -32,12 +32,12 @@ bool isHappened(String? date, String? dateText) {
 Map<String, dynamic>? earliestFuture(Map<String, dynamic> car) {
   final futures = (car['timeline'] as List? ?? const [])
       .whereType<Map<String, dynamic>>()
-      .where((e) => !isHappened(e['date'] as String?, e['date_text'] as String?))
+      .where(
+        (e) => !isHappened(e['date'] as String?, e['date_text'] as String?),
+      )
       .toList();
   if (futures.isEmpty) return null;
-  final dated = futures
-      .where((e) => e['date'] != null)
-      .toList()
+  final dated = futures.where((e) => e['date'] != null).toList()
     ..sort((a, b) => (a['date'] as String).compareTo(b['date'] as String));
   return dated.isNotEmpty ? dated.first : futures.first;
 }
@@ -64,16 +64,20 @@ String? latestDate(Map<String, dynamic> car) {
 
 /// 与 lib/models/stage.dart 的 computeStage 一致（App 端按"今天"重算 stage）。
 String? computeStage(Map<String, dynamic> car) {
-  final timeline =
-      (car['timeline'] as List? ?? const []).cast<Map<String, dynamic>>();
+  final timeline = (car['timeline'] as List? ?? const [])
+      .cast<Map<String, dynamic>>();
   if (timeline.isEmpty) return car['stage'] as String?;
   const order = [
-    'miit', 'official_images', 'teaser', 'launch_event',
-    'presale', 'listed', 'on_sale',
+    'miit',
+    'official_images',
+    'teaser',
+    'launch_event',
+    'presale',
+    'listed',
+    'on_sale',
   ];
   final happened = timeline
-      .where((e) =>
-          isHappened(e['date'] as String?, e['date_text'] as String?))
+      .where((e) => isHappened(e['date'] as String?, e['date_text'] as String?))
       .toList();
   if (happened.isNotEmpty) {
     var bestIdx = -1;
@@ -129,7 +133,11 @@ int? miitBatch(Map<String, dynamic> car) {
 }
 
 /// 与 lib/models/categories.dart 的 sortForCategory 一致（按 id 分类排序）。
-int compareCategory(String cat, Map<String, dynamic> a, Map<String, dynamic> b) {
+int compareCategory(
+  String cat,
+  Map<String, dynamic> a,
+  Map<String, dynamic> b,
+) {
   int byName() {
     final c = (a['name'] as String).compareTo(b['name'] as String);
     return c != 0 ? c : (a['id'] as String).compareTo(b['id'] as String);
@@ -175,18 +183,23 @@ Future<void> main() async {
 
   final targets = <Map<String, dynamic>>[];
   void addIfImage(Map<String, dynamic> c) {
-    if (c['image_url'] == null) return;
+    final rawUrl = c['image_url'] as String?;
+    final uri = rawUrl == null ? null : Uri.tryParse(rawUrl);
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) return;
     if (targets.any((t) => t['id'] == c['id'])) return;
     targets.add(c);
   }
 
   // 1. 当天列表前 3 台（screenshot_test 断言 carsOnDate(today).take(3)）
-  final dayCars = cars
-      .where((c) => (c['timeline'] as List? ?? const []).any((e) =>
-          (e as Map<String, dynamic>)['date'] == today))
-      .toList()
-    ..sort((a, b) =>
-        (a['name'] as String).compareTo(b['name'] as String));
+  final dayCars =
+      cars
+          .where(
+            (c) => (c['timeline'] as List? ?? const []).any(
+              (e) => (e as Map<String, dynamic>)['date'] == today,
+            ),
+          )
+          .toList()
+        ..sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
   for (final c in dayCars.take(3)) {
     addIfImage(c);
   }
@@ -230,8 +243,10 @@ Future<void> main() async {
 
   // 5. 详情用车（已上市 + 待发布；工信部详情车无图走占位）
   for (final id in [listedDetailCarId, pendingDetailCarId]) {
-    final c = cars.cast<Map<String, dynamic>?>()
-        .firstWhere((c) => c!['id'] == id, orElse: () => null);
+    final c = cars.cast<Map<String, dynamic>?>().firstWhere(
+      (c) => c!['id'] == id,
+      orElse: () => null,
+    );
     if (c == null) {
       stdout.writeln('WARN 详情截图用车缺失: $id');
       continue;
@@ -248,20 +263,29 @@ Future<void> main() async {
     final url = c['image_url'] as String;
     final id = (c['id'] as String).replaceAll('/', '_');
     final path = url.split('?').first.toLowerCase();
-    final ext = ['.png', '.jpg', '.jpeg', '.webp', '.gif']
-        .firstWhere((e) => path.endsWith(e), orElse: () => '.jpg');
+    final ext = [
+      '.png',
+      '.jpg',
+      '.jpeg',
+      '.webp',
+      '.gif',
+    ].firstWhere((e) => path.endsWith(e), orElse: () => '.jpg');
     final fname = '$id$ext';
     final dest = File('$outDir/$fname');
     try {
       final req = await client.getUrl(Uri.parse(url));
-      req.headers.set('User-Agent',
-          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)');
+      req.headers.set(
+        'User-Agent',
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+      );
       final resp = await req.close();
       if (resp.statusCode != 200) {
         throw HttpException('HTTP ${resp.statusCode}');
       }
       final bytes = await resp.fold<List<int>>(
-          <int>[], (acc, chunk) => acc..addAll(chunk));
+        <int>[],
+        (acc, chunk) => acc..addAll(chunk),
+      );
       if (bytes.length < 1000) {
         throw HttpException('图片过小: ${bytes.length} bytes');
       }

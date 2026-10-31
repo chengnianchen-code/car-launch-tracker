@@ -34,6 +34,16 @@ const _cjkFontCandidates = [
   '/System/Library/Fonts/Supplemental/Songti.ttc',
 ];
 
+ImageProvider Function(String) _fixtureFactory(Map<String, String> map) {
+  return (url) {
+    final name = map[url];
+    final file = name == null ? null : File('test/fixtures/images/$name');
+    return file != null && file.existsSync()
+        ? FileImage(file)
+        : FileImage(File('/nonexistent/screenshot-fixture-${url.hashCode}'));
+  };
+}
+
 Future<void> _loadFonts() async {
   ByteData? cjk;
   for (final path in _cjkFontCandidates) {
@@ -82,6 +92,9 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final snapshot = await rootBundle.loadString('assets/snapshot/cars.json');
       final snapshotJson = jsonDecode(snapshot) as Map<String, dynamic>;
+      final fixtureMap = (jsonDecode(
+        File('test/fixtures/images/map.json').readAsStringSync(),
+      ) as Map<String, dynamic>).cast<String, String>();
       final parsed = CarsData.fromJson(snapshotJson);
       expect(parsed.schemaVersion, 5);
       final dir = Directory.systemTemp.createTempSync('car_shot_v5_');
@@ -100,6 +113,7 @@ void main() {
           repository: repository,
           settings: settings,
           fontFamily: _fontFamily,
+          imageProviderFactory: _fixtureFactory(fixtureMap),
           home: home,
         ),
       );
@@ -117,6 +131,16 @@ void main() {
           ..writeAsBytesSync(bytes!.buffer.asUint8List());
         expect(file.lengthSync(), greaterThan(20000));
       }
+
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      final preloadContext = tester.element(find.byType(MaterialApp));
+      for (final name in fixtureMap.values.toSet()) {
+        final file = File('test/fixtures/images/$name');
+        if (file.existsSync()) {
+          await precacheImage(FileImage(file), preloadContext);
+        }
+      }
+      await tester.pumpWidget(const SizedBox());
 
       // 1. 首页日历；10 月没有待发布橙点时直接展示 11 月视图。
       final calendarCars = parsed.cars.where(
