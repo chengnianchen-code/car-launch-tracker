@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../models/car.dart';
-import '../app_scope.dart';
 import '../theme.dart';
 import 'car_image.dart';
 import 'pressable_scale.dart';
@@ -62,15 +61,7 @@ class MiitCarCard extends StatelessWidget {
                   child: Hero(
                     tag: 'car-photo-${car.id}',
                     child: Builder(builder: (context) {
-                      final base = AppScope.of(context).repository.imageBaseUrl;
-                      final raw = miit?.photoUrl;
-                      final resolved = (raw != null &&
-                              raw.isNotEmpty &&
-                              !raw.startsWith('http') &&
-                              base != null)
-                          ? '$base/$raw'
-                          : raw;
-                      return CarImage(car: car, url: resolved);
+                      return CarImage(car: car, url: miit?.photoUrl);
                     }),
                   ),
                 ),

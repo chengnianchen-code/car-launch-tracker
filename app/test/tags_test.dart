@@ -57,10 +57,11 @@ void main() {
     expect(find.text('油电混合'), findsNothing);
   });
 
-  testWidgets('油电混合（ice+hev）：红色"燃油" + 小字"油电混合"', (tester) async {
+  testWidgets('油电混合（ice+hev）：蓝色"混动" + 小字"油电混动"', (tester) async {
     await pumpBadge(tester, 'ice', subType: 'hev');
-    expect(find.text('燃油'), findsOneWidget);
-    expect(find.text('油电混合'), findsOneWidget);
+    expect(find.text('混动'), findsOneWidget);
+    expect(find.text('油电混动'), findsOneWidget);
+    expect(_textColor(tester, '混动'), AppTheme.hybridColor);
   });
 
   testWidgets('未知（null）：灰色"待确认"', (tester) async {

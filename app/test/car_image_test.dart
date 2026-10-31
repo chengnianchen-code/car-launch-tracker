@@ -158,4 +158,18 @@ void main() {
     // 图片工厂拿到的地址是覆盖的 url（而非 car 的 image_url）
     expect(requested, ['https://example.com/miit.png']);
   });
+
+  testWidgets('无网络时优先显示打包的工信部资产图', (tester) async {
+    final requested = <String>[];
+    await pumpImage(
+      tester,
+      makeCar(),
+      url: 'images/miit/V7131943.jpg',
+      requested: requested,
+    );
+    expect(find.byType(Image), findsOneWidget);
+    expect(tester.widget<Image>(find.byType(Image)).image, isA<AssetImage>());
+    expect(requested, isEmpty);
+  });
+
 }

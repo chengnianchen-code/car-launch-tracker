@@ -2,6 +2,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:car_launch_tracker/app_clock.dart';
 import 'package:car_launch_tracker/models/car.dart';
 import 'package:car_launch_tracker/models/categories.dart';
 import 'package:car_launch_tracker/models/stage.dart';
@@ -57,10 +58,11 @@ void main() {
       }
     });
 
-    test('按 stage 归类：miit→工信部，待发布 stages→待发布，listed/on_sale→已上市', () {
+    test('按 stage 归类：工信部/已上市固定；待发布需未来明确日期', () {
+      AppClock.now = () => DateTime(2026, 10, 31);
       expect(categoryOf(makeCar('a', stage: 'miit'))?.id, 'miit');
       for (final s in ['official_images', 'teaser', 'launch_event', 'presale']) {
-        expect(categoryOf(makeCar('a', stage: s))?.id, 'pending',
+        expect(categoryOf(makeCar('a', stage: s, timeline: [ev(s, date: '2026-11-03')]))?.id, 'pending',
             reason: '$s 应归待发布');
       }
       for (final s in ['listed', 'on_sale']) {
@@ -69,16 +71,29 @@ void main() {
       }
     });
 
-    test('stage=null：工信部条目（有 specs）→ 工信部；其余 → 待发布', () {
+    test('待发布按自然日动态进出，过期的显式 pending_date 不回退时间线', () {
+      AppClock.now = () => DateTime(2026, 10, 31);
+      final june = makeCar('june', stage: 'presale', timeline: [ev('presale', date: '2026-06-01')]);
+      final november = makeCar('nov', stage: 'presale', timeline: [ev('presale', date: '2026-11-03')]);
+      expect(categoryOf(june)?.id, isNot('pending'));
+      expect(categoryOf(november)?.id, 'pending');
+      AppClock.now = () => DateTime(2026, 11, 4);
+      expect(categoryOf(november)?.id, isNot('pending'));
+      final explicit = Car(id: 'explicit', model: 'explicit', name: 'explicit', stage: 'presale', pendingDate: '2026-06-01', timeline: [ev('presale', date: '2026-11-03')]);
+      expect(categoryOf(explicit), isNull);
+    });
+
+    test('stage=null：工信部条目→工信部；无明确日期不显示', () {
       expect(categoryOf(makeCar('a', miitEntry: true))?.id, 'miit');
-      expect(categoryOf(makeCar('a'))?.id, 'pending');
+      expect(categoryOf(makeCar('a')), isNull);
     });
   });
 
   group('分类内排序', () {
-    test('待发布：下一个节点日期升序，无日期排最后', () {
-      final a = makeCar('a', stage: 'presale', nextEventDate: DateTime(2026, 11, 20));
-      final b = makeCar('b', stage: 'presale', nextEventDate: DateTime(2026, 11, 5));
+    test('待发布：未来明确日期升序', () {
+      AppClock.now = () => DateTime(2026, 10, 31);
+      final a = makeCar('a', stage: 'presale', timeline: [ev('presale', date: '2026-11-20')]);
+      final b = makeCar('b', stage: 'presale', timeline: [ev('presale', date: '2026-11-05')]);
       final c = makeCar('c', stage: 'presale');
       final sorted =
           sortForCategory([a, b, c], categoryById('pending')!);

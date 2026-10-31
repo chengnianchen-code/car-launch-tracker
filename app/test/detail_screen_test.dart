@@ -258,7 +258,7 @@ void main() {
 
   group('待发布详情页（时间线保留）', () {
     testWidgets('宣发节奏时间线保留：已发生/未发生/待确认', (tester) async {
-      final car = makeCar('pending', {}, stage: 'teaser');
+      final car = makeCar('pending', {}, stage: 'teaser', timeline: [TimelineEvent(type: 'official_images', date: DateTime(2026, 10, 1), confirmed: true, source: 'test'), TimelineEvent(type: 'teaser', date: DateTime(2026, 11, 3), confirmed: true, source: 'test')]);
       await pumpDetail(tester, car);
       expect(find.text('宣发节奏'), findsOneWidget);
       expect(find.text('已发生'), findsWidgets);

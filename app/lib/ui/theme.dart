@@ -41,7 +41,7 @@ class AppTheme {
   static const hybridColor = Color(0xFF0A84FF);
 
   /// 燃油徽标：红色；待确认由中性灰单独表示。
-  static const iceColor = Color(0xFFFF453A);
+  static const iceColor = Color(0xFFFF453A); // iOS red
   static const unknownEnergyColor = Color(0xFF8E8E93);
 
   /// 深色车图底，与整车图自然融合，避免浅色留白形成白边。

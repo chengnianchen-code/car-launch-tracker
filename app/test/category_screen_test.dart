@@ -92,12 +92,12 @@ void main() {
     expect(find.textContaining('上市发布会'), findsWidgets);
   });
 
-  testWidgets('待发布卡片：没有任何三类事件显示"发布会时间待公布"', (tester) async {
+  testWidgets('待发布列表只展示有明确未来日期的车辆', (tester) async {
     await pumpCategory(tester, categoryId: 'pending');
-    // 快照里存在没有三类事件的待发布车（如理想 MEGA，列表较后），滚动到它
-    await tester.dragUntilVisible(find.text('发布会时间待公布'),
-        find.byType(ListView), const Offset(0, -300));
-    expect(find.text('发布会时间待公布'), findsWidgets);
+    expect(find.byType(CarListCard), findsWidgets);
+    for (final card in tester.widgetList<CarListCard>(find.byType(CarListCard))) {
+      expect(categoryOf(card.car, AppClock.now())?.id, 'pending');
+    }
   });
 
   testWidgets('待发布卡片：点发布会事件行用外部浏览器打开 source_url', (tester) async {

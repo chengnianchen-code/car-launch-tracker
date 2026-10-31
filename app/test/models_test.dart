@@ -144,7 +144,7 @@ void main() {
       expect(c.miit!.productName, isNotEmpty);
       expect(c.miit!.brand, isNotEmpty);
       expect(c.miit!.company, isNotEmpty);
-      expect(c.miit!.photoUrl, isNull); // 公告 doc 无照片（如实留空）
+      expect(c.miit!.photoUrl, anyOf(isNull, startsWith('images/miit/'))); // 公告 doc 无照片（如实留空）
       final miitEvent = c.timeline.firstWhere((t) => t.type == 'miit');
       expect('${miitEvent.note ?? ''} ${miitEvent.dateText ?? ''}',
           contains('批'));
@@ -206,11 +206,11 @@ void main() {
       expect(et('nev', 'reev'), 'hybrid');
       expect(et('nev', 'erev'), 'hybrid');
       expect(et('nev', null), isNull); // 推不出 → 待确认
-      expect(et('nev', 'hev'), isNull);
+      expect(et('nev', 'hev'), 'hybrid');
       // v4 原样通过
       expect(et('bev', null), 'bev');
       expect(et('hybrid', 'phev'), 'hybrid');
-      expect(et('ice', 'hev'), 'ice');
+      expect(et('ice', 'hev'), 'hybrid');
       expect(et(null, null), isNull);
     });
   });

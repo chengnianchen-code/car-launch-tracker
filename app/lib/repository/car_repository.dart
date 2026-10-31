@@ -113,7 +113,7 @@ class CarRepository {
     final data = CarsData.parse(json);
     final cars = _mergeManual(data.cars, manual);
     return CarLoadResult(
-      cars: cars,
+      cars: cars.where((c) => c.verificationStatus == null || c.verificationStatus == 'verified').toList(),
       source: source,
       generatedAt: data.generatedAt,
       error: error,

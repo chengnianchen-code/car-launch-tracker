@@ -67,6 +67,7 @@ flutter:
     # 内置数据快照：拉不到远程数据且无缓存时兜底
     # 更新：./tool/update_snapshot.sh（复制 ../data/cars.json）
     - assets/snapshot/cars.json
+    - assets/miit/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

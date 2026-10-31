@@ -37,27 +37,18 @@ class CarImage extends StatelessWidget {
     if (u == null || u.isEmpty) {
       return CarImagePlaceholder(car: car, width: width, height: height);
     }
+    final miitPath = u.startsWith('images/miit/') ? u : null;
+    final assetPath = miitPath == null ? null : 'assets/miit/${miitPath.split('/').last}';
+    Widget networkImage() => Image(
+      image: scope.imageProviderFactory(miitPath == null ? u : '${scope.repository.imageBaseUrl}/$miitPath'),
+      fit: fit, width: width, height: height, gaplessPlayback: true,
+      errorBuilder: (_, _, _) => CarImagePlaceholder(car: car, width: width, height: height),
+    );
     return Container(
-      width: width,
-      height: height,
-      color: AppTheme.imageBg,
-      child: Image(
-        image: scope.imageProviderFactory(u),
-        fit: fit,
-        width: width,
-        height: height,
-        gaplessPlayback: true,
-        errorBuilder: (_, _, _) =>
-            CarImagePlaceholder(car: car, width: width, height: height),
-        loadingBuilder: (context, child, progress) {
-          // 加载中显示浅色底（不用转圈动画，避免滚动时满屏 spinner）
-          if (progress == null) return child;
-          return Container(
-            width: width,
-            height: height,
-            color: AppTheme.imageBg,
-          );
-        },
+      width: width, height: height, color: AppTheme.imageBg,
+      child: assetPath == null ? networkImage() : Image.asset(
+        assetPath, fit: fit, width: width, height: height, gaplessPlayback: true,
+        errorBuilder: (_, _, _) => networkImage(),
       ),
     );
   }

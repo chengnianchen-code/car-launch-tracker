@@ -22,6 +22,7 @@ class LaunchCalendarCard extends StatefulWidget {
   const LaunchCalendarCard({
     super.key,
     required this.eventDates,
+    this.pendingDates = const {},
     required this.initialMonth,
     required this.selectedDate,
     required this.today,
@@ -32,6 +33,7 @@ class LaunchCalendarCard extends StatefulWidget {
 
   /// date('YYYY-MM-DD') 集合（有节点的日期）。
   final Set<String> eventDates;
+  final Set<String> pendingDates;
 
   /// 初始显示的月份（取当月）。
   final DateTime initialMonth;
@@ -171,6 +173,7 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard> {
                       : _DayCell(
                           date: day,
                           hasEvent: widget.eventDates.contains(formatDate(day)),
+                          isPending: widget.pendingDates.contains(formatDate(day)),
                           isToday: _sameDay(day, widget.today),
                           isSelected: _sameDay(day, widget.selectedDate),
                           onTap: () => widget.onSelectDate(day),
@@ -303,6 +306,7 @@ class _DayCell extends StatefulWidget {
   const _DayCell({
     required this.date,
     required this.hasEvent,
+    required this.isPending,
     required this.isToday,
     required this.isSelected,
     required this.onTap,
@@ -310,6 +314,7 @@ class _DayCell extends StatefulWidget {
 
   final DateTime date;
   final bool hasEvent;
+  final bool isPending;
   final bool isToday;
   final bool isSelected;
   final VoidCallback onTap;
@@ -412,8 +417,8 @@ class _DayCellState extends State<_DayCell>
                       key: const Key('cal-event-dot'),
                       width: 4.5,
                       height: 4.5,
-                      decoration: const BoxDecoration(
-                        color: AppTheme.textTertiary,
+                      decoration: BoxDecoration(
+                        color: widget.isPending ? const Color(0xFFFF9F0A) : AppTheme.textTertiary,
                         shape: BoxShape.circle,
                       ),
                     )

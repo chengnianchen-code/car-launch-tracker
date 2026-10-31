@@ -40,7 +40,7 @@ class StageBadge extends StatelessWidget {
 /// 能源徽标（统一组件，卡片/详情页通用）：
 /// - 纯电（bev，含燃料电池）= 绿，小字"燃料电池"（fcev）；
 /// - 混动（hybrid）= 蓝，小字"插混"（phev）/"增程"（reev/erev）；
-/// - 燃油（ice）= 灰，小字"油电混合"（hev）；
+/// - 燃油（ice）= 红；混动统一蓝色；
 /// - 未知（null，含旧 nev 推不出）= 灰"待确认"。
 class EnergyBadge extends StatelessWidget {
   const EnergyBadge({super.key, required this.energyType, this.subType});
@@ -63,7 +63,8 @@ class EnergyBadge extends StatelessWidget {
       'fcev' => '燃料电池',
       'phev' => '插混',
       'reev' || 'erev' => '增程',
-      'hev' => '油电混合',
+      'hev' => '油电混动',
+      'mhev' => '轻混',
       _ => null,
     };
     return Container(

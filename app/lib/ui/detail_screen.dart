@@ -173,6 +173,11 @@ class _DetailScreenState extends State<DetailScreen> {
             SliverToBoxAdapter(child: _buildOfficialUrlButton(car)),
           if (cat == 'pending')
             SliverToBoxAdapter(child: _buildTimeline(car, today)),
+          if (car.imageSource != null)
+            SliverToBoxAdapter(child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              child: Text('图片来源：${_imageSourceLabel(car.imageSource!['kind'] as String?)}', style: const TextStyle(color: AppTheme.textTertiary, fontSize: 12)),
+            )),
           const SliverToBoxAdapter(child: SizedBox(height: 32)),
         ],
       ),
@@ -749,3 +754,9 @@ class _TimelineRow extends StatelessWidget {
     );
   }
 }
+
+String _imageSourceLabel(String? kind) => switch (kind) {
+  'autohome_series_png' || 'autohome_pic_library' || 'autohome_calendar' => '汽车之家车系图库',
+  'miit_eidc' => '工信部',
+  _ => '未知',
+};

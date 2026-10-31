@@ -246,12 +246,18 @@ class CarParam {
 /// 能源三分类归一化（schema v4）：`bev`/`hybrid`/`ice` 原样返回；
 /// 旧 v2/v3 的 `nev` 按 sub_type 映射：bev/fcev → bev，phev/reev/erev → hybrid，
 /// 推导不出 → null（界面显示"待确认"）。
-String? normalizeEnergyType(String? raw, String? subType) {
+String? normalizeEnergyType(String? raw, String? subType, [String? energyDetail]) {
+  final sub = subType?.toLowerCase();
+  final detail = energyDetail?.toLowerCase() ?? '';
+  if (sub == 'hev' || sub == 'mhev' ||
+      RegExp(r'混合|混动|轻混|hev|48v').hasMatch(detail)) {
+    return 'hybrid';
+  }
   if (raw == 'bev' || raw == 'hybrid' || raw == 'ice') return raw;
   if (raw != 'nev') return null;
-  return switch (subType) {
+  return switch (sub) {
     'bev' || 'fcev' => 'bev',
-    'phev' || 'reev' || 'erev' => 'hybrid',
+    'phev' || 'reev' || 'erev' || 'hev' || 'mhev' => 'hybrid',
     _ => null,
   };
 }
@@ -351,6 +357,9 @@ class Car {
     this.timeline = const [],
     this.fieldSources = const {},
     this.seriesUrl,
+    this.pendingDate,
+    this.verificationStatus,
+    this.imageSource,
   });
 
   /// 稳定 id（归一化品牌+车型），跨次抓取不变；手动新增车为 `manual-<时间戳>`。
@@ -385,6 +394,9 @@ class Car {
   final List<TimelineEvent> timeline;
   final Map<String, FieldSource> fieldSources;
   final String? seriesUrl;
+  final String? pendingDate;
+  final String? verificationStatus;
+  final Map<String, dynamic>? imageSource;
 
   // ---- 参数快捷访问（拿不到为 null） ----
 
@@ -393,6 +405,7 @@ class Car {
   String? get energyType => normalizeEnergyType(
     params['energy_type']?.textValue,
     params['energy_type']?.subType,
+    energyDetail,
   );
 
   /// 能源细分：bev/phev/reev/erev/fcev/hev。
@@ -490,6 +503,9 @@ class Car {
           const [],
       fieldSources: fieldSources,
       seriesUrl: json['series_url'] as String?,
+      pendingDate: json['pending_date'] as String?,
+      verificationStatus: (json['verification'] as Map<String, dynamic>?)?['status'] as String?,
+      imageSource: json['image_source'] as Map<String, dynamic>?,
     );
   }
 
@@ -511,6 +527,9 @@ class Car {
     'timeline': timeline.map((t) => t.toJson()).toList(),
     'field_sources': fieldSources.map((k, v) => MapEntry(k, v.toJson())),
     'series_url': seriesUrl,
+    if (pendingDate != null) 'pending_date': pendingDate,
+    if (verificationStatus != null) 'verification': {'status': verificationStatus},
+    if (imageSource != null) 'image_source': imageSource,
   };
 
   Car copyWith({
@@ -531,6 +550,9 @@ class Car {
     List<TimelineEvent>? timeline,
     Map<String, FieldSource>? fieldSources,
     String? seriesUrl,
+    String? pendingDate,
+    String? verificationStatus,
+    Map<String, dynamic>? imageSource,
   }) {
     return Car(
       id: id ?? this.id,
@@ -549,6 +571,9 @@ class Car {
       timeline: timeline ?? this.timeline,
       fieldSources: fieldSources ?? this.fieldSources,
       seriesUrl: seriesUrl ?? this.seriesUrl,
+      pendingDate: pendingDate ?? this.pendingDate,
+      verificationStatus: verificationStatus ?? this.verificationStatus,
+      imageSource: imageSource ?? this.imageSource,
     );
   }
 }

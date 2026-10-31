@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'car.dart';
+import '../app_clock.dart';
 import 'stage.dart';
 
 /// 首页分类定义（配置驱动：以后增删分类、调整 stage 归属只改这里）。
@@ -71,16 +72,31 @@ CarCategory? categoryById(String id) {
 bool _isMiitEntry(Car car) => car.specs != null || car.miit != null;
 
 /// 车辆所属分类。stage 为 null 时：工信部条目 → 工信部，其余 → 待发布。
-CarCategory? categoryOf(Car car) {
+DateTime? pendingDateFor(Car car, [DateTime? now]) {
+  final today = now ?? AppClock.now();
+  if (car.pendingDate != null) {
+    final d = DateTime.tryParse(car.pendingDate!);
+    if (d == null ||
+        !DateTime(d.year, d.month, d.day).isAfter(
+          DateTime(today.year, today.month, today.day),
+        )) {
+      return null;
+    }
+    return d;
+  }
+  final allowed = {'official_images','teaser','launch_event','presale','listed'};
+  final dates = car.timeline.where((e) => allowed.contains(e.type) && e.date != null &&
+      DateTime(e.date!.year,e.date!.month,e.date!.day).isAfter(DateTime(today.year,today.month,today.day))).map((e)=>e.date!).toList()..sort();
+  return dates.isEmpty ? null : dates.first;
+}
+
+CarCategory? categoryOf(Car car, [DateTime? now]) {
+  if (car.verificationStatus != null && car.verificationStatus != 'verified') return null;
   final stage = car.stage;
-  if (stage == null) {
-    if (_isMiitEntry(car)) return categoryById('miit');
-    return categoryById('pending');
-  }
-  for (final cat in carCategories) {
-    if (cat.stages.contains(stage)) return cat;
-  }
-  return null; // 未知 stage：不展示
+  if (stage == 'listed' || stage == 'on_sale') return categoryById('listed');
+  if (stage == 'miit' || (stage == null && _isMiitEntry(car))) return categoryById('miit');
+  if (pendingDateFor(car, now) != null) return categoryById('pending');
+  return null;
 }
 
 /// 工信部批次号：优先 car.miit.batch（v4），
@@ -103,7 +119,6 @@ int? miitBatchNumber(Car car) {
 /// - 工信部：按批次号降序，再按车名。
 List<Car> sortForCategory(List<Car> cars, CarCategory category) {
   final list = [...cars];
-  DateTime? nextDate(Car c) => c.nextEvent?.date;
   DateTime? latestDate(Car c) {
     DateTime? latest;
     for (final e in c.timeline) {
@@ -124,8 +139,8 @@ List<Car> sortForCategory(List<Car> cars, CarCategory category) {
   switch (category.id) {
     case 'pending':
       list.sort((a, b) {
-        final da = nextDate(a);
-        final db = nextDate(b);
+        final da = pendingDateFor(a);
+        final db = pendingDateFor(b);
         if ((da == null) != (db == null)) return da != null ? -1 : 1;
         if (da != null && db != null) {
           final c = da.compareTo(db);

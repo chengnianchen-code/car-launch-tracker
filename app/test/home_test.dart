@@ -278,4 +278,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('数据源地址'), findsOneWidget);
   });
+
+  testWidgets('日历待发布日期点使用橙色，其他事件保留原色', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: LaunchCalendarCard(
+          eventDates: {'2026-11-03', '2026-11-05'},
+          pendingDates: {'2026-11-03'},
+          initialMonth: DateTime(2026, 11),
+          selectedDate: DateTime(2026, 11, 1),
+          today: DateTime(2026, 11, 1),
+          dayCars: const [],
+          onSelectDate: (_) {},
+          onTapCar: (_) {},
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final dots = tester.widgetList<Container>(find.byKey(const Key('cal-event-dot')));
+    expect(dots.any((dot) => (dot.decoration as BoxDecoration).color == const Color(0xFFFF9F0A)), isTrue);
+    expect(dots.any((dot) => (dot.decoration as BoxDecoration).color == AppTheme.textTertiary), isTrue);
+  });
+
 }

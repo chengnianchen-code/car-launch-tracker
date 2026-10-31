@@ -108,6 +108,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final today = _today;
     final selected = _selectedDate ?? today;
     final eventDates = buildCalendarEventDates(cars);
+    final pendingDates = <String>{};
+    for (final car in cars) {
+      if (categoryOf(car, today)?.id == 'pending') {
+        final d = pendingDateFor(car, today);
+        if (d != null) pendingDates.add(formatDate(d)!);
+      }
+    }
     final dayCars = carsOnDate(cars, selected);
 
     return Scaffold(
@@ -142,6 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (loaded)
                   LaunchCalendarCard(
                     eventDates: eventDates,
+                    pendingDates: pendingDates,
                     initialMonth: today,
                     selectedDate: selected,
                     today: today,
