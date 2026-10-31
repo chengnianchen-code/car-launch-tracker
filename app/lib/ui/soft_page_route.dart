@@ -19,6 +19,16 @@ class FocalPageRoute<T> extends CupertinoPageRoute<T> {
   final bool _reduceMotion;
 
   @override
+  AnimationController createAnimationController() {
+    final controller = super.createAnimationController();
+    // A route pushed from another animation's completion callback can be
+    // inserted late in the current frame. Seed a tiny positive value so its
+    // first painted transition frame is already moving from the focal point.
+    controller.value = 0.001;
+    return controller;
+  }
+
+  @override
   Duration get transitionDuration =>
       _reduceMotion ? MotionSpec.reduced : MotionSpec.expand;
 

@@ -72,7 +72,7 @@ Car _car(String id, String name, String image) => Car(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('日历三车先收拢再展开关键帧', (tester) async {
-    if (Platform.environment['RUN_SCREENSHOTS'] != '1') return;
+    final captureScreenshots = Platform.environment['RUN_SCREENSHOTS'] == '1';
     await tester.runAsync(() async {
       await _loadFonts();
       tester.view.physicalSize = const Size(
@@ -82,8 +82,10 @@ void main() {
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
       final out = Directory('test/screenshots/v6_calendar_gather');
-      if (out.existsSync()) out.deleteSync(recursive: true);
-      out.createSync(recursive: true);
+      if (captureScreenshots) {
+        if (out.existsSync()) out.deleteSync(recursive: true);
+        out.createSync(recursive: true);
+      }
       final map = (jsonDecode(
         File('test/fixtures/images/map.json').readAsStringSync(),
       ) as Map).cast<String, String>();
@@ -100,6 +102,7 @@ void main() {
         cacheDirProvider: () async => Directory.systemTemp,
       );
       final navigator = GlobalKey<NavigatorState>();
+      FocalPageRoute<void>? pushedRoute;
       const root = Key('gather-capture');
       await tester.pumpWidget(
         AppScope(
@@ -132,15 +135,14 @@ void main() {
                   onSelectDate: (_) {},
                   onTapCar: (_) {},
                   onTapCarAt: (car, rect) async {
-                    await navigator.currentState!.push(
-                      FocalPageRoute<void>(
+                    pushedRoute = FocalPageRoute<void>(
                         focalRect: rect,
                         builder: (_) => const Scaffold(
                           backgroundColor: Color(0xff111318),
                           body: Center(child: Text('详情')),
                         ),
-                      ),
-                    );
+                      );
+                    await navigator.currentState!.push(pushedRoute!);
                   },
                 ),
               ),
@@ -167,14 +169,31 @@ void main() {
       for (final ms in moments) {
         await tester.pump(Duration(milliseconds: ms - previous));
         previous = ms;
-        final boundary = tester.renderObject<RenderRepaintBoundary>(
-          find.byKey(root),
-        );
-        final image = await boundary.toImage(pixelRatio: 1);
-        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        image.dispose();
-        await File('${out.path}/${ms.toString().padLeft(3, '0')}ms.png')
-            .writeAsBytes(bytes!.buffer.asUint8List());
+        for (final car in cars) {
+          final opacity = tester.widget<Opacity>(
+            find.byKey(
+              ValueKey('calendar-thumb-opacity-${car.id}'),
+              skipOffstage: false,
+            ),
+          );
+          expect(opacity.opacity, 0, reason: '收拢后至返回前原位缩略图保持隐藏');
+        }
+        if (captureScreenshots) {
+          final boundary = tester.renderObject<RenderRepaintBoundary>(
+            find.byKey(root),
+          );
+          final image = await boundary.toImage(pixelRatio: 1);
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          image.dispose();
+          await File('${out.path}/${ms.toString().padLeft(3, '0')}ms.png')
+              .writeAsBytes(bytes!.buffer.asUint8List());
+        }
+        if (ms == 200) {
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(pushedRoute, isNotNull);
+          expect(pushedRoute!.animation!.value, greaterThan(0),
+              reason: '收拢结束后一帧内路由已开始展开');
+        }
       }
     });
   });

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../models/car.dart';
@@ -118,12 +120,24 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
       ),
     );
     Overlay.of(context).insert(_gatherEntry!);
-    await _gatherController.forward();
+    // Start navigation from the gather controller's completion notification.
+    // This keeps the collapsed overlay and hidden source thumbnails in place
+    // while the route enters and while its reverse transition runs.
+    final navigated = Completer<void>();
+    void onGatherStatus(AnimationStatus status) {
+      if (status != AnimationStatus.completed) return;
+      _gatherController.removeStatusListener(onGatherStatus);
+      callback(car, target).then(navigated.complete, onError: navigated.completeError);
+    }
+
+    _gatherController.addStatusListener(onGatherStatus);
+    _gatherController.forward();
+    await navigated.future;
+    if (!mounted) return;
+    await _gatherController.reverse();
     _gatherEntry?.remove();
     _gatherEntry = null;
     if (mounted) setState(_hiddenThumbs.clear);
-    await callback(car, target);
-    if (!mounted) return;
   }
 
   @override
@@ -569,6 +583,7 @@ class DayCarTile extends StatelessWidget {
                 key: thumbKey,
                 borderRadius: BorderRadius.circular(10),
                 child: Opacity(
+                  key: ValueKey('calendar-thumb-opacity-${car.id}'),
                   opacity: hideThumb ? 0 : 1,
                   child: RepaintBoundary(
                     child: CarImage(car: car, width: 40, height: 40),
