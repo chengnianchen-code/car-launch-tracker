@@ -69,6 +69,7 @@ void main() {
       repository: repository,
       settings: settings,
       imageProviderFactory: (url) => MemoryImage(kTinyPng),
+      wifiStatusCheck: () async => true,
       home: home,
     ));
     await tester.pump(const Duration(milliseconds: 260));

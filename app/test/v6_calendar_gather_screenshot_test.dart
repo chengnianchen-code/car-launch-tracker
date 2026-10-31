@@ -114,6 +114,7 @@ void main() {
                 ? FileImage(file)
                 : const AssetImage('assets/snapshot/cars.json');
           },
+          wifiStatusCheck: () async => true,
           child: MaterialApp(
             navigatorKey: navigator,
             theme: ThemeData(fontFamily: _family, brightness: Brightness.dark),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 
 import '../repository/car_repository.dart';
 import '../repository/settings_store.dart';
@@ -15,6 +16,21 @@ ImageProvider defaultImageProviderFactory(String url) => NetworkImage(url);
 /// 测试里注入 fake 记录 URL，避免平台通道。
 typedef UrlLauncher = Future<bool> Function(Uri uri);
 
+/// 返回 true 表示 Wi-Fi，false 表示已知的非 Wi-Fi，null 表示无法判断。
+typedef WifiStatusCheck = Future<bool?> Function();
+
+Future<bool?> defaultWifiStatusCheck() async {
+  try {
+    final results = await Connectivity().checkConnectivity().timeout(
+      const Duration(seconds: 1),
+    );
+    return results.isEmpty || results.contains(ConnectivityResult.wifi);
+  } catch (_) {
+    // 查询超时或平台异常时视为未知，允许尝试拉取。
+    return null;
+  }
+}
+
 /// 默认实现：系统外部浏览器打开（LaunchMode.externalApplication）。
 Future<bool> defaultUrlLauncher(Uri uri) =>
     launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -27,6 +43,7 @@ class AppScope extends InheritedWidget {
     required this.settings,
     required this.imageProviderFactory,
     this.urlLauncher = defaultUrlLauncher,
+    this.wifiStatusCheck = defaultWifiStatusCheck,
     required super.child,
   });
 
@@ -34,6 +51,7 @@ class AppScope extends InheritedWidget {
   final SettingsStore settings;
   final ImageProviderFactory imageProviderFactory;
   final UrlLauncher urlLauncher;
+  final WifiStatusCheck wifiStatusCheck;
 
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
@@ -46,5 +64,6 @@ class AppScope extends InheritedWidget {
       repository != oldWidget.repository ||
       settings != oldWidget.settings ||
       imageProviderFactory != oldWidget.imageProviderFactory ||
-      urlLauncher != oldWidget.urlLauncher;
+      urlLauncher != oldWidget.urlLauncher ||
+      wifiStatusCheck != oldWidget.wifiStatusCheck;
 }

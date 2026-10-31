@@ -148,6 +148,7 @@ void main() {
         repository: repository,
         settings: settings,
         imageProviderFactory: (url) => MemoryImage(kTinyPng),
+        wifiStatusCheck: () async => true,
         home: home,
       ),
     );

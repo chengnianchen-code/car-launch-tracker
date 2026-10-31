@@ -114,6 +114,7 @@ void main() {
           settings: settings,
           fontFamily: _fontFamily,
           imageProviderFactory: _fixtureFactory(fixtureMap),
+          wifiStatusCheck: () async => true,
           home: home,
         ),
       );
