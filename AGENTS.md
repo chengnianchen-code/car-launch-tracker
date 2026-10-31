@@ -35,6 +35,15 @@
 - 技术发布会事件可能为 0；部分事件标题是日历文字。
 - 批次列表计数与批次内车辆数可能因去重不一致。
 
+## 自动更新（2026-10-31，用户同意装 LaunchAgent）
+- `~/Library/LaunchAgents/com.xinche.serve.plist`：常驻跑 `./serve.sh`（RunAtLoad + KeepAlive），日志 `logs/serve.log`。
+- `~/Library/LaunchAgents/com.xinche.update.plist`：每天 0:00 跑 `scripts/auto_update.sh`（抓取工信部最近 10 批 + 汽车之家 + 审核），日志 `logs/auto_update.log`。抓取失败或车数掉一半以上就恢复上一版 cars.json；cars.json 原子写入。
+- 配置副本在 `scripts/launchd/`。停用：`launchctl bootout gui/$(id -u)/com.xinche.update`（serve 同理）。
+- 抓完生成 `data/status.json`（App 横幅用）和 `data/miit/helper.html`（补图页）；最新一批有缺照片/尺寸的车且是新批次时，Mac 发系统通知。
+- 工信部参数来源顺序：公告附件 1（准入表：品牌/型号/企业/能源）→ 附件 2《车船税节能新能源目录》、附件 3《购置税减免新能源目录》（`scraper/miit_catalog.py`：通用名称、整备质量、电池能量、纯电续航、排量；按同企业且完整型号以公告型号开头匹配）→ 用户自愿的 EIDC 补图（见下）。附件里没有长宽高、轴距、电机功率，这些只能从 EIDC 参数页来。
+- EIDC 补图（可选）：手机或电脑打开 `http://MacBook-Air-3.local:8787/miit/helper.html`（或 `./miit_verify.sh`），自己在 EIDC 查询页拖滑块打开参数页，点书签「存到新车宣发」，浏览器把这页 HTML 和照片表单提交到 `/miit/capture`（`scraper/serve_data.py` → `scraper/miit_capture.py`），存 `data/miit_manual/`，只补空字段。程序本身不向 EIDC 发请求，不生成验证 token。
+- 申报公示页（miit.gov.cn/datainfo/cpgg，含白底照片和全参数）有加速乐 JS 反爬，脚本拿不到，不要去破解。
+
 ## 审核机制
 - 写入 `cars.json` 前逐车调用 `scraper/verify.py`：名称像新闻标题或合集的条目标为 `rejected`；来源按工信部、汽车之家日历、汽车之家车系库、新闻分级。只有汽车之家新闻且没有第二独立来源佐证的标为 `unverified`。
 - 事件日期只接受 2020 年至今天后 400 天内；越界事件会丢弃并写明原因。待发布只看未来的明确日期事件（工信部图片、预热、发布会、预售、上市），无明确日期或日期已过的不进待发布。
@@ -50,6 +59,12 @@
 - 打包：`cd app && flutter build apk --release --split-per-abi`，交付 `app-arm64-v8a-release.apk`（OPPO）。
 - 省额度：每段任务开新会话，只给精简说明；只跑必要验证。
 
+## 工信部批次内排序（2026-10-31）
+- 代码：`app/lib/models/brand_rank.dart`；数据：`app/assets/rank/brand_rank.json`。
+- 顺序：先新势力，固定顺序 蔚来（含乐道、萤火虫）→ 理想 → 小米 → 小鹏 → 鸿蒙智行（问界/AITO、智界、享界、尊界、尚界）；其余按品牌所属厂商在乘联分会月度排名里的名次；表里没有的品牌排最后；同名次按品牌名、车名、id。
+- 排名来源：乘联分会 2026 年 9 月数据（2026-10-12 发布）。前 10 名按狭义乘用车国内零售量；第 11 名起乘联分会只公开了新能源零售超 2 万辆的厂商，按新能源零售量接上。文件里有来源链接。品牌名先去掉括号（如「大众汽车(VOLKSWAGEN)」）再按别名前缀匹配。
+- 更新：每月乘联分会发布后改 JSON 里的 month/source/manufacturers，数字必须来自公开来源，不要估算。
+
 ## 动效规格
 - 全局导航统一使用 `app/lib/ui/motion/motion_spec.dart` 与 `FocalPageRoute`：前进展开 420ms，返回 340ms，曲线使用 emphasized。
 - 视觉中心取被点元素的全局 Rect；取不到时从屏幕中心展开。页面以圆角矩形裁剪展开，背景页轻微变暗并缩小；返回时反向收回。保留 Cupertino 系统交互返回手势。
@@ -59,6 +74,7 @@
 
 ## 规矩
 - 中文说明和提交信息，说大白话。
-- 改完本地 git commit；不要 git push、不要部署、不要全局安装、不要建定时任务、不要删项目外文件；需要时停下来说明。
+- 改完本地 git commit；不要 git push、不要部署、不要全局安装、不要删项目外文件；需要时停下来说明。
+- 定时任务：只有用户 2026-10-31 同意的两个用户级 LaunchAgent（com.xinche.serve / com.xinche.update，见「自动更新」）。不要再加别的定时任务或 crontab。
 - 不读不打印 ~/.zshrc 密钥。
 - 不编造数据：查不到就「—」或待确认。
