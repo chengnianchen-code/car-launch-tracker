@@ -62,24 +62,28 @@ def derive_energy(detail):
     - `bev`：纯电动/换电式纯电动（sub_type 不写）；燃料电池归 bev，
       sub_type=fcev 注明；
     - `hybrid`：插电式混合动力（sub_type=phev）/ 增程式（sub_type=erev）；
-    - `ice`：汽油/柴油；油电混合 HEV 不插电归燃油（sub_type=hev）；
-      轻混（如"汽油+48V"）也是 ice，不写 sub_type。
+    - `hybrid`：油电混合 HEV（hev）、轻混（mhev）、插混、增程；
+    - `ice`：纯汽油/柴油。
     判断顺序敏感（"插电式混合动力"要优先于"混合动力"）。
     判断不了返回 (None, None)（App 显示"待确认"）。
     """
     d = (detail or "").strip()
     if not d:
         return None, None
-    if "插电式" in d:
+    if "非插电" in d or "不插电" in d:
+        return "hybrid", "hev"
+    if "插电" in d or "phev" in d.lower():
         return "hybrid", "phev"
-    if "增程" in d:
+    if "增程" in d or "erev" in d.lower() or "reev" in d.lower():
         return "hybrid", "erev"
     if "燃料电池" in d or "氢能" in d:
         return "bev", "fcev"
     if "纯电动" in d or "换电" in d:
         return "bev", None
-    if "混合" in d or "油电" in d:
-        return "ice", "hev"
+    if "轻混" in d or "48v" in d.lower() or "mhev" in d.lower():
+        return "hybrid", "mhev"
+    if "混合" in d or "油电" in d or "汽油+电" in d or "hev" in d.lower():
+        return "hybrid", "hev"
     if "汽油" in d or "柴油" in d:
         return "ice", None
     return None, None
@@ -92,17 +96,28 @@ def migrate_energy_v3(params):
       bev → bev（纯电动 sub_type 不写，去掉冗余 sub_type）；
     - 无 sub_type 时按 energy_detail 原文重新推导；
     - 推导不出 → 删掉整个 energy_type（等价"判断不了"，App 显示待确认）。
-    新值（bev/hybrid/ice）原样返回；不改动原 dict。
+    新值规范化，并把旧 ice/hev 和 energy_detail 中的混动迁为 hybrid。
     """
     if not isinstance(params, dict):
         return params
     rec = params.get("energy_type")
-    if not isinstance(rec, dict) or rec.get("value") != "nev":
+    if not isinstance(rec, dict):
         return params
     out = dict(params)
     new = dict(rec)
     st = rec.get("sub_type")
-    if st in ("phev", "reev"):
+    detail = ((params.get("energy_detail") or {}).get("value") or "")
+    dlow = detail.lower()
+    if rec.get("value") == "ice" and st == "hev":
+        new["value"] = "hybrid"
+    elif any(x in dlow for x in ("混合", "混动", "轻混", "hev", "48v", "mhev")):
+        etype, sub = derive_energy(detail)
+        if etype == "hybrid":
+            new["value"] = etype
+            new["sub_type"] = sub
+    elif rec.get("value") != "nev":
+        return params
+    elif st in ("phev", "reev"):
         new["value"] = "hybrid"
     elif st == "fcev":
         new["value"] = "bev"

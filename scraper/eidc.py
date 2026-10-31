@@ -84,7 +84,7 @@ def _cp_list(payload):
     return []
 
 
-def fetch_model(session, model, fetched_at=None):
+def fetch_model(session, model, fetched_at=None, captcha_token=None):
     """查询一型号。失败返回 (None, reason)，不重试验证/WAF失败。"""
     headers = {"Origin": "https://service.miit-eidc.org.cn", "Referer": INDEX_URL,
                "X-Requested-With": "XMLHttpRequest"}
@@ -104,8 +104,11 @@ def fetch_model(session, model, fetched_at=None):
     if not row:
         return None, "型号列表无匹配记录"
     params = {k: row.get(k, "") for k in ("dataTag", "gid", "pc")}
-    # 前端滑块只校验非空 token（已实测）；提交后返回真实参数页。
-    params["NECaptchaValidate"] = "".join(__import__("secrets").choice(__import__("string").ascii_letters + __import__("string").digits) for _ in range(65))
+    # 参数页前有网易易盾滑块。只接受真人在浏览器里完成滑块后得到的 token；
+    # 不再自己生成随机 token 冒充验证结果（那等于绕过验证码，项目禁止）。
+    if not captcha_token:
+        return None, "参数页需要滑块验证，未提供真人验证 token，跳过（不伪造验证）"
+    params["NECaptchaValidate"] = captcha_token
     detail = session.post(DETAIL_URL, data=params, headers=headers)
     if detail is None:
         return None, "参数页 POST 失败（HTTP/网络错误或验证未通过）"
@@ -134,15 +137,22 @@ def fetch_model(session, model, fetched_at=None):
     return out, None
 
 
-def enrich(session, cars, fetched_at=None, limit=MAX_LOOKUPS):
-    """最近批次优先少量补参；已有非空字段不覆盖。"""
+def enrich(session, cars, fetched_at=None, limit=MAX_LOOKUPS, captcha_token=None):
+    """最近批次优先少量补参；已有非空字段不覆盖。
+
+    没有真人滑块 token 时不发任何请求（参数页需验证，不伪造）。
+    """
+    if not captcha_token:
+        return {"attempted": 0, "succeeded": 0, "failed": 0, "fields": 0,
+                "photos": 0, "photo_failures": 0, "skipped": True,
+                "errors": ["参数页需要滑块验证；未提供真人验证 token，本次不查询"]}
     eligible = sorted((c for c in cars if c.get("miit")),
                       key=lambda c: (-(c["miit"].get("batch") or 0), c.get("model") or ""))
     count = attempted = failed = succeeded = photos = photo_failures = 0
     errors = []
     for car in eligible[:limit]:
         attempted += 1
-        result, err = fetch_model(session, car.get("model") or "", fetched_at)
+        result, err = fetch_model(session, car.get("model") or "", fetched_at, captcha_token)
         if err:
             failed += 1
             errors.append("%s: %s" % (car.get("model"), err))

@@ -4,7 +4,7 @@
 
 ## 项目是什么
 安卓 App「新车宣发」，追踪中国新车从工信部公示到上市的宣发过程。
-- `scraper/`：Python 3.9 抓取程序（venv 在 scraper/.venv），产出 `data/cars.json`（schema_version 4，字段见 scraper/SCHEMA.md）。
+- `scraper/`：Python 3.9 抓取程序（venv 在 scraper/.venv），产出 `data/cars.json`（schema_version 5，字段见 scraper/SCHEMA.md）。
 - `app/`：Flutter 安卓 App（仅安卓）。通过局域网 HTTP（`./serve.sh`，端口 8787）拉 cars.json；拉不到时用内置快照 `app/assets/snapshot/cars.json`（更新：`app/tool/update_snapshot.sh`）。
 - 工具链都在 Mac 用户目录：Flutter `~/development/flutter`（国内镜像）、JDK 17、安卓 SDK `~/Library/Android/sdk`。命令请在 `zsh -l` 环境下跑。
 
@@ -30,6 +30,12 @@
 - 官网链接多到品牌层；部分国际站；部分品牌未匹配。
 - 技术发布会事件可能为 0；部分事件标题是日历文字。
 - 批次列表计数与批次内车辆数可能因去重不一致。
+
+## 审核机制
+- 写入 `cars.json` 前逐车调用 `scraper/verify.py`：名称像新闻标题或合集的条目标为 `rejected`；来源按工信部、汽车之家日历、汽车之家车系库、新闻分级。只有汽车之家新闻且没有第二独立来源佐证的标为 `unverified`。
+- 事件日期只接受 2020 年至今天后 400 天内；越界事件会丢弃并写明原因。待发布只看未来的明确日期事件（工信部图片、预热、发布会、预售、上市），无明确日期或日期已过的不进待发布。
+- 预售/预热等日期均已过时，车系库确认在售（有在售价格或系列状态）则转已上市；否则拒绝并说明原因。工信部车仍须有品牌和型号。
+- 图片优先从汽车之家车系页 `__NEXT_DATA__` 取透明 PNG，其次车系库图；日历 PNG 可沿用。新闻配图不用。车系页缓存 7 天，抓取遵守 1.5 秒间隔；`python scraper/verify.py --no-net` 可离线重审。
 
 ## 怎么验证
 - 抓取单测：`scraper/.venv/bin/python -m pytest scraper/tests`

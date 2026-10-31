@@ -292,13 +292,14 @@ def parse_doc_txt(txt):
 
 # ---------------------------------------------------------------- 参数解析
 # 产品名称里的能源类型词（顺序敏感："插电式"要在"混合动力"前判断）。
-# 三分类（schema v3）：bev=纯电（燃料电池 sub=fcev）/ hybrid=插混+增程 / ice=燃油+HEV。
+# 三分类：所有混合动力归 hybrid。
 _ENERGY_MARKERS = [
     ("插电式", "hybrid", "phev"),
     ("增程", "hybrid", "erev"),
     ("燃料电池", "bev", "fcev"),
     ("纯电动", "bev", None),
-    ("混合动力", "ice", "hev"),
+    ("轻混", "hybrid", "mhev"),
+    ("混合动力", "hybrid", "hev"),
 ]
 
 
@@ -309,8 +310,22 @@ def energy_from_vehicle_type(vtype):
     产品名称不含能源类型词（如普通"多用途乘用车"）时无法判断燃料种类，
     返回 (None, None, None)——公告 doc 没有燃料种类字段，不编造。
     """
+    text = vtype or ""
+    upper = text.upper()
+    if "MHEV" in upper or "48V" in upper:
+        return "hybrid", "mhev", "轻混"
+    if "PHEV" in upper:
+        return "hybrid", "phev", "插电式"
+    if "EREV" in upper or "REEV" in upper:
+        return "hybrid", "erev", "增程"
+    if "HEV" in upper:
+        return "hybrid", "hev", "混合动力"
+    if "油电" in text:
+        return "hybrid", "hev", "油电混合"
+    if "汽油" in text and "电" in text:
+        return "hybrid", "hev", "汽油+电"
     for marker, etype, sub in _ENERGY_MARKERS:
-        if marker in (vtype or ""):
+        if marker in text:
             return etype, sub, marker
     return None, None, None
 
@@ -429,7 +444,7 @@ def derive_energy_from_fuel(fuel_text):
 
     "纯电动"=bev；"插电"=hybrid/phev；"增程"=hybrid/erev；
     "燃料电池/氢"=bev/fcev；"汽油/柴油"=ice；
-    "汽油+电"看是否插电（含"插电"=hybrid，否则按 HEV 记 ice/hev）。
+    "汽油+电"归 hybrid/hev。
     """
     t = (fuel_text or "").strip()
     if not t:
@@ -442,10 +457,12 @@ def derive_energy_from_fuel(fuel_text):
         return "hybrid", "phev"
     if "增程" in t:
         return "hybrid", "erev"
+    if "轻混" in t or "48v" in t.lower() or "mhev" in t.lower():
+        return "hybrid", "mhev"
     has_elec = "电" in t
     if ("汽油" in t or "柴油" in t):
         if has_elec:
-            return "ice", "hev"
+            return "hybrid", "hev"
         return "ice", None
     if "甲醇" in t or "天然气" in t:
         return "ice", None

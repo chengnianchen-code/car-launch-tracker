@@ -1,6 +1,8 @@
 # data/cars.json Schema
 
-版本：`schema_version: 4`
+版本：`schema_version: 5`
+
+v4 → v5 变更：新增 `verification`、`pending`、`pending_date`、`image_source`；所有 HEV/轻混归入 `hybrid`。
 
 v3 → v4 变更：
 - 顶层 `miit_batches` 补入文档（v3 已存在但未写入 schema），
@@ -20,7 +22,7 @@ v2 → v3 变更：
 
 ```json
 {
-  "schema_version": 4,
+  "schema_version": 5,
   "generated_at": "2026-10-30T20:30:00+08:00",
   "sources": [SourceStatus],
   "cars": [Car],
@@ -87,6 +89,10 @@ v2 → v3 变更：
 | field_sources | object | 字段来源追溯：`{字段名: {source, fetched_at}}`，source 为来源 id |
 | series_url | string | （可选）汽车之家车系页/参数配置页链接（如 `https://www.autohome.com.cn/config/series/7231.html`） |
 | **miit** | object\|null | （v4 补文档）工信部条目的申报信息，见下方"miit（工信部条目）" |
+| verification | object | 审核结果：`status` 为 `verified`/`unverified`/`rejected`，`tier` 为来源等级，`reasons` 为中文原因数组，`checked_at` 为 ISO8601 |
+| pending | bool | 是否存在明确且晚于今天的待发布节点 |
+| pending_date | string\|null | 最早符合条件的待发布日期（YYYY-MM-DD），否则为 null |
+| image_source | object | 图片来源，含 `kind`、来源页 `url`、`fetched_at`；类型为 `autohome_series_png`/`autohome_pic_library`/`autohome_calendar`/`miit_eidc`/`none` |
 
 ## miit（工信部条目，v4 补文档）
 
@@ -114,7 +120,7 @@ v2 → v3 变更：
 
 | 字段 | value 类型 | 说明 |
 | --- | --- | --- |
-| energy_type | string | **能源三分类**（v3）：`bev`（纯电；燃料电池归此，sub_type=fcev 注明）、`hybrid`（插混/增程，sub_type=`phev`/`erev` 注明）、`ice`（燃油；HEV 油电混合 sub_type=`hev`，轻混不写）；判断不了整字段省略（App 显示"待确认"）。纯电动 sub_type 不写 |
+| energy_type | string | 能源三分类：`bev`（纯电；燃料电池归此，sub_type=fcev 注明）、`hybrid`（HEV/轻混/插混/增程，sub_type=`hev`/`mhev`/`phev`/`erev` 注明）、`ice`（纯汽油/柴油）；判断不了整字段省略。纯电动 sub_type 不写 |
 | energy_detail | string | 能源类型原文（如"纯电动""插电式混合动力""增程式""汽油""油电混合"） |
 | official_url | string | （可选）官网链接，见下方"官网链接" |
 | length_mm / width_mm / height_mm | int | 车身尺寸（长/宽/高，mm） |

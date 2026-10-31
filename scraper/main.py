@@ -15,13 +15,14 @@ import autohome_upcoming
 import brand_sites
 import miit
 import normalize
+import verify
 from http_util import PoliteSession
 from normalize import merge_cars
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "data")
 LOG_DIR = os.path.join(DATA_DIR, "logs")
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 def setup_logging():
@@ -49,6 +50,25 @@ def load_old_params():
         return {c.get("id"): c.get("params")
                 for c in old.get("cars") or []
                 if c.get("params")}
+    except (OSError, ValueError):
+        return {}
+
+
+def load_old_miit_photos():
+    """只保留 data/ 内确实存在的旧工信部照片地址。"""
+    path = os.path.join(DATA_DIR, "cars.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            old = json.load(f)
+        result = {}
+        for car in old.get("cars") or []:
+            photo = ((car.get("miit") or {}).get("photo_url"))
+            if not photo:
+                continue
+            local = photo if os.path.isabs(photo) else os.path.join(DATA_DIR, photo)
+            if os.path.commonpath([os.path.abspath(local), os.path.abspath(DATA_DIR)]) == os.path.abspath(DATA_DIR) and os.path.isfile(local):
+                result[car.get("id")] = photo
+        return result
     except (OSError, ValueError):
         return {}
 
@@ -183,6 +203,7 @@ def main():
     log = logging.getLogger("main")
     log.info("抓取开始，日志文件: %s", logfile)
     session = PoliteSession()
+    old_miit_photos = load_old_miit_photos()
     sources = [miit, autohome, autohome_upcoming]
     statuses = []
     all_cars = []
@@ -212,6 +233,10 @@ def main():
         if mod is miit and status["ok"]:
             autohome.extra_brands(c["brand"] for c in cars if c.get("brand"))
     merged = merge_cars(all_cars)
+    for car in merged:
+        photo = old_miit_photos.get(car.get("id"))
+        if photo and car.get("miit"):
+            car["miit"]["photo_url"] = photo
     log.info("合并后共 %d 条车型记录", len(merged))
 
     # 车辆基本参数：读取上一次的 params 做合并（旧 schema v2 的
@@ -257,6 +282,7 @@ def main():
     for c in merged:
         if c.get("params"):
             c["params"] = autohome_params.normalize_energy_v3(c["params"])
+    verify.verify_all(merged, datetime.date.today(), session)
     print_stats(log, stats, compute_task4_stats(merged, miit_batches))
 
     output = {

@@ -49,11 +49,25 @@ class TestDeriveEnergy(unittest.TestCase):
 
     def test_hev(self):
         self.assertEqual(autohome_params.derive_energy("油电混合"),
-                         ("ice", "hev"))
+                         ("hybrid", "hev"))
 
-    def test_mild_hybrid_ice(self):
+    def test_mild_hybrid(self):
         self.assertEqual(autohome_params.derive_energy("汽油+48V轻混系统"),
-                         ("ice", None))
+                         ("hybrid", "mhev"))
+        self.assertEqual(autohome_params.derive_energy("MHEV"),
+                         ("hybrid", "mhev"))
+
+    def test_hybrid_variants(self):
+        for raw, expected in (("HEV", ("hybrid", "hev")),
+                              ("油电式混合动力", ("hybrid", "hev")),
+                              ("混合动力(非插电)", ("hybrid", "hev")),
+                              ("汽油+电", ("hybrid", "hev")),
+                              ("PHEV", ("hybrid", "phev")),
+                              ("EREV", ("hybrid", "erev")),
+                              ("REEV", ("hybrid", "erev")),
+                              ("纯汽油", ("ice", None)),
+                              ("柴油", ("ice", None))):
+            self.assertEqual(autohome_params.derive_energy(raw), expected, raw)
 
     def test_unknown(self):
         self.assertEqual(autohome_params.derive_energy(""), (None, None))
@@ -117,6 +131,16 @@ class TestMigrateEnergyV3(unittest.TestCase):
                 {"energy_type": {"value": "hybrid", "sub_type": "phev"}}),
             {"energy_type": {"value": "hybrid", "sub_type": "phev"}})
         self.assertEqual(autohome_params.normalize_energy_v3(None), None)
+
+    def test_legacy_ice_hev_and_detail_migrate_to_hybrid(self):
+        cases = [({"value": "ice", "sub_type": "hev"}, "油电混合", "hev"),
+                 ({"value": "ice"}, "汽油+48V轻混系统", "mhev"),
+                 ({"value": "ice"}, "HEV", "hev")]
+        for rec, detail, subtype in cases:
+            out = autohome_params.normalize_energy_v3(
+                {"energy_type": rec, "energy_detail": {"value": detail}})
+            self.assertEqual(out["energy_type"]["value"], "hybrid")
+            self.assertEqual(out["energy_type"]["sub_type"], subtype)
 
 
 class TestParseParamconf(unittest.TestCase):

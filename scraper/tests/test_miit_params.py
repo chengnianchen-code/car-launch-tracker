@@ -44,7 +44,7 @@ class TestEnergyFromVehicleType(unittest.TestCase):
 
     def test_hev(self):
         self.assertEqual(miit.energy_from_vehicle_type("混合动力轿车"),
-                         ("ice", "hev", "混合动力"))
+                         ("hybrid", "hev", "混合动力"))
 
     def test_plain_unknown(self):
         """普通'多用途乘用车'无法判断燃料种类，不编造。"""
@@ -129,7 +129,7 @@ class TestDocParamsForRow(unittest.TestCase):
         phev = next(r for r in rows if r["model"] == "CA6500")
         params = miit._doc_params_for_row(txt, phev, self.URL, self.FETCHED)
         # 燃料种类"汽油/电混合动力"比产品名称更准：ice + hev
-        self.assertEqual(params["energy_type"]["value"], "ice")
+        self.assertEqual(params["energy_type"]["value"], "hybrid")
         self.assertEqual(params["energy_type"]["sub_type"], "hev")
         self.assertEqual(params["energy_detail"]["value"], "汽油/电混合动力")
         self.assertEqual(params["length_mm"]["value"], 5200)
@@ -151,7 +151,7 @@ class TestDeriveEnergyFromFuel(unittest.TestCase):
         self.assertEqual(miit.derive_energy_from_fuel("汽油"), ("ice", None))
         self.assertEqual(miit.derive_energy_from_fuel("柴油"), ("ice", None))
         self.assertEqual(miit.derive_energy_from_fuel("汽油/电混合动力"),
-                         ("ice", "hev"))
+                         ("hybrid", "hev"))
         self.assertEqual(miit.derive_energy_from_fuel("汽油/插电式混合动力"),
                          ("hybrid", "phev"))
         self.assertEqual(miit.derive_energy_from_fuel("增程式"),
