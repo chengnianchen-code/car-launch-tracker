@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/car.dart';
+import '../models/brand_rank.dart';
 import '../models/categories.dart';
 import 'app_scope.dart';
 import 'detail_screen.dart';
@@ -53,7 +54,14 @@ class _MiitBatchScreenState extends State<MiitBatchScreen> {
     final inBatch = result.cars
         .where((c) => miitBatchNumber(c) == widget.batch.batch)
         .toList();
+    BrandRank? brandRank;
+    try {
+      brandRank = await BrandRank.load();
+    } catch (_) {
+      // 资产不可用时沿用原来的名称顺序。
+    }
     inBatch.sort((a, b) {
+      if (brandRank != null) return brandRank.compareCars(a, b);
       final c = a.name.compareTo(b.name);
       return c != 0 ? c : a.id.compareTo(b.id);
     });

@@ -68,6 +68,7 @@ flutter:
     # 更新：./tool/update_snapshot.sh（复制 ../data/cars.json）
     - assets/snapshot/cars.json
     - assets/miit/
+    - assets/rank/brand_rank.json
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
