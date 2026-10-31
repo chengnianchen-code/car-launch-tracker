@@ -15,7 +15,7 @@ import 'widgets/skeleton.dart';
 /// 分类列表页：标题为分类名+数量；车型卡片完全展开、纵向列表；
 /// 顶部有简单搜索框；排序按分类规则（见 lib/models/categories.dart）。
 ///
-/// "工信部"分类特殊：先展示批次列表页（最近 10 批，大圆角行），
+/// "工信部"分类特殊：先展示批次列表页（最近 5 批，大圆角行），
 /// 点进某批才是该批车辆列表（见 MiitBatchScreen，CupertinoPageRoute
 /// 平滑过渡）。
 ///
@@ -178,9 +178,9 @@ class _CategoryScreenState extends State<CategoryScreen> {
     );
   }
 
-  /// 工信部分类：批次列表页（最近 10 批，降序）。
+  /// 工信部分类：批次列表页（最近 5 批，降序）。
   Widget _buildMiitBatches() {
-    final batches = _batches.take(10).toList();
+    final batches = _batches.take(5).toList();
     return Scaffold(
       appBar: AppBar(title: Text('工信部 · ${batches.length}批')),
       body: _loading

@@ -24,8 +24,8 @@ class EntranceItem extends StatefulWidget {
 
 class _EntranceItemState extends State<EntranceItem>
     with SingleTickerProviderStateMixin {
-  static const _duration = Duration(milliseconds: 280);
-  static const _stagger = Duration(milliseconds: 40);
+  static const _duration = Duration(milliseconds: 252);
+  static const _stagger = Duration(milliseconds: 36);
 
   late final AnimationController _controller;
   late final Animation<double> _opacity;

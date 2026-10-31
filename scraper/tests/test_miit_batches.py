@@ -1,4 +1,4 @@
-"""任务4B：最近 10 批选取（跨页去重）+ 单批 40 款上限。"""
+"""任务4B：最近 5 批选取（跨页去重）+ 单批 40 款上限。"""
 import json
 import os
 import sys
@@ -15,13 +15,13 @@ def _it(batch, date="2026-01-01"):
 
 
 class TestSelectBatches(unittest.TestCase):
-    def test_pick_latest_10_deduped(self):
-        """两页列表有重叠：按批次号去重后取最近 10 批（402–411）。"""
+    def test_pick_latest_5_deduped(self):
+        """两页列表有重叠：按批次号去重后取最近 5 批。"""
         page1 = [_it(b) for b in (411, 410, 409, 408, 407, 406, 405, 404, 403)]
         page2 = [_it(b) for b in (403, 402, 401, 400, 399)]
         picked = miit.select_batches(page1 + page2)
         self.assertEqual([miit._batch_no_of(i) for i in picked],
-                         list(range(411, 401, -1)))
+                         list(range(411, 406, -1)))
 
     def test_ignores_non_gonggao(self):
         items = [
@@ -30,12 +30,12 @@ class TestSelectBatches(unittest.TestCase):
              "href": "/y", "date": ""},  # 申报公示：标题不以《…》开头，不匹配公告
             _it(410),
         ]
-        picked = miit.select_batches(items, limit=10)
+        picked = miit.select_batches(items, limit=5)
         self.assertEqual([miit._batch_no_of(i) for i in picked], [411, 410])
 
     def test_limit(self):
         items = [_it(b) for b in range(420, 410, -1)]
-        self.assertEqual(len(miit.select_batches(items, limit=10)), 10)
+        self.assertEqual(len(miit.select_batches(items, limit=5)), 5)
 
 
 class TestColumnPageParams(unittest.TestCase):

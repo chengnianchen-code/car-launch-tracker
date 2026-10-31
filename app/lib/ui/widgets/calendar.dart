@@ -63,10 +63,16 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
   final List<GlobalKey> _thumbKeys = [];
   Rect? _expansionOrigin;
   late DateTime _month;
+  late final AnimationController _rowsController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 630),
+  );
 
   /// 本次切月方向（-1 上月 / +1 下月），决定滑动进入方向。
   int _slideDir = 1;
   DateTime? _expandedDate;
+  DateTime? _queuedDate;
+  List<Car> _visibleCars = const [];
 
   Future<void> _tapDayCar(Car car, int index) async {
     final callback = widget.onTapCarAt;
@@ -81,20 +87,75 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
   void initState() {
     super.initState();
     _month = DateTime(widget.initialMonth.year, widget.initialMonth.month);
+    _visibleCars = widget.dayCars;
+  }
+
+  @override
+  void dispose() {
+    _rowsController.dispose();
+    super.dispose();
   }
 
   @override
   void didUpdateWidget(covariant LaunchCalendarCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.dayCars != widget.dayCars) {
+      if (_queuedDate == null) _visibleCars = widget.dayCars;
       WidgetsBinding.instance.addPostFrameCallback((_) => _precacheDayCars());
     }
+  }
+
+  Future<void> _selectDay(DateTime day, Rect? sourceRect) async {
+    final key = formatDate(day)!;
+    final hasCars =
+        widget.eventDates.contains(key) && widget.dayCars.isNotEmpty;
+    final isSameExpanded =
+        _expandedDate != null && _sameDay(_expandedDate!, day);
+    if (!hasCars || isSameExpanded) {
+      widget.onSelectDate(day);
+      if (_expandedDate == null) return;
+      _queuedDate = null;
+      await _rowsController.reverse(from: 1);
+      if (!mounted || _queuedDate != null) return;
+      setState(() {
+        _expandedDate = null;
+        _visibleCars = const [];
+        _expansionOrigin = null;
+        _expansionOffsets.clear();
+      });
+      return;
+    }
+
+    widget.onSelectDate(day);
+    if (_expandedDate != null) {
+      _queuedDate = day;
+      await _rowsController.reverse(from: 1);
+      if (!mounted || _queuedDate != day) return;
+      setState(() {
+        _expandedDate = day;
+        _visibleCars = widget.dayCars;
+        _expansionOrigin = sourceRect;
+        _expansionOffsets.clear();
+        _queuedDate = null;
+      });
+    } else {
+      setState(() {
+        _expandedDate = day;
+        _visibleCars = widget.dayCars;
+        _expansionOrigin = sourceRect;
+        _expansionOffsets.clear();
+      });
+    }
+    _rowsController.forward(from: 0);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measureExpansionTargets();
+    });
   }
 
   void _precacheDayCars() {
     if (!mounted || _expandedDate == null) return;
     final scope = AppScope.of(context);
-    for (final car in widget.dayCars) {
+    for (final car in _visibleCars) {
       final localMiit = car.localImage ?? car.imageUrl;
       final ImageProvider provider;
       if (localMiit != null && localMiit.startsWith('images/miit/')) {
@@ -104,7 +165,15 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
         if (url == null || url.isEmpty) continue;
         provider = scope.imageProviderFactory(url);
       }
-      precacheImage(provider, context, onError: (_, _) {}).ignore();
+      final pixelSize = (40 * MediaQuery.devicePixelRatioOf(context))
+          .round()
+          .clamp(1, 512)
+          .toInt();
+      precacheImage(
+        ResizeImage(provider, width: pixelSize, height: pixelSize),
+        context,
+        onError: (_, _) {},
+      ).ignore();
     }
   }
 
@@ -152,7 +221,7 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
 
   @override
   Widget build(BuildContext context) {
-    final dayCars = widget.dayCars;
+    final dayCars = _visibleCars;
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTap: _expandedDate == null
@@ -182,7 +251,7 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 250),
+                    duration: const Duration(milliseconds: 225),
                     switchInCurve: Curves.easeOutCubic,
                     switchOutCurve: Curves.easeInCubic,
                     transitionBuilder: (child, animation) {
@@ -203,7 +272,7 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
                 ),
               ),
               AnimatedSize(
-                duration: const Duration(milliseconds: 360),
+                duration: const Duration(milliseconds: 630),
                 curve: Curves.easeInOutCubic,
                 alignment: Alignment.topCenter,
                 child: _expandedDate == null || dayCars.isEmpty
@@ -276,28 +345,12 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
                               isSelected: _sameDay(day, widget.selectedDate),
                               onTap: () {
                                 final key = formatDate(day)!;
-                                final hasCars = widget.eventDates.contains(key);
-                                final opening =
-                                    hasCars &&
-                                    !(_expandedDate != null &&
-                                        _sameDay(_expandedDate!, day));
-                                final sourceContext = opening
-                                    ? _dayCellKeys[key]!.currentContext
-                                    : null;
+                                final sourceContext =
+                                    _dayCellKeys[key]!.currentContext;
                                 final sourceRect = sourceContext == null
                                     ? null
                                     : focalRectOf(sourceContext);
-                                setState(() {
-                                  _expandedDate = opening ? day : null;
-                                  _expansionOrigin = sourceRect;
-                                  _expansionOffsets.clear();
-                                });
-                                if (opening) {
-                                  WidgetsBinding.instance.addPostFrameCallback(
-                                    (_) => _measureExpansionTargets(),
-                                  );
-                                }
-                                widget.onSelectDate(day);
+                                _selectDay(day, sourceRect);
                               },
                             ),
                           ),
@@ -317,7 +370,7 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
           children: [
             Expanded(
               child: Text(
-                '${formatDateCn(widget.selectedDate)} · 当天节点',
+                '${formatDateCn(_expandedDate ?? widget.selectedDate)} · 当天节点',
                 style: const TextStyle(
                   color: AppTheme.textPrimary,
                   fontSize: 13,
@@ -343,39 +396,38 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
           )
         else
           for (var index = 0; index < dayCars.length; index++)
-            TweenAnimationBuilder<double>(
+            AnimatedBuilder(
               key: ValueKey('calendar-expanded-${dayCars[index].id}'),
-              tween: Tween(begin: 0, end: 1),
-              duration: const Duration(milliseconds: 360),
-              curve: Curves.easeOutCubic,
-              builder: (context, value, child) {
-                final id = dayCars[index].id;
-                final hasOrigin = _expansionOffsets.containsKey(id);
-                final offset = _expansionOffsets[id] ?? Offset.zero;
-                return Opacity(
-                  opacity: hasOrigin ? value : 0,
-                  child: Transform.translate(
-                    offset: Offset.lerp(offset, Offset.zero, value)!,
-                    child: Transform.scale(
-                      scale: 0.45 + value * 0.55,
-                      child: child,
-                    ),
+              animation: _rowsController,
+              child: RepaintBoundary(
+                child: DayCarTile(
+                  key: _rowKeyFor(dayCars[index]),
+                  car: dayCars[index],
+                  thumbKey: _thumbKeys.length > index
+                      ? _thumbKeys[index]
+                      : _newThumbKey(index),
+                  onTap: widget.onTapCarAt == null
+                      ? () => widget.onTapCar(dayCars[index])
+                      : null,
+                  onTapAt: widget.onTapCarAt == null
+                      ? null
+                      : (_) => _tapDayCar(dayCars[index], index),
+                ),
+              ),
+              builder: (context, child) {
+                final start = (index * .045).clamp(0.0, .72);
+                final row = CurvedAnimation(
+                  parent: _rowsController,
+                  curve: Interval(start, 1, curve: Curves.easeInOutCubic),
+                );
+                return ClipRect(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    heightFactor: row.value,
+                    child: FadeTransition(opacity: row, child: child),
                   ),
                 );
               },
-              child: DayCarTile(
-                key: _rowKeyFor(dayCars[index]),
-                car: dayCars[index],
-                thumbKey: _thumbKeys.length > index
-                    ? _thumbKeys[index]
-                    : _newThumbKey(index),
-                onTap: widget.onTapCarAt == null
-                    ? () => widget.onTapCar(dayCars[index])
-                    : null,
-                onTapAt: widget.onTapCarAt == null
-                    ? null
-                    : (_) => _tapDayCar(dayCars[index], index),
-              ),
             ),
       ],
     );
@@ -481,7 +533,7 @@ class _DayCellState extends State<_DayCell>
   /// 选中弹跳：选中状态由 false → true 时播 1→1.15→1。
   late final AnimationController _bounce = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 320),
+    duration: const Duration(milliseconds: 288),
   );
 
   late final Animation<double> _scale = TweenSequence<double>([

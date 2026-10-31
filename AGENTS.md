@@ -19,7 +19,7 @@
 - 分类内卡片完全展开、不堆叠：车型照片、车名、能源标识。
 - **能源标识颜色（2026-10-31）：燃油=红色，纯电=绿色，混动=蓝色**；判断不出显示「待确认」。数据里是 `energy_type`（bev/hybrid/ice）+ `sub_type`。混动细分 PHEV 插混 / EREV 增程用小字标出。
 - 卡片显示基本参数而非亮点：车身尺寸、轴距；新能源加电池度数和电机功率；燃油车加发动机排量和功率。查不到的用「—」。
-- 「工信部」：按公告批次分文件夹，只保留最近 10 批；卡片显示工信部白底车辆照片和公告产品信息。
+- 「工信部」：按公告批次分文件夹，只保留最近 5 批；卡片显示工信部白底车辆照片和公告产品信息。
   - **只展示民用家用乘用车**（轿车 / 多用途乘用车 / 运动型乘用车 / 越野乘用车）。公交车、客车、货车、仓栅/厢式货车、专用车等一律不展示。
   - 白底照片与尺寸参数优先从官方查询系统补：`https://service.miit-eidc.org.cn/miitxxgk/gonggao/xxgk/index?querylb=cp`（按车辆型号查询 → 参数页）。旧域名 `app.miit-eidc.org.cn` 不可用。参数页有前端滑块验证；列表查询接口 `doCpQueryByeOne` 可用。图片接口 `getPic?gid=&pc=&zpname=`。不要绕过登录或验证码的反爬限制；可用正常会话+前端验证流程。抓不到就占位，如实说明。
 - 「待发布」：卡片下只显示预售/技术/上市发布会三类事件的新闻标题和时间。
@@ -37,7 +37,7 @@
 
 ## 自动更新（2026-10-31，用户同意装 LaunchAgent）
 - `~/Library/LaunchAgents/com.xinche.serve.plist`：常驻跑 `./serve.sh`（RunAtLoad + KeepAlive），日志 `logs/serve.log`。
-- `~/Library/LaunchAgents/com.xinche.update.plist`：每天 0:00 跑 `scripts/auto_update.sh`（抓取工信部最近 10 批 + 汽车之家 + 审核），日志 `logs/auto_update.log`。抓取失败或车数掉一半以上就恢复上一版 cars.json；cars.json 原子写入。
+- `~/Library/LaunchAgents/com.xinche.update.plist`：每天 0:00 跑 `scripts/auto_update.sh`（抓取工信部最近 5 批 + 汽车之家 + 审核），日志 `logs/auto_update.log`。抓取失败或车数掉一半以上就恢复上一版 cars.json；cars.json 原子写入。
 - 配置副本在 `scripts/launchd/`。停用：`launchctl bootout gui/$(id -u)/com.xinche.update`（serve 同理）。
 - 抓完生成 `data/status.json`（App 横幅用）和 `data/miit/helper.html`（补图页）；最新一批有缺照片/尺寸的车且是新批次时，Mac 发系统通知。
 - 工信部参数来源顺序：公告附件 1（准入表：品牌/型号/企业/能源）→ 附件 2《车船税节能新能源目录》、附件 3《购置税减免新能源目录》（`scraper/miit_catalog.py`：通用名称、整备质量、电池能量、纯电续航、排量；按同企业且完整型号以公告型号开头匹配）→ 用户自愿的 EIDC 补图（见下）。附件里没有长宽高、轴距、电机功率，这些只能从 EIDC 参数页来。

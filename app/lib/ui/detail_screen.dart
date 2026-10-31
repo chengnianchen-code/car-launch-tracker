@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../app_clock.dart';
@@ -88,6 +86,21 @@ class _DetailScreenState extends State<DetailScreen> {
     }
     final today = AppClock.now();
     final cat = categoryOf(car)?.id;
+    final routeAnimation = MotionRouteAnimation.maybeOf(context);
+    final titleOpacity =
+        routeAnimation?.drive(
+          CurveTween(
+            curve: const Interval(.22, .48, curve: Curves.easeInOutCubic),
+          ),
+        ) ??
+        const AlwaysStoppedAnimation(1);
+    final infoOpacity =
+        routeAnimation?.drive(
+          CurveTween(
+            curve: const Interval(.34, .68, curve: Curves.easeInOutCubic),
+          ),
+        ) ??
+        const AlwaysStoppedAnimation(1);
     return Scaffold(
       body: CustomScrollView(
         slivers: [
@@ -125,63 +138,86 @@ class _DetailScreenState extends State<DetailScreen> {
             ),
           ),
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Material(
-                    color: Colors.transparent,
-                    child: Text(
-                      cat == 'miit'
-                          ? (car.miit?.displayName(car) ?? car.name)
-                          : car.name,
-                      style: const TextStyle(
-                        color: AppTheme.textPrimary,
-                        fontSize: 23,
-                        fontWeight: FontWeight.w800,
+            child: FadeTransition(
+              opacity: titleOpacity,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Material(
+                      color: Colors.transparent,
+                      child: Text(
+                        cat == 'miit'
+                            ? (car.miit?.displayName(car) ?? car.name)
+                            : car.name,
+                        style: const TextStyle(
+                          color: AppTheme.textPrimary,
+                          fontSize: 23,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
-                  ),
-                  if (cat == 'miit' &&
-                      car.miit?.commonName?.trim().isNotEmpty == true &&
-                      car.miit?.productName != null) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      car.miit!.productName!,
-                      style: const TextStyle(
-                        color: AppTheme.textTertiary,
-                        fontSize: 12,
+                    if (cat == 'miit' &&
+                        car.miit?.commonName?.trim().isNotEmpty == true &&
+                        car.miit?.productName != null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        car.miit!.productName!,
+                        style: const TextStyle(
+                          color: AppTheme.textTertiary,
+                          fontSize: 12,
+                        ),
                       ),
+                    ],
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        EnergyBadge(
+                          energyType: car.energyType,
+                          subType: car.energySubType,
+                        ),
+                        const SizedBox(width: 8),
+                        StageBadge(stage: car.stage),
+                        const Spacer(),
+                        if (car.fieldSources['name']?.source == 'manual' ||
+                            car.id.startsWith('manual-'))
+                          const SourceTag(source: 'manual'),
+                      ],
                     ),
                   ],
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      EnergyBadge(
-                        energyType: car.energyType,
-                        subType: car.energySubType,
-                      ),
-                      const SizedBox(width: 8),
-                      StageBadge(stage: car.stage),
-                      const Spacer(),
-                      if (car.fieldSources['name']?.source == 'manual' ||
-                          car.id.startsWith('manual-'))
-                        const SourceTag(source: 'manual'),
-                    ],
-                  ),
-                ],
+                ),
               ),
             ),
           ),
           if (cat == 'miit')
-            SliverToBoxAdapter(child: _buildMiitInfo(car))
+            SliverToBoxAdapter(
+              child: FadeTransition(
+                opacity: infoOpacity,
+                child: _buildMiitInfo(car),
+              ),
+            )
           else
-            SliverToBoxAdapter(child: _buildParams(car)),
+            SliverToBoxAdapter(
+              child: FadeTransition(
+                opacity: infoOpacity,
+                child: _buildParams(car),
+              ),
+            ),
           if (cat == 'listed')
-            SliverToBoxAdapter(child: _buildOfficialUrlButton(car)),
+            SliverToBoxAdapter(
+              child: FadeTransition(
+                opacity: infoOpacity,
+                child: _buildOfficialUrlButton(car),
+              ),
+            ),
           if (cat == 'pending')
-            SliverToBoxAdapter(child: _buildTimeline(car, today)),
+            SliverToBoxAdapter(
+              child: FadeTransition(
+                opacity: infoOpacity,
+                child: _buildTimeline(car, today),
+              ),
+            ),
           if (car.imageSource != null)
             SliverToBoxAdapter(
               child: Padding(
@@ -675,24 +711,19 @@ class _GlassButton extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           customBorder: const CircleBorder(),
-          child: ClipOval(
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-              child: Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.black.withValues(alpha: 0.35),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    width: 0.7,
-                  ),
-                ),
-                child: Icon(icon, size: 19, color: Colors.white),
+          child: Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.black.withValues(alpha: 0.35),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.2),
+                width: 0.7,
               ),
             ),
+            child: Icon(icon, size: 19, color: Colors.white),
           ),
         ),
       ),

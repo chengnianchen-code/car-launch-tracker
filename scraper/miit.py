@@ -2,7 +2,7 @@
 
 数据流：
 1. 装备工业一司"文件发布"栏目列表 API（jpaas-publish-server/front/page/build/unit）
-   -> 翻页（paramJson 协议）找到最近 10 批 公告 与 申报公示 文章；
+   -> 翻页（paramJson 协议）找到最近 5 批 公告 与 申报公示 文章；
 2. 文章正文 API -> 提取《道路机动车辆生产企业及产品》.doc 附件链接；
 3. 下载 .doc，用 macOS 自带 textutil 转文本，解析第一部分"汽车生产企业"准入表
    （单元格以 \\x07 分隔：企业名称/目录序号/商标/产品名称/产品型号）；
@@ -62,7 +62,7 @@ def _batch_no_of(it):
     return int(m.group(1)) if m else -1
 
 
-def select_batches(items, limit=10):
+def select_batches(items, limit=5):
     """从列表项里挑最近 N 个公告批次（跨页可能重复：按批次号去重、降序）。"""
     gonggao = [it for it in items if _RE_GONGGAO.match(it["title"])]
     seen, out = set(), []
@@ -487,7 +487,7 @@ def _doc_to_text(doc_path, txt_path):
 
 
 def fetch(session, data_dir):
-    """抓取工信部最近 10 批《道路机动车辆生产企业及产品》公告/申报公示。
+    """抓取工信部最近 5 批《道路机动车辆生产企业及产品》公告/申报公示。
 
     返回 (cars, status)。cars 为 Car dict 列表；status 为来源状态，
     含扩展字段 batches（本来源抓到的批次信息列表，main.py 写入顶层 miit_batches）。
@@ -502,7 +502,7 @@ def fetch(session, data_dir):
         items = _fetch_column_list(session)
         if not items:
             raise RuntimeError("无法获取栏目列表")
-        # 最近 10 批公告（跨翻页按批次号去重、降序取 10）；申报公示如有也解析。
+        # 最近 5 批公告（跨翻页按批次号去重、降序取 5）；申报公示如有也解析。
         articles = [("公告", it) for it in select_batches(items)]
         shenbao = next((it for it in items
                         if _RE_SHENBAO.search(it["title"])), None)
@@ -523,21 +523,7 @@ def fetch(session, data_dir):
                 log.error("解析%s文章失败 %s: %s", kind, it["href"], exc)
         miit_catalog.apply_catalog(cars, catalog_rows, now)
         log.info("MIIT 免验证码目录附件解析：%d 条乘用车记录", len(catalog_rows))
-        supplemental = media_sources.batch_412_media_records(session, data_dir, now)
-        if supplemental:
-            cars.extend(supplemental)
-            status["batches"] = [b for b in status["batches"]
-                                 if b.get("batch") != 402]
-            status["batches"].insert(0, {
-                "batch": 412, "title": "媒体报道汇总的第412批申报车型（非官方附件记录）",
-                "published_at": None, "source_url": media_sources.QQ_BATCH_412,
-                "fetched_at": now, "count": len(supplemental),
-                "with_photo": sum(bool((c.get("miit") or {}).get("photo_url"))
-                                   for c in supplemental), "truncated": False,
-                "source_type": "media_report"})
-            cars = [c for c in cars if (c.get("miit") or {}).get("batch") != 402]
         media_stats = media_sources.enrich(session, cars, data_dir, now)
-        media_stats["batch_412_records"] = len(supplemental)
         status["media_sources"] = media_stats
         log.info("媒体来源补充：文章 %d，参数 %d，照片 %d，media_report %d（带水印 %d）",
                  media_stats["articles"], media_stats["fields"],

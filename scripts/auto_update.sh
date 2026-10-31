@@ -1,5 +1,5 @@
 #!/bin/zsh
-# 每天 0 点由 launchd 调用：抓取工信部最近10批 + 汽车之家 + 审核 → data/cars.json；
+# 每天 0 点由 launchd 调用：抓取工信部最近5批 + 汽车之家 + 审核 → data/cars.json；
 # 合并真人提交的 EIDC 参数；生成 status.json / 补图页；新批次有缺项时发 macOS 通知。
 # 失败或结果异常时恢复上一版 cars.json，App 不会拿到坏数据。
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

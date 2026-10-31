@@ -11,8 +11,6 @@ import re
 import urllib.parse
 import base64
 
-from normalize import car_id
-
 log = logging.getLogger("media_sources")
 SOURCE = "media_sources"
 XCHUXING = "https://www.xchuxing.com"
@@ -225,31 +223,6 @@ def _valid_passenger(car):
     return bool(car.get("miit") and PASSENGER.search(miit.get("product_name") or ""))
 
 
-def _split_report_title(title, known_brands):
-    clean = re.sub(r"^(?:新一代|新款|改款|全新|换代|—|-|·)+\s*", "", title).strip()
-    normalized = re.sub(r"[\s·_—-]+", "", clean)
-    matches = []
-    for brand in known_brands:
-        base = re.sub(r"\([^)]*\)|（[^）]*）", "", brand).strip()
-        for alias in {brand, base, base.removesuffix("汽车")}:
-            key = re.sub(r"[\s·_—-]+", "", alias)
-            if key and normalized.startswith(key):
-                matches.append((len(key), brand, clean[len(clean) - len(clean.lstrip()):]))
-    if not matches:
-        return None
-    _, brand, _ = max(matches, key=lambda item: item[0])
-    base = re.sub(r"\([^)]*\)|（[^）]*）", "", brand).strip()
-    prefix = next((a for a in sorted({brand, base, base.removesuffix("汽车")}, key=len, reverse=True)
-                   if normalized.startswith(re.sub(r"[\s·_—-]+", "", a))), None)
-    if not prefix:
-        return None
-    # Remove the brand from the original heading without guessing a model when none remains.
-    model = re.sub(r"[\s·_—-]+", "", clean)[len(re.sub(r"[\s·_—-]+", "", prefix)):].strip()
-    if re.search(r"[/／、，,]|和|与|及", model):
-        return None
-    return (brand, model) if len(model) >= 1 else None
-
-
 def _single_article_identity(title, known_brands):
     """Extract one clearly named model from an xchuxing single-car headline."""
     if re.search(r"汇总|盘点|多款|多车|等近|等车型", title or ""):
@@ -271,78 +244,6 @@ def _single_article_identity(title, known_brands):
     return None
 
 
-def batch_412_media_records(session, data_dir, fetched_at=None):
-    """Build explicitly media-sourced 412 batch supplements while official codes are unavailable."""
-    fetched_at = fetched_at or _stamp()
-    output = []
-    image_dir = os.path.join(data_dir, "images", "miit")
-    os.makedirs(image_dir, exist_ok=True)
-    for url, brand, model in XCHUXING_412_SEEDS:
-        page = _get_article(session, url)
-        if not page:
-            continue
-        text = _text(page)
-        if "第 412 批" not in text and "第412批" not in text:
-            continue
-        dims = parse_specs(page, [brand + model, model])
-        if not dims:
-            continue
-        product_type = ("纯电动轿车" if "轿车" in text and "SUV" not in text
-                        else "多用途乘用车")
-        cid = car_id(brand, model)
-        params = {k: {"value": v, "source": SOURCE, "fetched_at": fetched_at,
-                      "source_url": url} for k, v in dims.items()}
-        miit = {"batch": 412, "model_code": None, "product_name": product_type,
-                "brand": brand, "company": None, "common_name": model,
-                "source_type": "media_report", "photo_url": None}
-        image_url = next(iter(parse_image_urls(page, url)), None)
-        if image_url:
-            response = session.get(image_url, headers={"Referer": url})
-            if response and response.headers.get("Content-Type", "").lower().startswith("image/") and len(response.content) > 5000:
-                suffix = os.path.splitext(urllib.parse.urlparse(image_url).path)[1].lower()
-                if suffix not in (".jpg", ".jpeg", ".png", ".webp"):
-                    suffix = ".jpg"
-                path = os.path.join(image_dir, cid + suffix)
-                with open(path, "wb") as fp:
-                    fp.write(response.content)
-                miit.update(photo_url=os.path.relpath(path, data_dir),
-                            photo_label="媒体申报报道配图",
-                            image_source={"source": SOURCE, "kind": "xchuxing",
-                                          "url": url, "image_url": image_url,
-                                          "fetched_at": fetched_at, "watermark": False})
-        output.append({"id": cid, "brand": brand, "model": model,
-                       "name": "%s %s" % (brand, model), "image_url": miit.get("photo_url"),
-                       "images": [miit["photo_url"]] if miit.get("photo_url") else [],
-                       "stage": "miit", "highlights": [], "miit": miit,
-                       "params": params, "field_sources": {"media_specs": {
-                           "source": SOURCE, "fetched_at": fetched_at, "source_url": url}},
-                       "timeline": [{"type": "miit", "date": None,
-                                     "date_text": "媒体报道指向工信部第412批申报目录；公告型号尚未取得",
-                                     "confirmed": False, "source": SOURCE,
-                                     "source_url": url, "fetched_at": fetched_at,
-                                     "note": "媒体补充记录，非工信部附件准入行；model_code 留空"}]})
-    # Batch pages can carry structured rows for several models. Use them as
-    # same-level parameter fallbacks only when the Xchuxing article lacks a field.
-    for url in (QQ_BATCH_412, YICHE_BATCH):
-        page = _get_article(session, url)
-        if not page:
-            continue
-        text = _text(page)
-        for car in output:
-            identities = [car.get("name", ""), car.get("model", "")]
-            if not any(identity and identity in text for identity in identities):
-                continue
-            values = parse_specs(page, identities)
-            for field, value in values.items():
-                if field not in car.get("params", {}):
-                    car.setdefault("params", {})[field] = {
-                        "value": value, "source": SOURCE, "fetched_at": fetched_at,
-                        "source_url": url}
-                    car.setdefault("field_sources", {})["media_specs"] = {
-                        "source": SOURCE, "fetched_at": fetched_at, "source_url": url}
-    return output
-
-
 def enrich(session, cars, data_dir, fetched_at=None):
     """Enrich MIIT cars from public article pages, respecting source/photo order."""
     fetched_at = fetched_at or _stamp()
@@ -353,15 +254,7 @@ def enrich(session, cars, data_dir, fetched_at=None):
             groups.setdefault((car.get("miit") or {}).get("batch"), []).append(car)
     image_dir = os.path.join(data_dir, "images", "miit")
     os.makedirs(image_dir, exist_ok=True)
-    known_brands = sorted({str(c.get("brand")) for c in cars if c.get("brand")}, key=len, reverse=True)
-    existing_keys = set()
-    for car in cars:
-        brand = re.sub(r"\s+", "", str(car.get("brand") or "")).lower()
-        names = [car.get("model"), (car.get("miit") or {}).get("common_name")]
-        existing_keys.update((brand, re.sub(r"\s+", "", str(name or "")).lower())
-                             for name in names if name)
-    reports = []
-    recent_batches = sorted((b for b in groups if b), reverse=True)[:10]
+    recent_batches = sorted((b for b in groups if b), reverse=True)[:5]
     for batch in recent_batches:
         group = groups[batch]
         articles = _candidate_articles(session, batch)
@@ -376,8 +269,8 @@ def enrich(session, cars, data_dir, fetched_at=None):
                 continue
             parsed.append((url, source, watermark, page, _text(page), _article_sections(page)))
         # Source ordering follows the documented preference, with watermarked assets last.
-        priority = {"xchuxing": 0, "autohome": 1, "dongchedi": 2,
-                    "yiche": 3, "watermarked": 4}
+        priority = {"xchuxing": 0, "autohome": 1, "yiche": 2,
+                    "dongchedi": 3, "watermarked": 4}
         parsed.sort(key=lambda x: (priority.get(x[1], 3), x[2]))
         for car in group:
             miit = car["miit"]
@@ -399,10 +292,6 @@ def enrich(session, cars, data_dir, fetched_at=None):
                 if not matched_section:
                     continue
                 section_title, section_markup, section_text = matched_section
-                report_identity = _split_report_title(section_title, known_brands)
-                if report_identity:
-                    existing_keys.add((re.sub(r"\s+", "", report_identity[0]).lower(),
-                                        report_identity[1].lower()))
                 identities = codes + [((miit.get("common_name") or "")),
                                       (car.get("model") or ""), (car.get("name") or "")]
                 values = parse_specs(section_title + section_markup, identities)
@@ -440,62 +329,5 @@ def enrich(session, cars, data_dir, fetched_at=None):
                                        "fetched_at": fetched_at, "watermark": bool(watermark)}
                 counts["photos"] += 1
                 counts["watermarked"] += int(bool(watermark))
-        # Only a clearly identified whole-batch roundup can create media_report rows.
-        for url, source, watermark, page, txt, sections in parsed:
-            page_title = _text((re.findall(r"(?is)<title[^>]*>(.*?)</title>", page) or [""])[0])
-            batch_mentioned = bool(re.search(r"第\s*%s\s*批" % batch, page_title + txt))
-            if source != "xchuxing" or not batch_mentioned:
-                continue
-            if "汇总" in page_title:
-                report_sections = sections
-            else:
-                identity = (_single_article_identity(page_title, known_brands)
-                            or XCHUXING_SINGLE_IDENTITIES.get(url))
-                report_sections = [(page_title, page, txt)] if identity else []
-            for title, section, section_text in report_sections:
-                pair = (_single_article_identity(title, known_brands)
-                        if title == page_title and "汇总" not in page_title
-                        else _split_report_title(title, known_brands))
-                if not pair and title == page_title:
-                    pair = XCHUXING_SINGLE_IDENTITIES.get(url)
-                if not pair:
-                    continue
-                brand, model = pair
-                key = (re.sub(r"\s+", "", brand).lower(), model.lower())
-                if key in existing_keys:
-                    continue
-                specs = parse_specs(title + section, [title, model])
-                image_url = next(iter(parse_image_urls(section, url)), None)
-                if not specs and not image_url:
-                    continue
-                image_file = None
-                if image_url:
-                    image_resp = session.get(image_url, headers={"Referer": url})
-                    if image_resp and image_resp.headers.get("Content-Type", "").lower().startswith("image/") and len(image_resp.content) > 5000:
-                        suffix = os.path.splitext(urllib.parse.urlparse(image_url).path)[1].lower()
-                        if suffix not in (".jpg", ".jpeg", ".png", ".webp"):
-                            suffix = ".jpg"
-                        image_file = os.path.join(image_dir, car_id(brand, model) + suffix)
-                        with open(image_file, "wb") as fp:
-                            fp.write(image_resp.content)
-                relative = os.path.relpath(image_file, data_dir) if image_file else None
-                params = {k: {"value": v, "source": SOURCE, "fetched_at": fetched_at, "source_url": url}
-                          for k, v in specs.items()}
-                cid = car_id(brand, model)
-                reports.append({"id": cid, "brand": brand, "model": model, "name": "%s %s" % (brand, model),
-                    "image_url": relative, "images": [relative] if relative else [], "stage": "miit", "highlights": [],
-                    "params": params, "field_sources": {"media_specs": {"source": SOURCE, "fetched_at": fetched_at, "source_url": url}},
-                    "miit": {"batch": batch, "model_code": None, "product_name": "媒体报道车型", "brand": brand,
-                        "company": None, "common_name": model, "source_type": "media_report", "photo_url": relative,
-                        "photo_label": "媒体申报报道配图" if relative else None,
-                        "image_source": {"source": SOURCE, "kind": "xchuxing", "url": url, "image_url": image_url,
-                                         "fetched_at": fetched_at, "watermark": bool(watermark)} if relative else None},
-                    "timeline": [{"type": "miit", "date": None,
-                        "date_text": "媒体报道提及工信部第%d批申报，官方公告型号未匹配" % batch,
-                        "confirmed": False, "source": SOURCE, "source_url": url, "fetched_at": fetched_at,
-                        "note": "媒体补充记录，非工信部附件准入行"}]})
-                existing_keys.add(key)
-                counts["media_reports"] += 1
-    cars.extend(reports)
     counts["skipped"] = len([c for c in cars if c.get("miit")]) - sum(len(v) for v in groups.values())
     return counts

@@ -76,7 +76,7 @@ class ContainerRoute<T> extends PageRoute<T> {
     BuildContext context,
     Animation<double> animation,
     Animation<double> secondaryAnimation,
-  ) => builder(context);
+  ) => MotionRouteAnimation(animation: animation, child: builder(context));
 
   @override
   Widget buildTransitions(
@@ -98,7 +98,12 @@ class ContainerRoute<T> extends PageRoute<T> {
         final status = animation.status;
         final reversing = status == AnimationStatus.reverse;
         if (status == AnimationStatus.completed) {
+          ContainerRoute.debugRect.value = screen;
           return page!; // 动画结束：就是普通全屏页面，没有任何额外层
+        }
+        if (status == AnimationStatus.dismissed) {
+          ContainerRoute.debugRect.value = startRectFor(size);
+          return page!;
         }
         final start = (reversing ? _reverseStart : null) ?? startRectFor(size);
         // 前进与返回共用对称曲线，容器从整张起点卡片展开，再完整缩回原位。
@@ -141,8 +146,8 @@ class ContainerRoute<T> extends PageRoute<T> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      Opacity(
-                        opacity: pageOpacity,
+                      FadeTransition(
+                        opacity: AlwaysStoppedAnimation(pageOpacity),
                         child: OverflowBox(
                           alignment: Alignment.topCenter,
                           minWidth: 0,
@@ -171,8 +176,8 @@ class ContainerRoute<T> extends PageRoute<T> {
                           width: start.width * previewScale,
                           height: start.height * previewScale,
                           child: IgnorePointer(
-                            child: Opacity(
-                              opacity: previewOpacity,
+                            child: FadeTransition(
+                              opacity: AlwaysStoppedAnimation(previewOpacity),
                               child: FittedBox(
                                 fit: BoxFit.fill,
                                 alignment: Alignment.topLeft,
@@ -194,4 +199,23 @@ class ContainerRoute<T> extends PageRoute<T> {
       },
     );
   }
+}
+
+/// Exposes the route's single controller to detail content for staggered fades.
+class MotionRouteAnimation extends InheritedWidget {
+  const MotionRouteAnimation({
+    super.key,
+    required this.animation,
+    required super.child,
+  });
+
+  final Animation<double> animation;
+
+  static Animation<double>? maybeOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<MotionRouteAnimation>()
+      ?.animation;
+
+  @override
+  bool updateShouldNotify(MotionRouteAnimation oldWidget) =>
+      animation != oldWidget.animation;
 }

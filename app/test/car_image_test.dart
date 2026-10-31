@@ -168,7 +168,9 @@ void main() {
       requested: requested,
     );
     expect(find.byType(Image), findsOneWidget);
-    expect(tester.widget<Image>(find.byType(Image)).image, isA<AssetImage>());
+    final provider = tester.widget<Image>(find.byType(Image)).image;
+    expect(provider, isA<ResizeImage>());
+    expect((provider as ResizeImage).imageProvider, isA<AssetImage>());
     expect(requested, isEmpty);
   });
 

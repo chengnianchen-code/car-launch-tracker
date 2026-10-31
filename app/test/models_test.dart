@@ -46,8 +46,8 @@ void main() {
       expect(data.cars.length, greaterThan(200)); // 数据量会变化，只断言下限
       expect(data.cars.every((c) => c.id.isNotEmpty), isTrue);
       expect(data.cars.every((c) => c.name.isNotEmpty), isTrue);
-      // 工信部最近 10 批，按批次号降序
-      expect(data.miitBatches, hasLength(10));
+      // 工信部最近 5 批，按批次号降序
+      expect(data.miitBatches, hasLength(5));
       expect(data.miitBatches.first.batch, greaterThan(400));
       final batches = data.miitBatches.map((b) => b.batch).toList();
       final sorted = [...batches]..sort((a, b) => (b ?? 0).compareTo(a ?? 0));

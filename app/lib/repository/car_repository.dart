@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart' show SynchronousFuture;
+
 import 'dart:io';
 import 'dart:convert';
+
 import 'package:crypto/crypto.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
@@ -38,7 +40,7 @@ class CarLoadResult {
   final String? error;
   final DateTime loadedAt;
 
-  /// 工信部最近 10 批公告信息（v4）。
+  /// 工信部最近 5 批公告信息（v4）。
   final List<MiitBatch> miitBatches;
   final Map<String, dynamic>? miitPending;
 }
@@ -51,11 +53,18 @@ class CarRepository {
 
   static bool shouldShowMiitBanner(Map<String, dynamic>? status) {
     final pending = status?['miit_pending'];
-    return pending is Map && pending['batch'] is num && pending['missing'] is num && (pending['missing'] as num) > 0;
+    return pending is Map &&
+        pending['batch'] is num &&
+        pending['missing'] is num &&
+        (pending['missing'] as num) > 0;
   }
 
-  static bool shouldAutoRefreshAfterResume(DateTime? lastSuccess, DateTime now) =>
-      lastSuccess == null || now.difference(lastSuccess) > const Duration(minutes: 5);
+  static bool shouldAutoRefreshAfterResume(
+    DateTime? lastSuccess,
+    DateTime now,
+  ) =>
+      lastSuccess == null ||
+      now.difference(lastSuccess) > const Duration(minutes: 5);
 
   static String? formatGeneratedAt(String? value) {
     final date = value == null ? null : DateTime.tryParse(value)?.toLocal();
@@ -85,7 +94,8 @@ class CarRepository {
   /// 数据服务根地址（用于拼 local_image 完整地址）。
   String? get imageBaseUrl => _lastDataUrl;
 
-  static String resolveRelativeUrl(String server, String path) => '${SettingsStore.normalizeServer(server)}/${path.replaceFirst(RegExp(r'^/+'), '')}';
+  static String resolveRelativeUrl(String server, String path) =>
+      '${SettingsStore.normalizeServer(server)}/${path.replaceFirst(RegExp(r'^/+'), '')}';
 
   /// 拉取并合并数据。启动与下拉刷新都走这里（每次都先尝试远程）。
   /// [refreshFromRemote] 为 false 时跳过远程（本地编辑后重载用），
@@ -101,25 +111,30 @@ class CarRepository {
 
     // 1. 远程
     if (refreshFromRemote) {
-      for (final server in SettingsStore.candidateServers(lastGood: lastGood, configured: configured)) {
-       try {
-        final resp = await _client.get(Uri.parse('$server/cars.json')).timeout(const Duration(seconds: 3));
-        if (resp.statusCode == 200 && resp.body.isNotEmpty) {
-          CarsData.parse(resp.body); // 校验可用，损坏则走缓存
-          json = resp.body;
-          source = DataSource.remote;
-          _lastDataUrl = server;
-          await settings.setLastGood(server);
-          lastSuccessfulFetch = DateTime.now();
-          await _saveCache(resp.body);
-          await _loadStatus(server);
-          break;
-        } else {
-          error = '数据源返回 HTTP ${resp.statusCode}';
+      for (final server in SettingsStore.candidateServers(
+        lastGood: lastGood,
+        configured: configured,
+      )) {
+        try {
+          final resp = await _client
+              .get(Uri.parse('$server/cars.json'))
+              .timeout(const Duration(seconds: 3));
+          if (resp.statusCode == 200 && resp.body.isNotEmpty) {
+            CarsData.parse(resp.body); // 校验可用，损坏则走缓存
+            json = resp.body;
+            source = DataSource.remote;
+            _lastDataUrl = server;
+            await settings.setLastGood(server);
+            lastSuccessfulFetch = DateTime.now();
+            await _saveCache(resp.body);
+            await _loadStatus(server);
+            break;
+          } else {
+            error = '数据源返回 HTTP ${resp.statusCode}';
+          }
+        } catch (e) {
+          error = e.toString();
         }
-      } catch (e) {
-        error = e.toString();
-      }
       }
     }
 
@@ -141,21 +156,33 @@ class CarRepository {
     final data = CarsData.parse(json);
     final cars = _mergeManual(data.cars, manual);
     return CarLoadResult(
-      cars: cars.where((c) => c.verificationStatus == null || c.verificationStatus == 'verified').toList(),
+      cars: cars
+          .where(
+            (c) =>
+                c.verificationStatus == null ||
+                c.verificationStatus == 'verified',
+          )
+          .toList(),
       source: source,
       generatedAt: data.generatedAt,
       error: error,
       loadedAt: AppClock.now(),
       miitBatches: data.miitBatches,
-      miitPending: _status?['miit_pending'] is Map<String, dynamic> ? _status!['miit_pending'] as Map<String, dynamic> : null,
+      miitPending: _status?['miit_pending'] is Map<String, dynamic>
+          ? _status!['miit_pending'] as Map<String, dynamic>
+          : null,
     );
   }
 
   Future<void> _loadStatus(String server) async {
     _status = null;
     try {
-      final r = await _client.get(Uri.parse('$server/status.json')).timeout(const Duration(seconds: 3));
-      if (r.statusCode == 200) _status = jsonDecode(r.body) as Map<String, dynamic>;
+      final r = await _client
+          .get(Uri.parse('$server/status.json'))
+          .timeout(const Duration(seconds: 3));
+      if (r.statusCode == 200) {
+        _status = jsonDecode(r.body) as Map<String, dynamic>;
+      }
     } catch (_) {}
   }
 
@@ -185,12 +212,16 @@ class CarRepository {
     try {
       final file = await imageCacheFile(url);
       if (file.existsSync()) return file.readAsBytesSync();
-      final response = await _client.get(Uri.parse(url)).timeout(const Duration(seconds: 5));
+      final response = await _client
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 5));
       if (response.statusCode != 200 || response.bodyBytes.isEmpty) return null;
       file.parent.createSync(recursive: true);
       file.writeAsBytesSync(response.bodyBytes);
       return response.bodyBytes;
-    } catch (_) { return null; }
+    } catch (_) {
+      return null;
+    }
   }
 
   /// 保存手动编辑。新车的 [carId] 为 null，会生成 manual-xxx id。

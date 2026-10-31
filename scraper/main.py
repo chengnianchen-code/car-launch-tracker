@@ -234,7 +234,11 @@ def main():
                         + media_stats.get("fields", 0), "error": None})
         all_cars.extend(cars)
         if mod is miit:
-            miit_batches = status.get("batches") or []
+            miit_batches = sorted(
+                status.get("batches") or [],
+                key=lambda batch: batch.get("batch") or 0,
+                reverse=True,
+            )[:5]
         line = "%s (%s): %s 条%s" % (
             status["name"], status["id"], status["count"],
             "" if status["ok"] else "  [失败: %s]" % status["error"])
@@ -244,6 +248,9 @@ def main():
         if mod is miit and status["ok"]:
             autohome.extra_brands(c["brand"] for c in cars if c.get("brand"))
     merged = merge_cars(all_cars)
+    active_batches = {b.get("batch") for b in miit_batches if b.get("batch")}
+    merged = [c for c in merged if not c.get("miit") or
+              (c.get("miit") or {}).get("batch") in active_batches]
     for car in merged:
         photo = old_miit_photos.get(car.get("id"))
         if photo and car.get("miit") and not (car.get("miit") or {}).get("photo_url"):
@@ -296,10 +303,9 @@ def main():
     verify.verify_all(merged, datetime.date.today(), session)
     print_stats(log, stats, compute_task4_stats(merged, miit_batches))
 
-    # Count MIIT batch rows before cross-source merge/dedup so batch totals stay
-    # aligned with the official attachment intake, including repeated models.
+    # 按最终 cars.json 统计批次输出；passenger_cars 保留附件原始准入数供对照。
     coverage_rows = miit_catalog.coverage(
-        [c for c in all_cars if c.get("miit")], miit_batches)
+        [c for c in merged if c.get("miit")], miit_batches)
     coverage_path = os.path.join(LOG_DIR, "coverage.json")
     coverage_doc = {"generated_at": datetime.datetime.now().astimezone()
                     .isoformat(timespec="seconds"), "batches": coverage_rows}

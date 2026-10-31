@@ -422,11 +422,13 @@ class Car {
 
   /// energy_type 三分类：`bev` / `hybrid` / `ice` / null（未知）。
   /// 旧版 `nev` 按 sub_type 自动映射（见 [normalizeEnergyType]）。
-  String? get energyType => _miitEnergy?.$1 ?? normalizeEnergyType(
-    params['energy_type']?.textValue,
-    params['energy_type']?.subType,
-    energyDetail,
-  );
+  String? get energyType =>
+      _miitEnergy?.$1 ??
+      normalizeEnergyType(
+        params['energy_type']?.textValue,
+        params['energy_type']?.subType,
+        energyDetail,
+      );
 
   /// 能源细分：bev/phev/reev/erev/fcev/hev。
   String? get energySubType =>
@@ -657,7 +659,7 @@ class SourceStatus {
   };
 }
 
-/// 工信部公告批次（顶层 miit_batches，v4；按批次号降序，最近 10 批）。
+/// 工信部公告批次（顶层 miit_batches，v4；按批次号降序，最近 5 批）。
 class MiitBatch {
   MiitBatch({
     this.batch,
@@ -720,7 +722,7 @@ class CarsData {
   final List<SourceStatus> sources;
   final List<Car> cars;
 
-  /// 工信部最近 10 批公告信息（v4，可选；旧数据为空）。
+  /// 工信部最近 5 批公告信息（v4，可选；旧数据为空）。
   final List<MiitBatch> miitBatches;
 
   factory CarsData.fromJson(Map<String, dynamic> json) => CarsData(

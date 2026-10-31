@@ -238,16 +238,16 @@ void main() {
     expect(firstCard.car.id, listed.first.id);
   });
 
-  testWidgets('工信部分类：先显示批次列表页（最近 10 批降序，不再截断）', (tester) async {
+  testWidgets('工信部分类：先显示批次列表页（最近 5 批降序）', (tester) async {
     await pumpCategory(tester, categoryId: 'miit');
     // 批次列表：标题 + 大圆角行"第411批 · 2026-10-16 · 32 款"
-    expect(find.text('工信部 · 10批'), findsOneWidget);
+    expect(find.text('工信部 · 5批'), findsOneWidget);
     expect(find.textContaining('第411批 · '), findsOneWidget);
-    expect(find.textContaining('第403批 · '), findsOneWidget);
+    expect(find.textContaining('第407批 · '), findsOneWidget);
     // 批次降序：411 在 403 上面
     final y411 = tester.getTopLeft(find.textContaining('第411批 · ')).dy;
-    final y403 = tester.getTopLeft(find.textContaining('第403批 · ')).dy;
-    expect(y411, lessThan(y403));
+    final y407 = tester.getTopLeft(find.textContaining('第407批 · ')).dy;
+    expect(y411, lessThan(y407));
     // 2026-10-31 起抓取不再截断每批 40 款：快照里没有 truncated 批次，就不该出现截断小字
     expect(find.text('仅显示前 40 款乘用车'), findsNothing);
     // 批次列表页不直接展示车辆卡片
