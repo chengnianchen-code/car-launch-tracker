@@ -16,6 +16,7 @@ import 'settings_screen.dart';
 import 'motion/container_route.dart';
 import 'theme.dart';
 import 'widgets/calendar.dart';
+import 'widgets/car_list_card.dart';
 import 'widgets/category_card.dart';
 import 'widgets/skeleton.dart';
 
@@ -35,6 +36,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _initialized = false;
   DateTime? _lastAutoFetch;
   int? _closedMiitBatch;
+  final TextEditingController _searchController = TextEditingController();
+  bool _searchOpen = false;
 
   @override
   void initState() {
@@ -44,11 +47,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   @override
-  void dispose() { WidgetsBinding.instance.removeObserver(this); super.dispose(); }
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _toggleSearch() {
+    setState(() => _searchOpen = !_searchOpen);
+    if (!_searchOpen) _searchController.clear();
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && CarRepository.shouldAutoRefreshAfterResume(_lastAutoFetch, DateTime.now())) {
+    if (state == AppLifecycleState.resumed &&
+        CarRepository.shouldAutoRefreshAfterResume(
+          _lastAutoFetch,
+          DateTime.now(),
+        )) {
       _autoRefresh();
     }
   }
@@ -65,11 +81,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // AppScope 等 InheritedWidget 只能在 didChangeDependencies 之后访问
     if (!_initialized) {
       _initialized = true;
-      AppScope.of(context).settings.closedMiitBatch().then((v) { if (mounted) setState(() => _closedMiitBatch = v); });
+      AppScope.of(context).settings.closedMiitBatch().then((v) {
+        if (mounted) setState(() => _closedMiitBatch = v);
+      });
       _autoRefresh();
     }
   }
-
 
   Future<void> _refresh() async {
     final repository = AppScope.of(context).repository;
@@ -162,16 +179,94 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       appBar: AppBar(
         title: const Text('新车宣发'),
         actions: [
-          IconButton(
-            tooltip: '新增车辆',
-            onPressed: _openEdit,
-            icon: const Icon(Icons.add_circle_outline, size: 24),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 400),
+            curve: Curves.easeInOutCubic,
+            width: _searchOpen ? MediaQuery.sizeOf(context).width - 176 : 94,
+            height: 42,
+            margin: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(
+              color: AppTheme.surface,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: AppTheme.border),
+            ),
+            child: _searchOpen
+                ? Row(
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(left: 13),
+                        child: Icon(
+                          Icons.search,
+                          size: 19,
+                          color: AppTheme.textTertiary,
+                        ),
+                      ),
+                      Expanded(
+                        child: TextField(
+                          key: const Key('home-search-field'),
+                          controller: _searchController,
+                          autofocus: true,
+                          onChanged: (_) => setState(() {}),
+                          textInputAction: TextInputAction.search,
+                          decoration: InputDecoration(
+                            hintText: '车型、品牌或工信部型号',
+                            border: InputBorder.none,
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(horizontal: 9),
+                            suffixIcon: _searchController.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    key: const Key('home-search-clear'),
+                                    tooltip: '清空搜索',
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      setState(() {});
+                                    },
+                                    icon: const Icon(Icons.close, size: 17),
+                                  ),
+                          ),
+                          style: const TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _toggleSearch,
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(54, 40),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
+                        child: const Text('取消'),
+                      ),
+                    ],
+                  )
+                : InkWell(
+                    key: const Key('home-search-button'),
+                    borderRadius: BorderRadius.circular(24),
+                    onTap: _toggleSearch,
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.search, size: 19),
+                        SizedBox(width: 6),
+                        Text('搜索', style: TextStyle(fontSize: 14)),
+                      ],
+                    ),
+                  ),
           ),
-          IconButton(
-            tooltip: '设置',
-            onPressed: _openSettings,
-            icon: const Icon(Icons.settings_outlined, size: 22),
-          ),
+          if (!_searchOpen) ...[
+            IconButton(
+              tooltip: '新增车辆',
+              onPressed: _openEdit,
+              icon: const Icon(Icons.add_circle_outline, size: 24),
+            ),
+            IconButton(
+              tooltip: '设置',
+              onPressed: _openSettings,
+              icon: const Icon(Icons.settings_outlined, size: 22),
+            ),
+          ],
         ],
       ),
       body: CustomScrollView(
@@ -184,37 +279,101 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           SliverPadding(
             padding: const EdgeInsets.only(top: 4, bottom: 24),
             sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                _buildStatusLine(result),
-                _buildMiitBanner(result),
-                const SizedBox(height: 10),
-                if (loaded)
-                  LaunchCalendarCard(
-                    eventDates: eventDates,
-                    pendingDates: pendingDates,
-                    initialMonth: today,
-                    selectedDate: selected,
-                    today: today,
-                    dayCars: dayCars,
-                    onSelectDate: (d) => setState(() => _selectedDate = d),
-                    onTapCar: _openDetail,
-                    onTapCarAt: _openCalendarCar,
-                  )
-                else
-                  // 加载中：骨架日历卡（不显示 0/空白）
-                  const SkeletonCalendarCard(),
-                const SizedBox(height: 16),
-                if (loaded)
-                  _buildCategoryEntries(cars)
-                else
-                  // 加载中：骨架分类入口行
-                  const SkeletonCategoryRows(),
-              ]),
+              delegate: SliverChildListDelegate(
+                _searchOpen
+                    ? _buildSearchResults(cars)
+                    : [
+                        _buildStatusLine(result),
+                        _buildMiitBanner(result),
+                        const SizedBox(height: 10),
+                        if (loaded)
+                          LaunchCalendarCard(
+                            eventDates: eventDates,
+                            pendingDates: pendingDates,
+                            initialMonth: today,
+                            selectedDate: selected,
+                            today: today,
+                            dayCars: dayCars,
+                            onSelectDate: (d) =>
+                                setState(() => _selectedDate = d),
+                            onTapCar: _openDetail,
+                            onTapCarAt: _openCalendarCar,
+                          )
+                        else
+                          // 加载中：骨架日历卡（不显示 0/空白）
+                          const SkeletonCalendarCard(),
+                        const SizedBox(height: 16),
+                        if (loaded)
+                          _buildCategoryEntries(cars)
+                        else
+                          // 加载中：骨架分类入口行
+                          const SkeletonCategoryRows(),
+                      ],
+              ),
             ),
           ),
         ],
       ),
     );
+  }
+
+  List<Widget> _buildSearchResults(List<Car> cars) {
+    final q = _searchController.text.trim().toLowerCase();
+    final matches = q.isEmpty
+        ? <Car>[]
+        : cars
+              .where(
+                (car) => [
+                  car.name,
+                  car.model,
+                  car.brand ?? '',
+                  car.miit?.modelCode ?? '',
+                ].any((value) => value.toLowerCase().contains(q)),
+              )
+              .toList();
+    final grouped = <CarCategory, List<Car>>{};
+    for (final car in matches) {
+      final category = categoryOf(car, _today);
+      if (category != null) grouped.putIfAbsent(category, () => []).add(car);
+    }
+    if (q.isEmpty) {
+      return const [
+        Padding(
+          padding: EdgeInsets.all(24),
+          child: Text('输入车型名、品牌或工信部型号', textAlign: TextAlign.center),
+        ),
+      ];
+    }
+    if (grouped.isEmpty) {
+      return const [
+        Padding(
+          padding: EdgeInsets.all(24),
+          child: Text('没有找到匹配车型', textAlign: TextAlign.center),
+        ),
+      ];
+    }
+    return [
+      for (final category in carCategories)
+        if (grouped[category]?.isNotEmpty == true) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+            child: Text(
+              '${category.name} · ${grouped[category]!.length}',
+              style: const TextStyle(
+                color: AppTheme.textSecondary,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          for (final car in sortForCategory(grouped[category]!, category))
+            CarListCard(
+              key: ValueKey('search-${car.id}'),
+              car: car,
+              onTap: () => _openDetail(car),
+            ),
+        ],
+    ];
   }
 
   /// 三大分类入口：三张等高的一行卡片（图标+名称+数量+重叠缩略图+箭头），
@@ -295,11 +454,66 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _buildMiitBanner(CarLoadResult? result) {
     final pending = result?.miitPending;
-    final batch = pending?['batch']; final missing = pending?['missing']; final helper = pending?['helper_path'];
-    if (!CarRepository.shouldShowMiitBanner({'miit_pending': pending}) || batch is! num || missing is! num || _closedMiitBatch == batch.toInt()) {
+    final batch = pending?['batch'];
+    final missing = pending?['missing'];
+    final helper = pending?['helper_path'];
+    if (!CarRepository.shouldShowMiitBanner({'miit_pending': pending}) ||
+        batch is! num ||
+        missing is! num ||
+        _closedMiitBatch == batch.toInt()) {
       return const SizedBox.shrink();
     }
-    return Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: Material(color: const Color(0xFF292929), borderRadius: BorderRadius.circular(12), child: Row(children: [Expanded(child: InkWell(borderRadius: BorderRadius.circular(12), onTap: helper is String ? () { final base = AppScope.of(context).repository.imageBaseUrl; if (base != null) { launchUrl(Uri.parse(CarRepository.resolveRelativeUrl(base, helper)), mode: LaunchMode.externalApplication); } } : null, child: Padding(padding: const EdgeInsets.all(12), child: Text(miitBannerText(pending!), style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12, height: 1.4))))), IconButton(tooltip: '关闭提示', onPressed: () async { await AppScope.of(context).settings.setClosedMiitBatch(batch.toInt()); if (mounted) setState(() => _closedMiitBatch = batch.toInt()); }, icon: const Icon(Icons.close, size: 18))])));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Material(
+        color: const Color(0xFF292929),
+        borderRadius: BorderRadius.circular(12),
+        child: Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: helper is String
+                    ? () {
+                        final base = AppScope.of(context)
+                            .repository
+                            .imageBaseUrl;
+                        if (base != null) {
+                          launchUrl(
+                            Uri.parse(
+                              CarRepository.resolveRelativeUrl(base, helper),
+                            ),
+                            mode: LaunchMode.externalApplication,
+                          );
+                        }
+                      }
+                    : null,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    miitBannerText(pending!),
+                    style: const TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 12,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: '关闭提示',
+              onPressed: () async {
+                await AppScope.of(context).settings
+                    .setClosedMiitBatch(batch.toInt());
+                if (mounted) setState(() => _closedMiitBatch = batch.toInt());
+              },
+              icon: const Icon(Icons.close, size: 18),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// 工信部提示条文案：讲清楚有几张照片、为什么缺、补不补都行。

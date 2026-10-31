@@ -19,6 +19,7 @@ import 'package:car_launch_tracker/ui/detail_screen.dart';
 import 'package:car_launch_tracker/ui/edit_screen.dart';
 import 'package:car_launch_tracker/ui/widgets/tags.dart';
 import 'package:car_launch_tracker/ui/widgets/miit_car_card.dart';
+import 'package:car_launch_tracker/ui/widgets/car_image.dart';
 
 final Uint8List kTinyPng = Uint8List.fromList([
   0x89,
@@ -209,6 +210,20 @@ void main() {
     await tester.pumpAndSettle();
     return launched;
   }
+
+  testWidgets('三类详情头图都完整显示车辆，不使用 cover 裁切', (tester) async {
+    final cars = [
+      makeCar('pending-car', {}, stage: 'pending'),
+      makeCar('listed-car', {}, stage: 'listed'),
+      makeMiitCar(),
+    ];
+    for (final car in cars) {
+      await pumpDetail(tester, car);
+      final image = tester.widget<CarImage>(find.byType(CarImage).first);
+      expect(image.fit, BoxFit.contain);
+      expect(image.forceMiitCover, isFalse);
+    }
+  });
 
   group('已上市详情页（无时间线 + 官网按钮）', () {
     testWidgets('纯电车：显示电池/电机，不显示排量/发动机行；无宣发时间线', (tester) async {

@@ -20,6 +20,7 @@ import 'package:car_launch_tracker/repository/settings_store.dart';
 import 'package:car_launch_tracker/ui/category_screen.dart';
 import 'package:car_launch_tracker/ui/theme.dart';
 import 'package:car_launch_tracker/ui/widgets/calendar.dart';
+import 'package:car_launch_tracker/ui/widgets/car_list_card.dart';
 import 'package:car_launch_tracker/ui/widgets/category_card.dart';
 import 'package:car_launch_tracker/ui/widgets/skeleton.dart';
 
@@ -284,6 +285,29 @@ void main() {
     await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pumpAndSettle();
     expect(find.text('服务器'), findsOneWidget);
+  });
+
+  testWidgets('首页搜索按工信部型号实时过滤、清空并可取消收起', (tester) async {
+    await pumpApp(tester, client: MockClient((req) async {
+      return http.Response(snapshot, 200,
+          headers: {'content-type': 'application/json; charset=utf-8'});
+    }));
+    await tester.tap(find.byKey(const Key('home-search-button')));
+    await tester.pumpAndSettle(const Duration(milliseconds: 40));
+    expect(find.byKey(const Key('home-search-field')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('home-search-field')), 'CA6500');
+    await tester.pump();
+    expect(find.text('工信部 · 1'), findsOneWidget);
+    expect(find.text('红旗 HS7'), findsOneWidget);
+    expect(find.byType(CarListCard), findsOneWidget);
+    await tester.tap(find.byKey(const Key('home-search-clear')));
+    await tester.pump();
+    expect(find.text('工信部 · 1'), findsNothing);
+    expect(find.text('输入车型名、品牌或工信部型号'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 40));
+    expect(find.byKey(const Key('home-search-field')), findsNothing);
+    expect(find.byKey(const Key('home-search-button')), findsOneWidget);
   });
 
   testWidgets('日历待发布日期点使用橙色，其他事件保留原色', (tester) async {

@@ -132,6 +132,8 @@ class _DetailScreenState extends State<DetailScreen> {
                   CarImage(
                     car: car,
                     url: cat == 'miit' ? car.miit?.photoUrl : null,
+                    fit: BoxFit.contain,
+                    forceMiitCover: false,
                   ),
                 ],
               ),

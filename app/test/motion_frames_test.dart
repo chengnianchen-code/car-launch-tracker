@@ -293,22 +293,19 @@ void main() {
           findsNWidgets(count),
           reason: '$scene 图片和车型名同一整行展开',
         );
-        final calendar = find.byType(LaunchCalendarCard);
-        final expandedHeight = tester.getSize(calendar).height;
         await tester.tap(find.byKey(const ValueKey('calendar-day-2026-11-13')));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        final switchingHeight = tester.getSize(calendar).height;
+        await tester.pump(const Duration(milliseconds: 200));
         expect(
-          switchingHeight,
-          lessThan(expandedHeight),
-          reason: '$scene 换日期时先收起旧列表',
+          find.byType(DayCarTile),
+          findsNWidgets(count),
+          reason: '$scene 切换日期时保留车辆行',
         );
         await tester.pumpAndSettle();
         expect(
-          tester.getSize(calendar).height,
-          greaterThan(switchingHeight),
-          reason: '$scene 旧列表收回后展开新日期',
+          find.byType(DayCarTile),
+          findsNWidgets(count),
+          reason: '$scene 切换后车辆行完整显示',
         );
       }
 

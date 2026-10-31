@@ -46,9 +46,9 @@ class _PressableScaleState extends State<PressableScale> {
       child: AnimatedScale(
         scale: _pressed ? widget.pressedScale : 1.0,
         duration: _pressed
-            ? const Duration(milliseconds: 99)
-            : const Duration(milliseconds: 252),
-        curve: _pressed ? Curves.easeOut : Curves.easeOutBack,
+            ? const Duration(milliseconds: 400)
+            : const Duration(milliseconds: 400),
+        curve: Curves.easeInOutCubic,
         child: widget.child,
       ),
     );

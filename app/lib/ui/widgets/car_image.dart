@@ -22,6 +22,7 @@ class CarImage extends StatelessWidget {
     this.width,
     this.height,
     this.alignment = Alignment.center,
+    this.forceMiitCover = true,
   });
 
   /// 工信部申报照片的对齐：略偏上，保住车顶，裁掉多余的地面。
@@ -29,6 +30,9 @@ class CarImage extends StatelessWidget {
 
   final Car car;
   final Alignment alignment;
+
+  /// 详情头图保留整车时关闭工信部申报图的卡片式铺满裁切。
+  final bool forceMiitCover;
 
   /// 指定图片地址（如工信部 miit.photo_url）；null 时用 car 自身的图。
   final String? url;
@@ -61,7 +65,7 @@ class CarImage extends StatelessWidget {
         ? null
         : 'assets/miit/${miitPath.split('/').last}';
     final isMiit = miitPath != null || resolvedUrl.contains('/images/miit/');
-    final fit = isMiit ? BoxFit.cover : this.fit;
+    final fit = isMiit && forceMiitCover ? BoxFit.cover : this.fit;
     final alignment = isMiit ? miitAlignment : this.alignment;
     final width = this.width ?? (isMiit ? double.infinity : null);
     final height = this.height ?? (isMiit ? double.infinity : null);

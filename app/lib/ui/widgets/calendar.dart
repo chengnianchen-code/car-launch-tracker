@@ -65,7 +65,7 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
   late DateTime _month;
   late final AnimationController _rowsController = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 630),
+    duration: const Duration(milliseconds: 400),
   );
 
   /// 本次切月方向（-1 上月 / +1 下月），决定滑动进入方向。
@@ -251,9 +251,9 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 225),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
+                    duration: const Duration(milliseconds: 400),
+                    switchInCurve: Curves.easeInOutCubic,
+                    switchOutCurve: Curves.easeInOutCubic,
                     transitionBuilder: (child, animation) {
                       final offset = Tween<Offset>(
                         begin: Offset(_slideDir * 0.25, 0),
@@ -272,7 +272,7 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
                 ),
               ),
               AnimatedSize(
-                duration: const Duration(milliseconds: 630),
+                duration: const Duration(milliseconds: 400),
                 curve: Curves.easeInOutCubic,
                 alignment: Alignment.topCenter,
                 child: _expandedDate == null || dayCars.isEmpty
@@ -533,7 +533,7 @@ class _DayCellState extends State<_DayCell>
   /// 选中弹跳：选中状态由 false → true 时播 1→1.15→1。
   late final AnimationController _bounce = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 288),
+    duration: const Duration(milliseconds: 400),
   );
 
   late final Animation<double> _scale = TweenSequence<double>([
@@ -541,14 +541,14 @@ class _DayCellState extends State<_DayCell>
       tween: Tween(
         begin: 1.0,
         end: 1.15,
-      ).chain(CurveTween(curve: Curves.easeOut)),
+      ).chain(CurveTween(curve: Curves.easeInOutCubic)),
       weight: 50,
     ),
     TweenSequenceItem(
       tween: Tween(
         begin: 1.15,
         end: 1.0,
-      ).chain(CurveTween(curve: Curves.easeIn)),
+      ).chain(CurveTween(curve: Curves.easeInOutCubic)),
       weight: 50,
     ),
   ]).animate(_bounce);
