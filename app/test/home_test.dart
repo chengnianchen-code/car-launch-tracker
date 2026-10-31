@@ -71,6 +71,7 @@ void main() {
       imageProviderFactory: (url) => MemoryImage(kTinyPng),
       home: home,
     ));
+    await tester.pump(const Duration(milliseconds: 260));
     await tester.pumpAndSettle();
     addTearDown(() => AppClock.now = DateTime.now);
   }
@@ -118,7 +119,7 @@ void main() {
     expect(find.byKey(const Key('cal-event-dot')), findsWidgets);
 
     // 状态行
-    expect(find.textContaining('已连接数据源'), findsOneWidget);
+    expect(find.textContaining('Mac 实时'), findsOneWidget);
   });
 
   testWidgets('加载中显示骨架卡片（非 0/空白）；完成后数量与 categoryOf 统计一致且 >0',
@@ -239,7 +240,7 @@ void main() {
   testWidgets('下拉刷新重新拉取数据', (tester) async {
     var calls = 0;
     await pumpApp(tester, client: MockClient((req) async {
-      calls++;
+      if (req.url.path == '/cars.json') calls++;
       return http.Response(snapshot, 200,
           headers: {'content-type': 'application/json; charset=utf-8'});
     }));
@@ -276,7 +277,7 @@ void main() {
     }));
     await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pumpAndSettle();
-    expect(find.text('数据源地址'), findsOneWidget);
+    expect(find.text('服务器'), findsOneWidget);
   });
 
   testWidgets('日历待发布日期点使用橙色，其他事件保留原色', (tester) async {

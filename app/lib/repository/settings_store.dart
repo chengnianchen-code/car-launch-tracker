@@ -41,10 +41,13 @@ class SettingsStore {
   SettingsStore({SharedPreferences? prefs}) : _prefsOverride = prefs;
 
   /// 默认数据地址：serve.sh 在 Mac 上启动的局域网服务。
-  static const defaultDataUrl = 'http://192.168.29.119:8787/cars.json';
+  static const defaultDataUrl = 'http://192.168.29.119:8787';
+  static const discoveryDataUrl = 'http://MacBook-Air-3.local:8787';
 
   static const _kDataUrl = 'data_url';
   static const _kManual = 'manual_data';
+  static const _kLastGood = 'last_good';
+  static const _kClosedMiitBatch = 'closed_miit_batch';
 
   final SharedPreferences? _prefsOverride;
 
@@ -54,12 +57,28 @@ class SettingsStore {
 
   Future<String> dataUrl() async {
     final prefs = await _prefs;
-    return prefs.getString(_kDataUrl) ?? defaultDataUrl;
+    return normalizeServer(prefs.getString(_kDataUrl) ?? defaultDataUrl);
+  }
+
+  Future<String?> lastGood() async => (await _prefs).getString(_kLastGood);
+  Future<void> setLastGood(String value) async => (await _prefs).setString(_kLastGood, normalizeServer(value));
+  Future<int?> closedMiitBatch() async => (await _prefs).getInt(_kClosedMiitBatch);
+  Future<void> setClosedMiitBatch(int batch) async => (await _prefs).setInt(_kClosedMiitBatch, batch);
+
+  static String normalizeServer(String value) {
+    final uri = Uri.tryParse(value.trim());
+    if (uri == null || !uri.hasAuthority) return value.trim().replaceFirst(RegExp(r'/+$'), '');
+    return '${uri.scheme}://${uri.authority}';
+  }
+
+  static List<String> candidateServers({String? lastGood, required String configured}) {
+    final values = [discoveryDataUrl, if (lastGood != null) normalizeServer(lastGood), normalizeServer(configured), defaultDataUrl];
+    return values.toSet().toList();
   }
 
   Future<void> setDataUrl(String url) async {
     final prefs = await _prefs;
-    await prefs.setString(_kDataUrl, url.trim());
+    await prefs.setString(_kDataUrl, normalizeServer(url));
   }
 
   Future<ManualData> loadManual() async {

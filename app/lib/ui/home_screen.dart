@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../app_clock.dart';
 import '../models/car.dart';
@@ -26,17 +28,36 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   CarLoadResult? _result;
   DateTime? _selectedDate;
 
   DateTime get _today => AppClock.now();
   bool _initialized = false;
+  DateTime? _lastAutoFetch;
+  int? _closedMiitBatch;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _selectedDate = _today;
+  }
+
+  @override
+  void dispose() { WidgetsBinding.instance.removeObserver(this); super.dispose(); }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && CarRepository.shouldAutoRefreshAfterResume(_lastAutoFetch, DateTime.now())) _autoRefresh();
+  }
+
+  Future<void> _autoRefresh() async {
+    try {
+      final c = await Connectivity().checkConnectivity().timeout(const Duration(milliseconds: 250));
+      if (!CarRepository.shouldAutoFetch(c)) return;
+    } catch (_) { /* 判断失败时继续尝试 */ }
+    await _refresh();
   }
 
   @override
@@ -45,14 +66,17 @@ class _HomeScreenState extends State<HomeScreen> {
     // AppScope 等 InheritedWidget 只能在 didChangeDependencies 之后访问
     if (!_initialized) {
       _initialized = true;
-      _refresh();
+      AppScope.of(context).settings.closedMiitBatch().then((v) { if (mounted) setState(() => _closedMiitBatch = v); });
+      _autoRefresh();
     }
   }
+
 
   Future<void> _refresh() async {
     final repository = AppScope.of(context).repository;
     final result = await repository.load();
     if (!mounted) return;
+    if (result.source == DataSource.remote) _lastAutoFetch = DateTime.now();
     setState(() => _result = result);
   }
 
@@ -159,6 +183,7 @@ class _HomeScreenState extends State<HomeScreen> {
             sliver: SliverList(
               delegate: SliverChildListDelegate([
                 _buildStatusLine(result),
+                _buildMiitBanner(result),
                 const SizedBox(height: 10),
                 if (loaded)
                   LaunchCalendarCard(
@@ -241,21 +266,20 @@ class _HomeScreenState extends State<HomeScreen> {
     if (result == null) return const SizedBox.shrink();
     final n = result.cars.length;
     final sourceText = switch (result.source) {
-      DataSource.remote => '已连接数据源',
-      DataSource.cache => '数据源不可用，显示上次缓存',
-      DataSource.snapshot => '数据源不可用，显示内置快照',
+      DataSource.remote => 'Mac 实时',
+      DataSource.cache => '本地缓存',
+      DataSource.snapshot => '内置快照',
     };
     final generated = result.generatedAt;
-    final timeText = generated != null && generated.length >= 16
-        ? generated.substring(11, 16)
-        : null;
+    final timeText = CarRepository.formatGeneratedAt(generated);
     final error = result.error;
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
       child: Text(
         [
-          '$sourceText · 共 $n 辆',
-          if (timeText != null) '数据时间 $timeText',
+          if (timeText != null) '数据更新于 $timeText',
+          sourceText,
+          '共 $n 辆',
           if (result.source != DataSource.remote && error != null)
             _truncate(error, 44),
         ].join(' · '),
@@ -264,6 +288,13 @@ class _HomeScreenState extends State<HomeScreen> {
         style: const TextStyle(color: AppTheme.textTertiary, fontSize: 11.5),
       ),
     );
+  }
+
+  Widget _buildMiitBanner(CarLoadResult? result) {
+    final pending = result?.miitPending;
+    final batch = pending?['batch']; final missing = pending?['missing']; final helper = pending?['helper_path'];
+    if (!CarRepository.shouldShowMiitBanner({'miit_pending': pending}) || batch is! num || missing is! num || _closedMiitBatch == batch.toInt()) return const SizedBox.shrink();
+    return Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: Material(color: const Color(0xFF292929), borderRadius: BorderRadius.circular(12), child: Row(children: [Expanded(child: InkWell(borderRadius: BorderRadius.circular(12), onTap: helper is String ? () { final base = AppScope.of(context).repository.imageBaseUrl; if (base != null) launchUrl(Uri.parse(CarRepository.resolveRelativeUrl(base, helper)), mode: LaunchMode.externalApplication); } : null, child: Padding(padding: const EdgeInsets.all(12), child: Text('第${batch.toInt()}批工信部公示有 ${missing.toInt()} 款缺照片/参数，点此去补（可选）', style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12))))), IconButton(tooltip: '关闭提示', onPressed: () async { await AppScope.of(context).settings.setClosedMiitBatch(batch.toInt()); if (mounted) setState(() => _closedMiitBatch = batch.toInt()); }, icon: const Icon(Icons.close, size: 18))])));
   }
 
   static String _truncate(String s, int max) =>

@@ -85,14 +85,14 @@ void main() {
   test('远程成功：解析数据并写入缓存，来源=远程', () async {
     final (dir, settings) = await setup();
     final client = MockClient((req) async {
-      expect(req.url.toString(), SettingsStore.defaultDataUrl);
+      expect(req.url.toString(), 'http://macbook-air-3.local:8787/cars.json');
       return http.Response(snapshot, 200,
           headers: {'content-type': 'application/json'});
     });
     final result = await repo(
             cacheDir: dir, settings: settings, client: client)
         .load();
-    expect(result.source, DataSource.remote);
+    expect(result.source, DataSource.remote, reason: result.error);
     expect(result.error, isNull);
     expect(result.cars.length, greaterThan(200));
     expect(File('${dir.path}/cars.json').existsSync(), isTrue);

@@ -151,6 +151,7 @@ void main() {
         home: home,
       ),
     );
+    await tester.pump(const Duration(milliseconds: 260));
     await tester.pumpAndSettle();
     return repository;
   }

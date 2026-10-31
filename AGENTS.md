@@ -5,7 +5,11 @@
 ## 项目是什么
 安卓 App「新车宣发」，追踪中国新车从工信部公示到上市的宣发过程。
 - `scraper/`：Python 3.9 抓取程序（venv 在 scraper/.venv），产出 `data/cars.json`（schema_version 5，字段见 scraper/SCHEMA.md）。
-- `app/`：Flutter 安卓 App（仅安卓）。通过局域网 HTTP（`./serve.sh`，端口 8787）拉 cars.json；拉不到时用内置快照 `app/assets/snapshot/cars.json`（更新：`app/tool/update_snapshot.sh`）。
+- `app/`：Flutter 安卓 App（仅安卓）。通过局域网 HTTP（`./serve.sh`，端口 8787）拉 cars.json；拉不到时依次用本地缓存和内置快照 `app/assets/snapshot/cars.json`（更新：`app/tool/update_snapshot.sh`）。
+- 服务器地址填写根地址（不带 `cars.json`）。连接依次尝试 `http://MacBook-Air-3.local:8787`、上次成功地址、手填地址、默认 `http://192.168.29.119:8787`；每个地址 3 秒超时，成功地址记为 `last_good`，旧的完整 `cars.json` URL 会兼容提取主机和端口。
+- App 启动时以及回到前台且距上次成功拉取超过 5 分钟时自动刷新；仅 Wi-Fi 自动刷新，网络类型无法判断时仍尝试。下拉刷新不受网络类型限制。
+- `images/...` 相对图片从当前服务器读取并按 URL 缓存在本地；工信部图片先查内置资源，再请求服务器，失败显示占位。
+- 首页显示数据的 `generated_at` 手机本地时间及来源（Mac 实时/本地缓存/内置快照）。服务器根目录可选提供 `status.json`，其中 `miit_pending` 的 `batch`、`missing`、`helper_path` 用于提示该批缺照片/参数的数量并打开补充页面；无文件或数量为 0 时不显示，关闭状态按批次记住。
 - 工具链都在 Mac 用户目录：Flutter `~/development/flutter`（国内镜像）、JDK 17、安卓 SDK `~/Library/Android/sdk`。命令请在 `zsh -l` 环境下跑。
 
 ## 当前设计（用户已确认，改动前先对照）

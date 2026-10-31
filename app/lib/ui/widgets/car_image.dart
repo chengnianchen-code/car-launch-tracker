@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'dart:typed_data';
 
 import '../../models/car.dart';
 import '../../models/stage.dart';
+import '../../repository/car_repository.dart';
 import '../app_scope.dart';
 import '../theme.dart';
 
@@ -32,25 +34,37 @@ class CarImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = AppScope.of(context);
-    final u =
-        url ?? car.imageUrlFor(dataBaseUrl: scope.repository.imageBaseUrl);
+    final original = url ?? car.localImage ?? car.imageUrl;
+    var u = url ?? car.imageUrlFor(dataBaseUrl: scope.repository.imageBaseUrl);
+    if (u != null && u.startsWith('images/')) {
+      final base = scope.repository.imageBaseUrl;
+      if (base != null) u = CarRepository.resolveRelativeUrl(base, u);
+    }
     if (u == null || u.isEmpty) {
       return CarImagePlaceholder(car: car, width: width, height: height);
     }
-    final miitPath = u.startsWith('images/miit/') ? u : null;
+    final resolvedUrl = u;
+    final miitPath = original?.startsWith('images/miit/') == true ? original : null;
     final assetPath = miitPath == null ? null : 'assets/miit/${miitPath.split('/').last}';
     Widget networkImage() => Image(
-      image: scope.imageProviderFactory(miitPath == null ? u : '${scope.repository.imageBaseUrl}/$miitPath'),
+      image: scope.imageProviderFactory(resolvedUrl),
       fit: fit, width: width, height: height, gaplessPlayback: true,
       errorBuilder: (_, _, _) => CarImagePlaceholder(car: car, width: width, height: height),
     );
-    return Container(
-      width: width, height: height, color: AppTheme.imageBg,
-      child: assetPath == null ? networkImage() : Image.asset(
-        assetPath, fit: fit, width: width, height: height, gaplessPlayback: true,
-        errorBuilder: (_, _, _) => networkImage(),
-      ),
-    );
+    if (assetPath != null) {
+      return Container(
+        width: width, height: height, color: AppTheme.imageBg,
+        child: Image.asset(
+          assetPath, fit: fit, width: width, height: height, gaplessPlayback: true,
+          errorBuilder: (_, _, _) => networkImage(),
+        ),
+      );
+    }
+    final relative = original?.startsWith('images/') ?? false;
+    if (relative && scope.repository.imageBaseUrl != null) {
+      return Container(width: width, height: height, color: AppTheme.imageBg, child: FutureBuilder<Uint8List?>(future: scope.repository.loadImageBytes(resolvedUrl), builder: (context, snap) => snap.data != null ? Image.memory(snap.data!, fit: fit, width: width, height: height, gaplessPlayback: true) : snap.connectionState == ConnectionState.done ? CarImagePlaceholder(car: car, width: width, height: height) : networkImage()));
+    }
+    return Container(width: width, height: height, color: AppTheme.imageBg, child: networkImage());
   }
 }
 

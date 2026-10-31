@@ -70,7 +70,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 const Text(
-                  '数据源地址',
+                  '服务器',
                   style: TextStyle(
                     color: AppTheme.textPrimary,
                     fontSize: 15,
@@ -82,8 +82,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   controller: _urlCtrl,
                   keyboardType: TextInputType.url,
                   decoration: const InputDecoration(
-                    hintText: 'http://192.168.29.119:8787/cars.json',
-                    helperText: 'App 启动和下拉刷新时从这里拉取 cars.json',
+                    hintText: 'http://192.168.29.119:8787',
+                    helperText: '填写服务器地址，不需要填写 cars.json',
                     helperStyle: TextStyle(
                       color: AppTheme.textTertiary,
                       fontSize: 11.5,

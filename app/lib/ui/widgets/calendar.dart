@@ -119,12 +119,11 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
     );
     Overlay.of(context).insert(_gatherEntry!);
     await _gatherController.forward();
-    await callback(car, target);
-    if (!mounted) return;
-    await _gatherController.reverse();
     _gatherEntry?.remove();
     _gatherEntry = null;
     if (mounted) setState(_hiddenThumbs.clear);
+    await callback(car, target);
+    if (!mounted) return;
   }
 
   @override
