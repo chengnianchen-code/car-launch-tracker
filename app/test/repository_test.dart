@@ -98,7 +98,7 @@ void main() {
     expect(File('${dir.path}/cars.json').existsSync(), isTrue);
     // v4：顶层 miit_batches 透传给界面（工信部批次列表页用）
     expect(result.miitBatches, hasLength(10));
-    expect(result.miitBatches.first.batch, 411);
+    expect(result.miitBatches.first.batch, 412);
   });
 
   test('远程失败 → 上次缓存', () async {

@@ -99,9 +99,8 @@ void main() {
     expect(deco?.color, AppTheme.accent);
     expect(deco?.shape, BoxShape.circle);
 
-    // 当天（10-16）节点列表默认展示（超过 3 台截断）
-    expect(find.byType(DayCarTile), findsNWidgets(3));
-    expect(find.textContaining('还有'), findsOneWidget);
+    // 当天车型默认收起，点日期后在日历卡片内展开。
+    expect(find.byType(DayCarTile), findsNothing);
 
     // 三分类入口卡片 + 数量（都 > 0）
     expect(find.byType(CategoryCard), findsNWidgets(3));
@@ -145,13 +144,16 @@ void main() {
     expect(find.byType(SkeletonCategoryRows), findsNothing);
     expect(find.byType(LaunchCalendarCard), findsOneWidget);
 
-    // 数量与 categoryOf 统计一致且 > 0（用与仓库相同的重算逻辑）
+    // 与 CarRepository._mergeManual 相同：按 AppClock 重算阶段，缺少未来
+    // 节点时保留抓取结果里的 nextEvent。
     final data = CarsData.parse(snapshot);
     final today = AppClock.now();
     final expected = <String, int>{};
-    for (final c in data.cars) {
+    // Repository first collapses stable IDs into a map, just like its load path.
+    final byId = <String, Car>{for (final c in data.cars) c.id: c};
+    for (final c in byId.values) {
       final stage = computeStage(c.timeline, today) ?? c.stage;
-      final next = computeNextEvent(c.timeline, today);
+      final next = computeNextEvent(c.timeline, today) ?? c.nextEvent;
       final recomputed = c.copyWith(
         stage: stage,
         nextEvent: next,
@@ -173,23 +175,25 @@ void main() {
     }
   });
 
-  testWidgets('日历：点有事件日期打开当天列表；返回后无节点日期显示空文案', (tester) async {
+  testWidgets('日历：点事件日期在卡片内展开，再点收起；无事件日期不跳页', (tester) async {
     await pumpApp(tester, client: MockClient((req) async {
       return http.Response(snapshot, 200,
           headers: {'content-type': 'application/json; charset=utf-8'});
     }));
 
-    // 点 23 号（3 个节点）
+    // 点 23 号（3 个车型）
     await tester.tap(find.text('23'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('10月23日 · 3辆'), findsOneWidget);
-    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    expect(find.textContaining('10月23日 · 当天节点'), findsOneWidget);
+    expect(find.byType(DayCarTile), findsNWidgets(3));
+    expect(find.byType(Scaffold), findsOneWidget);
+    await tester.tap(find.text('23'));
     await tester.pumpAndSettle();
+    expect(find.byType(DayCarTile), findsNothing);
 
     // 点 1 号（无节点）→ 空文案
     await tester.tap(find.text('1'));
     await tester.pumpAndSettle();
-    expect(find.text('当天没有新车节点'), findsOneWidget);
     expect(find.byType(DayCarTile), findsNothing);
   });
 

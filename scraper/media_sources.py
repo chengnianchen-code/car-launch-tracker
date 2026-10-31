@@ -30,9 +30,37 @@ XCHUXING_412_SEEDS = [
 SEARCH = "https://www.bing.com/search?q="
 ALLOW_WATERMARK_IMAGES = False
 PASSENGER = re.compile(r"轿车|多用途乘用车|运动型乘用车|越野乘用车")
-DIM_RE = re.compile(r"(?:长宽高(?:分别)?(?:为)?|车身尺寸[^，。；]{0,12}?长宽高(?:分别)?(?:为)?)\s*[：:]?\s*(\d{4,5})\s*[/／×x*]\s*(\d{4})\s*[/／×x*]\s*(\d{4})", re.I)
+DIM_RE = re.compile(r"(?:长宽高(?:分别)?(?:为)?|车身尺寸[^，。；]{0,12}?长宽高(?:分别)?(?:为)?)\s*[：:]?\s*(\d{4,5})\s*[/／×x*·、]\s*(\d{4})\s*[/／×x*·、]\s*(\d{4})", re.I)
+DIM_ALT_RE = re.compile(r"长(?:度)?(?:分别)?\s*[：:]?\s*(\d{4,5})\s*mm?\s*[,，、/ ]+宽\s*[：:]?\s*(\d{4})\s*mm?\s*[,，、/ ]+高\s*[：:]?\s*(\d{4})", re.I)
 WB_RE = re.compile(r"(?:轴距|wheelbase)\s*(?:[：:]|为)?\s*(\d{4})", re.I)
 MOTOR_RE = re.compile(r"(?:电机|电动机)[^，。；]{0,12}?(?:峰值)?功率\s*[：:]?\s*(\d{2,4}(?:\.\d+)?)\s*(?:kW|千瓦)", re.I)
+BATTERY_RE = re.compile(r"(?:电池(?:组|包)?容量\s*(?:分别)?\s*(?:为|：|:)?\s*(\d+(?:\.\d+)?)\s*(?:kWh|度)|(?:搭载\s*)?(\d+(?:\.\d+)?)\s*(?:kWh|度)\s*电池(?:组|包)?)", re.I)
+XCHUXING_BATCH_SEEDS = {
+    403: "https://www.xchuxing.com/article/165110",
+    404: "https://www.xchuxing.com/article/166116",
+    405: "https://www.xchuxing.com/article/167115",
+    408: "https://www.xchuxing.com/article/171736",
+    411: "https://www.xchuxing.com/article/176368",
+}
+# 单车申报稿的公开文章页，作为搜索发现失效时的兜底；文章正文仍须与品牌/车型匹配。
+XCHUXING_CAR_SEEDS = {
+    406: ["https://www.xchuxing.com/article/168467",
+          "https://www.xchuxing.com/article/170274"],
+    407: ["https://www.xchuxing.com/article/171987",
+          "https://www.xchuxing.com/article/171985",
+          "https://www.xchuxing.com/article/170276"],
+    410: ["https://www.xchuxing.com/article/174491",
+          "https://www.xchuxing.com/article/174488",
+          "https://www.xchuxing.com/article/174498",
+          "https://www.xchuxing.com/article/174487",
+          "https://www.xchuxing.com/article/174505",
+          "https://www.xchuxing.com/article/174494",
+          "https://www.xchuxing.com/article/174493",
+          "https://www.xchuxing.com/article/174490"],
+}
+XCHUXING_SINGLE_IDENTITIES = {
+    "https://www.xchuxing.com/article/168467": ("启境", "GT7"),
+}
 
 
 def _stamp():
@@ -47,10 +75,13 @@ def _text(markup):
 def parse_specs(markup, identities):
     """Extract dimensions only when a known product code or model name occurs."""
     text = _text(markup)
-    if not any(identity and identity in text for identity in identities):
+    normalize = lambda value: re.sub(r"[\s·_—-]+", "", str(value or "")).lower()
+    if not any(identity and normalize(identity) in normalize(text) for identity in identities):
         return {}
     result = {}
     dm = DIM_RE.search(text)
+    if not dm:
+        dm = DIM_ALT_RE.search(text)
     if dm:
         result.update(length_mm=int(dm.group(1)), width_mm=int(dm.group(2)), height_mm=int(dm.group(3)))
     for key, pattern in (("wheelbase_mm", WB_RE), ("motor_kw", MOTOR_RE)):
@@ -58,7 +89,52 @@ def parse_specs(markup, identities):
         if match:
             value = float(match.group(1))
             result[key] = int(value) if value.is_integer() else value
+    battery = BATTERY_RE.search(text)
+    if battery:
+        value = float(battery.group(1) or battery.group(2))
+        result["battery_kwh"] = int(value) if value.is_integer() else value
     return result
+
+
+def _article_sections(markup):
+    """Split an article at model headings, keeping that model's text and photos together."""
+    markup = markup or ""
+    start = markup.find('<section class="content"')
+    if start < 0:
+        start = markup.find('<div class="content-main"')
+    body = markup[start:] if start >= 0 else markup
+    headings = list(re.finditer(r'(?is)<h[23]\b[^>]*>(.*?)</h[23]>', body))
+    sections = []
+    for index, heading in enumerate(headings):
+        title = _text(heading.group(1)).strip(" —-·")
+        end = headings[index + 1].start() if index + 1 < len(headings) else len(body)
+        part = body[heading.end():end]
+        if title:
+            sections.append((title, part, _text(part)))
+    return sections
+
+
+def _brand_match(car, title, text):
+    miit = car.get("miit") or {}
+    haystack = re.sub(r"[\s·_—-]+", "", title + text)
+    brand = str(miit.get("brand") or car.get("brand") or "")
+    brand = re.sub(r"\([^)]*\)|（[^）]*）", "", brand).replace("汽车", "")
+    brand_key = re.sub(r"[\s·_—-]+", "", brand)
+    return not brand_key or brand_key in haystack
+
+
+def _name_match(car, title, text):
+    miit = car.get("miit") or {}
+    code = re.sub(r"\s+", "", str(miit.get("model_code") or ""))
+    haystack = re.sub(r"[\s·_—-]+", "", title + text)
+    if not _brand_match(car, title, text):
+        return False
+    common_names = re.split(r"[,，、]", str(miit.get("common_name") or ""))
+    for name in common_names + [car.get("model")]:
+        value = re.sub(r"[\s·_—-]+", "", str(name or ""))
+        if len(value) >= 2 and value != code and value in haystack:
+            return True
+    return False
 
 
 def parse_image_urls(markup, article_url):
@@ -118,7 +194,14 @@ def _candidate_articles(session, batch):
     if batch == 412:
         candidates.extend([(QQ_BATCH_412, "tencent", False), (YICHE_BATCH, "yiche", False)])
         candidates.extend((u, "xchuxing", False) for u, _, _ in XCHUXING_412_SEEDS)
-    candidates.extend((u, "xchuxing", False) for u in _search(session, "site:xchuxing.com 申报 第%s批" % batch))
+    seed = XCHUXING_BATCH_SEEDS.get(batch)
+    if seed:
+        candidates.append((seed, "xchuxing", False))
+    candidates.extend((u, "xchuxing", False) for u in XCHUXING_CAR_SEEDS.get(batch, []))
+    candidates.extend((u, "xchuxing", False) for u in _search(
+        session, 'site:xchuxing.com/article "申报目录" "第 %s 批"' % batch))
+    candidates.extend((u, "xchuxing", False) for u in _search(
+        session, 'site:xchuxing.com/article "第%s批" 申报' % batch))
     for u in _search(session, "第%s批 申报新车 参数" % batch):
         host = urllib.parse.urlparse(u).netloc.lower()
         source = ("tencent" if "qq.com" in host else "yiche" if "bitauto.com" in host
@@ -132,12 +215,60 @@ def _candidate_articles(session, batch):
     for row in candidates:
         if row[0] not in seen:
             seen.add(row[0]); result.append(row)
-    return result
+    xchuxing = [row for row in result if row[1] == "xchuxing"]
+    others = [row for row in result if row[1] != "xchuxing"]
+    return xchuxing[:7] + others[:5]
 
 
 def _valid_passenger(car):
     miit = car.get("miit") or {}
     return bool(car.get("miit") and PASSENGER.search(miit.get("product_name") or ""))
+
+
+def _split_report_title(title, known_brands):
+    clean = re.sub(r"^(?:新一代|新款|改款|全新|换代|—|-|·)+\s*", "", title).strip()
+    normalized = re.sub(r"[\s·_—-]+", "", clean)
+    matches = []
+    for brand in known_brands:
+        base = re.sub(r"\([^)]*\)|（[^）]*）", "", brand).strip()
+        for alias in {brand, base, base.removesuffix("汽车")}:
+            key = re.sub(r"[\s·_—-]+", "", alias)
+            if key and normalized.startswith(key):
+                matches.append((len(key), brand, clean[len(clean) - len(clean.lstrip()):]))
+    if not matches:
+        return None
+    _, brand, _ = max(matches, key=lambda item: item[0])
+    base = re.sub(r"\([^)]*\)|（[^）]*）", "", brand).strip()
+    prefix = next((a for a in sorted({brand, base, base.removesuffix("汽车")}, key=len, reverse=True)
+                   if normalized.startswith(re.sub(r"[\s·_—-]+", "", a))), None)
+    if not prefix:
+        return None
+    # Remove the brand from the original heading without guessing a model when none remains.
+    model = re.sub(r"[\s·_—-]+", "", clean)[len(re.sub(r"[\s·_—-]+", "", prefix)):].strip()
+    if re.search(r"[/／、，,]|和|与|及", model):
+        return None
+    return (brand, model) if len(model) >= 1 else None
+
+
+def _single_article_identity(title, known_brands):
+    """Extract one clearly named model from an xchuxing single-car headline."""
+    if re.search(r"汇总|盘点|多款|多车|等近|等车型", title or ""):
+        return None
+    normalized_title = re.sub(r"[\s·_—-]+", "", title or "")
+    for brand in known_brands:
+        base = re.sub(r"\([^)]*\)|（[^）]*）", "", brand).replace("汽车", "").strip()
+        aliases = sorted({brand, base, base.removesuffix("汽车")}, key=len, reverse=True)
+        for alias in aliases:
+            key = re.sub(r"[\s·_—-]+", "", alias)
+            pos = normalized_title.find(key)
+            if not key or pos < 0:
+                continue
+            model = normalized_title[pos + len(key):]
+            model = re.split(r"(?:登陆|登录|申报|亮相|现身|曝光|信息|工信部|续航|_新闻|\|)", model)[0]
+            model = model.strip(" ：:｜-·，,。()（）")
+            if model and len(model) <= 18 and not re.search(r"[/／、，,]|和|与|及", model):
+                return brand, model
+    return None
 
 
 def batch_412_media_records(session, data_dir, fetched_at=None):
@@ -215,14 +346,22 @@ def batch_412_media_records(session, data_dir, fetched_at=None):
 def enrich(session, cars, data_dir, fetched_at=None):
     """Enrich MIIT cars from public article pages, respecting source/photo order."""
     fetched_at = fetched_at or _stamp()
-    counts = {"articles": 0, "fields": 0, "photos": 0, "watermarked": 0, "skipped": 0}
+    counts = {"articles": 0, "fields": 0, "photos": 0, "watermarked": 0, "skipped": 0, "media_reports": 0}
     groups = {}
     for car in cars:
         if _valid_passenger(car):
             groups.setdefault((car.get("miit") or {}).get("batch"), []).append(car)
     image_dir = os.path.join(data_dir, "images", "miit")
     os.makedirs(image_dir, exist_ok=True)
-    recent_batches = sorted((b for b in groups if b), reverse=True)[:3]
+    known_brands = sorted({str(c.get("brand")) for c in cars if c.get("brand")}, key=len, reverse=True)
+    existing_keys = set()
+    for car in cars:
+        brand = re.sub(r"\s+", "", str(car.get("brand") or "")).lower()
+        names = [car.get("model"), (car.get("miit") or {}).get("common_name")]
+        existing_keys.update((brand, re.sub(r"\s+", "", str(name or "")).lower())
+                             for name in names if name)
+    reports = []
+    recent_batches = sorted((b for b in groups if b), reverse=True)[:10]
     for batch in recent_batches:
         group = groups[batch]
         articles = _candidate_articles(session, batch)
@@ -232,20 +371,41 @@ def enrich(session, cars, data_dir, fetched_at=None):
             if not page:
                 continue
             counts["articles"] += 1
-            parsed.append((url, source, watermark, page, _text(page)))
-        # Source ordering: Xchuxing, Autohome/Dongchedi/Yiche peers, then watermarked web images.
-        parsed.sort(key=lambda x: (0 if x[1] == "xchuxing" else 1, x[2]))
+            if source == "dongchedi" and re.search(r"验证码|滑块|安全验证|captcha|访问受限", page, re.I):
+                counts["skipped"] += 1
+                continue
+            parsed.append((url, source, watermark, page, _text(page), _article_sections(page)))
+        # Source ordering follows the documented preference, with watermarked assets last.
+        priority = {"xchuxing": 0, "autohome": 1, "dongchedi": 2,
+                    "yiche": 3, "watermarked": 4}
+        parsed.sort(key=lambda x: (priority.get(x[1], 3), x[2]))
         for car in group:
             miit = car["miit"]
             codes = [x.strip() for x in re.split(r"[、，,]", miit.get("model_code") or "") if x.strip()]
             car_articles = list(parsed)
             chosen_image = None
-            for url, source, watermark, page, txt in car_articles:
-                if not any(code in txt for code in codes):
+            for url, source, watermark, page, txt, sections in car_articles:
+                section_title = ""
+                matched_section = next(((title, part, part_text) for title, part, part_text in sections
+                                        if _name_match(car, title, part_text)), None)
+                if not matched_section:
+                    matched_section = next(((title, part, part_text)
+                        for title, part, part_text in sections
+                        if _brand_match(car, title, part_text)
+                        and any(code and code in part_text for code in codes)), None)
+                if not matched_section and not sections and _brand_match(car, "", txt) \
+                        and any(code and code in txt for code in codes):
+                    matched_section = ("", page, txt)
+                if not matched_section:
                     continue
+                section_title, section_markup, section_text = matched_section
+                report_identity = _split_report_title(section_title, known_brands)
+                if report_identity:
+                    existing_keys.add((re.sub(r"\s+", "", report_identity[0]).lower(),
+                                        report_identity[1].lower()))
                 identities = codes + [((miit.get("common_name") or "")),
                                       (car.get("model") or ""), (car.get("name") or "")]
-                values = parse_specs(page, identities)
+                values = parse_specs(section_title + section_markup, identities)
                 params = car.setdefault("params", {})
                 for key, value in values.items():
                     if key not in params:
@@ -253,7 +413,7 @@ def enrich(session, cars, data_dir, fetched_at=None):
                         counts["fields"] += 1
                 car.setdefault("field_sources", {})["media_specs"] = {"source": SOURCE, "fetched_at": fetched_at, "source_url": url}
                 if not chosen_image:
-                    for image_url in parse_image_urls(page, url):
+                    for image_url in parse_image_urls(section_markup, url):
                         image_resp = session.get(image_url, headers={"Referer": url})
                         if not image_resp or not image_resp.headers.get("Content-Type", "").lower().startswith("image/"):
                             continue
@@ -280,5 +440,62 @@ def enrich(session, cars, data_dir, fetched_at=None):
                                        "fetched_at": fetched_at, "watermark": bool(watermark)}
                 counts["photos"] += 1
                 counts["watermarked"] += int(bool(watermark))
+        # Only a clearly identified whole-batch roundup can create media_report rows.
+        for url, source, watermark, page, txt, sections in parsed:
+            page_title = _text((re.findall(r"(?is)<title[^>]*>(.*?)</title>", page) or [""])[0])
+            batch_mentioned = bool(re.search(r"第\s*%s\s*批" % batch, page_title + txt))
+            if source != "xchuxing" or not batch_mentioned:
+                continue
+            if "汇总" in page_title:
+                report_sections = sections
+            else:
+                identity = (_single_article_identity(page_title, known_brands)
+                            or XCHUXING_SINGLE_IDENTITIES.get(url))
+                report_sections = [(page_title, page, txt)] if identity else []
+            for title, section, section_text in report_sections:
+                pair = (_single_article_identity(title, known_brands)
+                        if title == page_title and "汇总" not in page_title
+                        else _split_report_title(title, known_brands))
+                if not pair and title == page_title:
+                    pair = XCHUXING_SINGLE_IDENTITIES.get(url)
+                if not pair:
+                    continue
+                brand, model = pair
+                key = (re.sub(r"\s+", "", brand).lower(), model.lower())
+                if key in existing_keys:
+                    continue
+                specs = parse_specs(title + section, [title, model])
+                image_url = next(iter(parse_image_urls(section, url)), None)
+                if not specs and not image_url:
+                    continue
+                image_file = None
+                if image_url:
+                    image_resp = session.get(image_url, headers={"Referer": url})
+                    if image_resp and image_resp.headers.get("Content-Type", "").lower().startswith("image/") and len(image_resp.content) > 5000:
+                        suffix = os.path.splitext(urllib.parse.urlparse(image_url).path)[1].lower()
+                        if suffix not in (".jpg", ".jpeg", ".png", ".webp"):
+                            suffix = ".jpg"
+                        image_file = os.path.join(image_dir, car_id(brand, model) + suffix)
+                        with open(image_file, "wb") as fp:
+                            fp.write(image_resp.content)
+                relative = os.path.relpath(image_file, data_dir) if image_file else None
+                params = {k: {"value": v, "source": SOURCE, "fetched_at": fetched_at, "source_url": url}
+                          for k, v in specs.items()}
+                cid = car_id(brand, model)
+                reports.append({"id": cid, "brand": brand, "model": model, "name": "%s %s" % (brand, model),
+                    "image_url": relative, "images": [relative] if relative else [], "stage": "miit", "highlights": [],
+                    "params": params, "field_sources": {"media_specs": {"source": SOURCE, "fetched_at": fetched_at, "source_url": url}},
+                    "miit": {"batch": batch, "model_code": None, "product_name": "媒体报道车型", "brand": brand,
+                        "company": None, "common_name": model, "source_type": "media_report", "photo_url": relative,
+                        "photo_label": "媒体申报报道配图" if relative else None,
+                        "image_source": {"source": SOURCE, "kind": "xchuxing", "url": url, "image_url": image_url,
+                                         "fetched_at": fetched_at, "watermark": bool(watermark)} if relative else None},
+                    "timeline": [{"type": "miit", "date": None,
+                        "date_text": "媒体报道提及工信部第%d批申报，官方公告型号未匹配" % batch,
+                        "confirmed": False, "source": SOURCE, "source_url": url, "fetched_at": fetched_at,
+                        "note": "媒体补充记录，非工信部附件准入行"}]})
+                existing_keys.add(key)
+                counts["media_reports"] += 1
+    cars.extend(reports)
     counts["skipped"] = len([c for c in cars if c.get("miit")]) - sum(len(v) for v in groups.values())
     return counts

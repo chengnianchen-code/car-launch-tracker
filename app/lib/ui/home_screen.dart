@@ -11,7 +11,6 @@ import '../repository/car_repository.dart';
 import 'app_scope.dart';
 import 'category_screen.dart';
 import 'detail_screen.dart';
-import 'day_list_screen.dart';
 import 'edit_screen.dart';
 import 'settings_screen.dart';
 import 'motion/container_route.dart';
@@ -153,7 +152,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (d != null) pendingDates.add(formatDate(d)!);
       }
     }
-    final dayCars = carsOnDate(cars, selected);
+    final selectedDay = DateTime(selected.year, selected.month, selected.day);
+    final todayDay = DateTime(today.year, today.month, today.day);
+    final dayCars = selectedDay.isBefore(todayDay)
+        ? const <Car>[]
+        : carsOnDate(cars, selected);
 
     return Scaffold(
       appBar: AppBar(
@@ -194,15 +197,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     today: today,
                     dayCars: dayCars,
                     onSelectDate: (d) => setState(() => _selectedDate = d),
-                    onTapEventDate: (date, origin) {
-                      final matching = carsOnDate(cars, date);
-                      if (matching.isEmpty) return;
-                      Navigator.of(context).push(ContainerRoute<void>(
-                        context: context,
-                        origin: origin,
-                        builder: (_) => DayListScreen(date: date, cars: matching),
-                      ));
-                    },
                     onTapCar: _openDetail,
                     onTapCarAt: _openCalendarCar,
                   )

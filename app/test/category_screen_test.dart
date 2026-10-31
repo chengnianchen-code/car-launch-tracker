@@ -243,11 +243,11 @@ void main() {
     // 批次列表：标题 + 大圆角行"第411批 · 2026-10-16 · 32 款"
     expect(find.text('工信部 · 10批'), findsOneWidget);
     expect(find.textContaining('第411批 · '), findsOneWidget);
-    expect(find.textContaining('第402批 · '), findsOneWidget);
-    // 批次降序：411 在 402 上面
+    expect(find.textContaining('第403批 · '), findsOneWidget);
+    // 批次降序：411 在 403 上面
     final y411 = tester.getTopLeft(find.textContaining('第411批 · ')).dy;
-    final y402 = tester.getTopLeft(find.textContaining('第402批 · ')).dy;
-    expect(y411, lessThan(y402));
+    final y403 = tester.getTopLeft(find.textContaining('第403批 · ')).dy;
+    expect(y411, lessThan(y403));
     // 2026-10-31 起抓取不再截断每批 40 款：快照里没有 truncated 批次，就不该出现截断小字
     expect(find.text('仅显示前 40 款乘用车'), findsNothing);
     // 批次列表页不直接展示车辆卡片

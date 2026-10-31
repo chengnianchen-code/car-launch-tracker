@@ -375,16 +375,19 @@ def coverage(cars, batches):
     out = []
     for batch in batches:
         group = [c for c in cars if (c.get("miit") or {}).get("batch") == batch.get("batch")]
-        counts = {"passenger_cars": batch.get("count", len(group)),
+        counts = {"cars": len(group),
+                  "passenger_cars": batch.get("count", len(group)),
                   "records_in_current_output": len(group)}
-        for field in ("common_name", "curb_weight_kg", "battery_kwh", "displacement_l", "photo"):
+        for field in ("common_name", "curb_weight_kg", "battery_kwh", "displacement_l", "length_mm", "photo"):
             counts[field] = sum(1 for c in group if (
                 ((c.get("miit") or {}).get("common_name") if field == "common_name" else
                  (c.get("miit") or {}).get("photo_url") if field == "photo" else
                  (c.get("params") or {}).get(field))
             ))
+        counts["with_photo"] = counts["photo"]
+        counts["with_length"] = counts["length_mm"]
         by_source = {}
-        for field in ("common_name", "curb_weight_kg", "battery_kwh", "displacement_l", "photo"):
+        for field in ("common_name", "curb_weight_kg", "battery_kwh", "displacement_l", "length_mm", "photo"):
             source_counts = {}
             for c in group:
                 if field == "common_name": rec = (c.get("field_sources") or {}).get(field)

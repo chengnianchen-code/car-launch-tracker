@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:car_launch_tracker/models/car.dart';
 import 'package:car_launch_tracker/models/categories.dart';
 import 'package:car_launch_tracker/ui/app_scope.dart';
-import 'package:car_launch_tracker/ui/day_list_screen.dart';
 import 'package:car_launch_tracker/ui/detail_screen.dart';
 import 'package:car_launch_tracker/ui/motion/container_route.dart';
 import 'package:car_launch_tracker/ui/motion/focal_rect.dart';
@@ -190,7 +189,6 @@ void main() {
             reason: '$scene 返回终点 $prev vs $origin');
         await tester.pumpAndSettle();
         expect(find.byType(DetailScreen), findsNothing);
-        expect(find.byType(DayListScreen), findsNothing);
       }
 
       // 起点 = 整张卡片（MotionOrigin 包住卡片 Material）
@@ -221,13 +219,14 @@ void main() {
           originOf(second));
       expect(second, findsOneWidget);
 
-      // 2) 日历日期格（当天 3 / 4 辆车）→ 当天列表：起点是日期格，整格快照放大
+      // 2) 日历日期格点按后在卡片内展开当天车辆项，不发生页面跳转。
       Future<void> calendarScene(String scene, int count) async {
         final dayCars = cars.take(count).toList();
         await tester.pumpWidget(app(Builder(
           builder: (context) => Scaffold(
             body: SingleChildScrollView(
               child: LaunchCalendarCard(
+                key: ValueKey(scene),
                 eventDates: const {'2026-11-12'},
                 initialMonth: DateTime(2026, 11),
                 selectedDate: DateTime(2026, 11, 12),
@@ -235,29 +234,22 @@ void main() {
                 dayCars: dayCars,
                 onSelectDate: (_) {},
                 onTapCar: (_) {},
-                onTapEventDate: (d, origin) =>
-                    Navigator.of(context).push(ContainerRoute<void>(
-                  context: context,
-                  origin: origin,
-                  builder: (_) => DayListScreen(date: d, cars: dayCars),
-                )),
               ),
             ),
           ),
         )));
         await tester.pumpAndSettle();
         final cell = find.byKey(const ValueKey('calendar-day-2026-11-12'));
-        final cellOrigin = tester.getRect(find.descendant(
-            of: cell, matching: find.byType(RepaintBoundary)).first);
-        final thumbs = find.byType(MotionOrigin);
-        final before = [for (final e in thumbs.evaluate()) tester.getRect(find.byWidget(e.widget))];
-        await drive(scene, cell, cellOrigin);
-        final after = [for (final e in find.byType(MotionOrigin).evaluate()) tester.getRect(find.byWidget(e.widget))];
-        expect(after.length, before.length, reason: '$scene 缩略图数量');
-        for (var i = 0; i < before.length; i++) {
-          expect(_rectError(after[i], before[i]), lessThanOrEqualTo(1),
-              reason: '$scene 缩略图 $i 回到原位');
+        await warm();
+        await tester.tap(cell);
+        await tester.pump();
+        await capture(scene, 'open', 0);
+        for (var ms = 40; ms <= 360; ms += 40) {
+          await tester.pump(const Duration(milliseconds: 40));
+          await capture(scene, 'open', ms);
         }
+        expect(find.byType(DayCarTile), findsNWidgets(count), reason: scene);
+        expect(find.byType(MotionOrigin), findsNWidgets(count), reason: '$scene 图片和车型名同一整行展开');
       }
 
       await calendarScene('calendar_3cars', 3);
