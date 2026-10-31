@@ -49,12 +49,13 @@ v2 → v3 变更：
 | --- | --- | --- |
 | batch | int | 批次号（如 411） |
 | title | string | 公告文章标题原文 |
-| published_at | string | 公告发布日期（YYYY-MM-DD） |
-| source_url | string | 工信部公告文章页 URL |
+| published_at | string\|null | 公告发布日期；媒体补充批次暂未知时为 null |
+| source_url | string | 工信部公告页或媒体补充页 URL |
 | fetched_at | string | 抓取时间（ISO8601） |
 | count | int | 本批保留的乘用车条目数（含截断） |
-| with_photo | int | 本批有白底图/照片的条目数（公告 doc 无照片，目前恒为 0） |
+| with_photo | int | 本批有照片的条目数；官方 doc 记录与媒体补充记录分开标注来源 |
 | truncated | bool | （可选，v4）本批乘用车超过 40 款、只保留 doc 前 40 款时为 true |
+| source_type | string | （可选）`media_report` 表示来源为媒体申报报道合集，不是工信部附件准入行 |
 
 ## SourceStatus
 
@@ -62,7 +63,7 @@ v2 → v3 变更：
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| id | string | 来源 id：`miit`、`autohome`、`autohome_upcoming`、`autohome_params`、`wikidata`（App 均显示为对应中文名） |
+| id | string | 来源 id：`miit`、`autohome`、`autohome_upcoming`、`autohome_params`、`media_sources`、`wikidata`（App 均显示为对应中文名） |
 | name | string | 中文显示名，如"工信部申报/公告" |
 | url | string | 抓取的网址 |
 | fetched_at | string | 本次抓取时间（ISO8601） |
@@ -92,7 +93,7 @@ v2 → v3 变更：
 | verification | object | 审核结果：`status` 为 `verified`/`unverified`/`rejected`，`tier` 为来源等级，`reasons` 为中文原因数组，`checked_at` 为 ISO8601 |
 | pending | bool | 是否存在明确且晚于今天的待发布节点 |
 | pending_date | string\|null | 最早符合条件的待发布日期（YYYY-MM-DD），否则为 null |
-| image_source | object | 图片来源，含 `kind`、来源页 `url`、`fetched_at`；类型为 `autohome_series_png`/`autohome_pic_library`/`autohome_calendar`/`miit_eidc`/`miit_news_article`/`none` |
+| image_source | object | 图片来源，含 `kind`、来源页 `url`、`fetched_at`；类型可含 `miit_media_article`，媒体图片另带 `watermark` 布尔值 |
 
 ## miit（工信部条目，v4 补文档）
 
@@ -116,6 +117,7 @@ v2 → v3 变更：
 - 目录匹配须同企业或同商标，且目录完整型号以公告型号开头；多条数值按升序数组
   表示范围/多个值；不能跨企业匹配；
 - 公告 doc 本身没有白底图、尺寸、轴距、燃料种类、发动机/电机功率（见 SOURCES.md）；
+- `miit.source_type="media_report"` 为媒体文章明确报道的申报车型补充记录；`model_code` 可为空，来源审核等级为 `news`，不得当作官方附件记录；
 - 同一型号跨批次重复申报时按批次号更大（更新）的一条保留；
 - 尺寸/轴距/功率等参数若将来从申报公示 doc 解析到，进 `params`
   （如 `length_mm`/`wheelbase_mm`/`engine_kw`/`motor_kw`）。

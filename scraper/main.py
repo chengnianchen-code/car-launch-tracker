@@ -224,6 +224,14 @@ def main():
                       "error": str(exc)[:300]}
             cars = []
         statuses.append(status)
+        if mod is miit and status.get("media_sources"):
+            media_stats = status["media_sources"]
+            statuses.append({
+                "id": "media_sources", "name": "媒体申报文章补充",
+                "url": "https://www.xchuxing.com/",
+                "fetched_at": status.get("fetched_at"), "ok": True,
+                "count": media_stats.get("batch_412_records", 0)
+                        + media_stats.get("fields", 0), "error": None})
         all_cars.extend(cars)
         if mod is miit:
             miit_batches = status.get("batches") or []
@@ -238,7 +246,7 @@ def main():
     merged = merge_cars(all_cars)
     for car in merged:
         photo = old_miit_photos.get(car.get("id"))
-        if photo and car.get("miit"):
+        if photo and car.get("miit") and not (car.get("miit") or {}).get("photo_url"):
             car["miit"]["photo_url"] = photo
     log.info("合并后共 %d 条车型记录", len(merged))
 

@@ -23,6 +23,7 @@ import urllib.parse
 from html.parser import HTMLParser
 import eidc
 import miit_catalog
+import media_sources
 
 from normalize import car_id
 
@@ -522,6 +523,25 @@ def fetch(session, data_dir):
                 log.error("解析%s文章失败 %s: %s", kind, it["href"], exc)
         miit_catalog.apply_catalog(cars, catalog_rows, now)
         log.info("MIIT 免验证码目录附件解析：%d 条乘用车记录", len(catalog_rows))
+        media_stats = media_sources.enrich(session, cars, data_dir, now)
+        supplemental = media_sources.batch_412_media_records(session, data_dir, now)
+        if supplemental:
+            cars.extend(supplemental)
+            status["batches"] = [b for b in status["batches"]
+                                 if b.get("batch") != 402]
+            status["batches"].insert(0, {
+                "batch": 412, "title": "媒体报道汇总的第412批申报车型（非官方附件记录）",
+                "published_at": None, "source_url": media_sources.QQ_BATCH_412,
+                "fetched_at": now, "count": len(supplemental),
+                "with_photo": sum(bool((c.get("miit") or {}).get("photo_url"))
+                                   for c in supplemental), "truncated": False,
+                "source_type": "media_report"})
+            cars = [c for c in cars if (c.get("miit") or {}).get("batch") != 402]
+        media_stats["batch_412_records"] = len(supplemental)
+        status["media_sources"] = media_stats
+        log.info("媒体来源补充：文章 %d，参数 %d，照片 %d（带水印 %d）",
+                 media_stats["articles"], media_stats["fields"],
+                 media_stats["photos"], media_stats["watermarked"])
         eidc_stats = eidc.enrich(session, cars, now)
         status["eidc"] = eidc_stats
         log.info("MIIT EIDC 参数补充：尝试 %d，失败 %d，字段 %d，照片 %d",

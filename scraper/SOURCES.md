@@ -295,6 +295,16 @@
 - api.php 连续快速请求会 429，抓取程序保持 ≥1.5 秒间隔、每次运行只查
   缓存里没有的品牌（首次约 2–4 次请求，之后 0 次）。
 
+## 媒体补全（source id: `media_sources`）
+
+- 新出行：<https://www.xchuxing.com/>。按批次检索公开申报文章；已有官方准入行按公告型号或目录通用名称核对后补字段。官方公告附件尚未列出该批时，只有标题/正文明确写明批次和单一车型的文章可建立 `media_report` 补充记录。
+- 腾讯新闻批次汇总示例：<https://news.qq.com/rain/a/20261017A0DM1Y00>（第 412 批）；易车批次盘点示例：<https://www.bitauto.com/article/1003113992888/>。型号与参数在正文同现时才采纳。
+- 第 412 批已接入的新出行单车型文章：<https://www.xchuxing.com/article/178530>（奕境 X9）、<https://www.xchuxing.com/article/178532>（赛豆 AIVA ME7）、<https://www.xchuxing.com/article/178533>（领克 900L）、<https://www.xchuxing.com/article/178535>（尚界 Z9）、<https://www.xchuxing.com/article/178537>（问界 M7）、<https://www.xchuxing.com/article/178539>（比亚迪汉）、<https://www.xchuxing.com/article/178540>（比亚迪秦 PLUS EV）。
+- 照片优先级：①新出行样张/文章图；②汽车之家、懂车帝、易车（同级）；③杰兰路、CNMO 等带水印网图最后补漏。默认跳过水印图；如启用，来源追溯必须记 `watermark=true`。懂车帝遇验证码、登录墙或挑战页即跳过，绝不尝试绕过。
+- 图片存到 `data/images/miit/`，`miit.photo_url` 指向本地文件。文章正文必须明确对应单一车型；媒体转载图明确标为媒体来源，不标成工信部官方图。
+- 第 412 批若工信部附件尚未发布，当前按新出行明确写明“第412批”的单车型文章建立带 `miit.source_type=media_report` 的补充记录；公告产品型号留空、`verification.tier=news`，不会冒充官方附件准入行。官方附件到达后仍以公告型号为准。
+- 搜索结果与文章结构可能变化；没有明确批次和单一车型锚点的参数不采纳。不会登录、解验证码或生成验证 token。EIDC 与工信部反爬限制仍按第 1 节执行。
+
 ## 请求礼仪
 
 - 所有请求统一 UA（桌面 Chrome），间隔 ≥1.5 秒，超时 20 秒，失败重试 2 次（退避 2/4 秒）。

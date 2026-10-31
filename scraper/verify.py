@@ -99,6 +99,11 @@ def _image_for_car(car, session, data_dir, no_net, reasons):
     if miit_photo:
         car["image_url"] = miit_photo
         car["images"] = [miit_photo]
+        source = (car.get("miit") or {}).get("image_source") or {}
+        if source.get("source") == "media_sources":
+            return {"kind": "miit_media_article", "url": source.get("url"),
+                    "fetched_at": source.get("fetched_at") or _now_iso(),
+                    "watermark": bool(source.get("watermark"))}
         return {"kind": "miit_eidc", "url": miit_photo,
                 "fetched_at": old.get("fetched_at") or _now_iso()}
     cal_image = car.get("image_url")
@@ -194,10 +199,15 @@ def verify_all(cars, today=None, session=None, data_dir=None, no_net=False):
                 rejected = True
                 reasons.append("发布日期已过且无法确认已上市")
         if car.get("miit"):
-            tier = "official"
-            if not car.get("brand") or not ((car.get("miit") or {}).get("model_code") or car.get("model")):
-                rejected = True
-                reasons.append("工信部条目缺少品牌或型号")
+            miit_record = car.get("miit") or {}
+            if miit_record.get("source_type") == "media_report":
+                # Media-reported batch supplements are not official attachment rows.
+                tier = "news"
+            else:
+                tier = "official"
+                if not car.get("brand") or not (miit_record.get("model_code") or car.get("model")):
+                    rejected = True
+                    reasons.append("工信部条目缺少品牌或型号")
         else:
             has_calendar = tier == "autohome_calendar"
             has_library = tier == "autohome_library"
