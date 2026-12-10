@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../repository/settings_store.dart';
+import '../repository/car_repository.dart';
+import '../models/update_status.dart';
 import 'app_scope.dart';
 import 'theme.dart';
 
@@ -63,6 +65,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final update = UpdateStatus.parse(
+      AppScope.of(context).repository.status?['last_update'],
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('设置')),
       body: _loaded
@@ -109,6 +114,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: const Text('恢复默认'),
                     ),
                   ],
+                ),
+                const SizedBox(height: 20),
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surface,
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        '自动更新状态',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      if (update == null)
+                        const Text('暂无更新记录')
+                      else ...[
+                        Text(update.label),
+                        Text(
+                          '完成时间  ${CarRepository.formatGeneratedAt(update.finishedAt) ?? "—"}',
+                        ),
+                        Text(
+                          '数据生成  ${CarRepository.formatGeneratedAt(update.generatedAt) ?? "—"}',
+                        ),
+                        Text(
+                          '车辆  ${update.previous ?? "—"} → ${update.total ?? "—"}，新增 ${update.added} 辆',
+                        ),
+                        Text(
+                          update.failedSources.isEmpty
+                              ? (update.failed ? '本次未取得异常来源清单' : '全部数据源正常')
+                              : '异常来源  ${update.failedSources.join("、")}',
+                        ),
+                        if (update.names.isNotEmpty)
+                          Text('新增车型  ${update.names.join("、")}'),
+                        if (update.error != null) Text(update.error!),
+                      ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 28),
                 const Text(

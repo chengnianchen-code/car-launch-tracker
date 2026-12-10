@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../app_clock.dart';
 import '../models/car.dart';
+import '../models/update_status.dart';
 import '../models/stage.dart';
 import 'settings_store.dart';
 
@@ -28,8 +29,10 @@ class CarLoadResult {
     required this.loadedAt,
     this.miitBatches = const [],
     this.miitPending,
+    this.update,
   });
 
+  final UpdateStatus? update;
   final List<Car> cars;
   final DataSource source;
 
@@ -154,6 +157,20 @@ class CarRepository {
     }
 
     final data = CarsData.parse(json);
+    if (source == DataSource.cache) {
+      _lastDataUrl = lastGood;
+      try {
+        _status = jsonDecode(await _readCache('status.json') ?? 'null');
+      } catch (_) {
+        _status = null;
+      }
+    } else if (source == DataSource.snapshot) {
+      _status = null;
+    }
+    final update = UpdateStatus.parse(_status?['last_update']);
+    if (update != null && update.generatedAt != data.generatedAt) {
+      _status = null;
+    }
     final cars = _mergeManual(data.cars, manual);
     return CarLoadResult(
       cars: cars
@@ -168,6 +185,7 @@ class CarRepository {
       error: error,
       loadedAt: AppClock.now(),
       miitBatches: data.miitBatches,
+      update: UpdateStatus.parse(_status?['last_update']),
       miitPending: _status?['miit_pending'] is Map<String, dynamic>
           ? _status!['miit_pending'] as Map<String, dynamic>
           : null,
@@ -181,9 +199,14 @@ class CarRepository {
           .get(Uri.parse('$server/status.json'))
           .timeout(const Duration(seconds: 3));
       if (r.statusCode == 200) {
-        _status = jsonDecode(r.body) as Map<String, dynamic>;
+        final body = utf8.decode(r.bodyBytes);
+        final status = jsonDecode(body);
+        if (status is Map<String, dynamic> && (status.containsKey('last_update') || status.containsKey('miit_pending'))) {
+          _status = status;
+        }
       }
     } catch (_) {}
+    await _saveCache(jsonEncode(_status), 'status.json');
   }
 
   Future<File> imageCacheFile(String url) async {
@@ -251,22 +274,22 @@ class CarRepository {
 
   Future<Directory> _cacheDir() async => _cacheDirProvider();
 
-  Future<void> _saveCache(String json) async {
+  Future<void> _saveCache(String json, [String filename = _cacheFileName]) async {
     try {
       final dir = await _cacheDir();
       // 缓存文件小（~250KB），同步写入：避免 widget 测试的 fake async
       // 环境下真实 IO future 不返回导致挂起；主线程开销可忽略。
       dir.createSync(recursive: true);
-      File('${dir.path}/$_cacheFileName').writeAsStringSync(json);
+      File('${dir.path}/$filename').writeAsStringSync(json);
     } catch (_) {
       // 缓存写失败不影响本次数据展示
     }
   }
 
-  Future<String?> _readCache() async {
+  Future<String?> _readCache([String filename = _cacheFileName]) async {
     try {
       final dir = await _cacheDir();
-      final f = File('${dir.path}/$_cacheFileName');
+      final f = File('${dir.path}/$filename');
       if (f.existsSync()) {
         final body = f.readAsStringSync();
         if (body.isNotEmpty) return body;

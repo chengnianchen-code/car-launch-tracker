@@ -1,4 +1,4 @@
-/// 数据模型：与 data/cars.json（scraper/SCHEMA.md schema_version 4）一一对应。
+/// 数据模型：与 data/cars.json（scraper/SCHEMA.md schema_version 5，兼容 v4）一一对应。
 /// 解析保持宽容：拿不到的字段留 null / []，不抛异常（除整体 JSON 损坏外）；
 /// 旧版 schema（v2/v3：无 miit_batches、energy_type 为 nev）也能读。
 library;
@@ -243,7 +243,7 @@ class CarParam {
   };
 }
 
-/// 能源三分类归一化（schema v4）：`bev`/`hybrid`/`ice` 原样返回；
+/// 能源三分类归一化（schema v5）：`bev`/`hybrid`/`ice` 原样返回；
 /// 旧 v2/v3 的 `nev` 按 sub_type 映射：bev/fcev → bev，phev/reev/erev → hybrid，
 /// 推导不出 → null（界面显示"待确认"）。
 String? normalizeEnergyType(
@@ -267,7 +267,7 @@ String? normalizeEnergyType(
   };
 }
 
-/// 工信部公告条目信息（schema v4 的 car.miit 字段）。
+/// 工信部公告条目信息（schema v5 的 car.miit 字段）。
 /// 公告 doc 目前只有 批次/产品型号/产品名称/商标/企业，其余留 null。
 class MiitInfo {
   MiitInfo({
@@ -402,7 +402,7 @@ class Car {
   final List<Highlight> highlights;
   final Specs? specs;
 
-  /// 工信部公告条目信息（schema v4）；非工信部车为 null。
+  /// 工信部公告条目信息（schema v5）；非工信部车为 null。
   final MiitInfo? miit;
 
   /// 车辆基本参数（schema v2/v4）。字段名见 SCHEMA.md：energy_type、

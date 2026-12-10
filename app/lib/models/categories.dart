@@ -173,3 +173,20 @@ List<Car> sortForCategory(List<Car> cars, CarCategory category) {
   }
   return list;
 }
+
+/// 当天的已核实排期仍可在晨读中查看，分类页沿用严格晚于今天的规则。
+List<({Car car, DateTime date})> upcomingWithin(List<Car> cars, DateTime now, int days) {
+  final start = DateTime(now.year, now.month, now.day);
+  final end = DateTime(now.year, now.month, now.day + days);
+  final yesterday = DateTime(now.year, now.month, now.day - 1);
+  final items = <({Car car, DateTime date})>[];
+  for (final car in cars) {
+    if (car.verificationStatus != 'verified' || categoryOf(car, yesterday)?.id != 'pending') continue;
+    final date = pendingDateFor(car, yesterday);
+    if (date != null && !date.isBefore(start) && !date.isAfter(end)) items.add((car: car, date: date));
+  }
+  return items..sort((a,b) {
+    final order = a.date.compareTo(b.date);
+    return order == 0 ? a.car.name.compareTo(b.car.name) : order;
+  });
+}

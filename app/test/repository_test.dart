@@ -55,8 +55,9 @@ void main() {
     snapshot = await snapshotJson();
     final data = CarsData.parse(snapshot);
     firstCarId = data.cars.first.id;
-    AppClock.now = () => DateTime(2026, 10, 30);
   });
+
+  setUp(() => AppClock.now = () => DateTime(2026, 10, 30));
 
   tearDown(() {
     AppClock.now = DateTime.now;
@@ -99,6 +100,19 @@ void main() {
     // v4：顶层 miit_batches 透传给界面（工信部批次列表页用）
     expect(result.miitBatches, hasLength(5));
     expect(result.miitBatches.first.batch, 411);
+  });
+
+  test('缓存状态只对应相同数据版本', () async {
+    final (dir, settings) = await setup();
+    final stamp = CarsData.parse(snapshot).generatedAt;
+    final status = {'last_update': {'status':'partial','data_generated_at':stamp,'failed_sources':['新出行']}};
+    final store = repo(cacheDir:dir,settings:settings,client:MockClient((req) async =>
+      http.Response.bytes(utf8.encode(req.url.path.endsWith('status.json')?jsonEncode(status):snapshot),200,
+        headers:{'content-type':'application/json; charset=utf-8'})));
+    expect((await store.load()).update?.failedSources,['新出行']);
+    expect((await store.load(refreshFromRemote:false)).update?.state,'partial');
+    File('${dir.path}/status.json').writeAsStringSync('{"last_update":{"status":"failed","data_generated_at":"old"}}');
+    expect((await store.load(refreshFromRemote:false)).update,isNull);
   });
 
   test('远程失败 → 上次缓存', () async {

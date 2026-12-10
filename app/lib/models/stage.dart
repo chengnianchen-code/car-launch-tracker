@@ -61,6 +61,9 @@ class LaunchStages {
     'autohome_params' => '汽车之家参数配置',
     'dongchedi' => '懂车帝',
     'wikidata' => 'Wikidata',
+    'xchuxing' => '新出行',
+    'miit_catalog' => '工信部目录',
+    'media_sources' => '媒体补充',
     'manual' => '手动',
     _ => id,
   };

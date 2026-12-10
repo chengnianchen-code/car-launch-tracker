@@ -16,6 +16,7 @@ import 'settings_screen.dart';
 import 'motion/container_route.dart';
 import 'theme.dart';
 import 'widgets/calendar.dart';
+import 'widgets/morning_cards.dart';
 import 'widgets/car_list_card.dart';
 import 'widgets/category_card.dart';
 import 'widgets/skeleton.dart';
@@ -71,7 +72,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _autoRefresh() async {
     final wifi = await AppScope.of(context).wifiStatusCheck();
-    if (wifi == false) return;
+    if (wifi == false) {
+      if (_result == null && mounted) await _refresh(remote: false);
+      return;
+    }
+    if (!mounted) return;
     await _refresh();
   }
 
@@ -88,9 +93,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _refresh() async {
+  Future<void> _refresh({bool remote = true}) async {
     final repository = AppScope.of(context).repository;
-    final result = await repository.load();
+    final result = await repository.load(refreshFromRemote: remote);
     if (!mounted) return;
     if (result.source == DataSource.remote) _lastAutoFetch = DateTime.now();
     setState(() => _result = result);
@@ -283,9 +288,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 _searchOpen
                     ? _buildSearchResults(cars)
                     : [
-                        _buildStatusLine(result),
-                        _buildMiitBanner(result),
-                        const SizedBox(height: 10),
+                        if (result != null)
+                          MorningCards(
+                            result: result,
+                            today: today,
+                            onSettings: _openSettings,
+                            onPending: () =>
+                                _openCategory(categoryById('pending')!),
+                            onDetail: _openDetail,
+                          ),
                         if (loaded)
                           LaunchCalendarCard(
                             eventDates: eventDates,
@@ -308,6 +319,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         else
                           // 加载中：骨架分类入口行
                           const SkeletonCategoryRows(),
+                        _buildMiitBanner(result),
                       ],
               ),
             ),
@@ -424,34 +436,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return result;
   }
 
-  Widget _buildStatusLine(CarLoadResult? result) {
-    if (result == null) return const SizedBox.shrink();
-    final n = result.cars.length;
-    final sourceText = switch (result.source) {
-      DataSource.remote => 'Mac 实时',
-      DataSource.cache => '本地缓存',
-      DataSource.snapshot => '内置快照',
-    };
-    final generated = result.generatedAt;
-    final timeText = CarRepository.formatGeneratedAt(generated);
-    final error = result.error;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
-      child: Text(
-        [
-          if (timeText != null) '数据更新于 $timeText',
-          sourceText,
-          '共 $n 辆',
-          if (result.source != DataSource.remote && error != null)
-            _truncate(error, 44),
-        ].join(' · '),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: AppTheme.textTertiary, fontSize: 11.5),
-      ),
-    );
-  }
-
   Widget _buildMiitBanner(CarLoadResult? result) {
     final pending = result?.miitPending;
     final batch = pending?['batch'];
@@ -522,13 +506,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final missing = (pending['missing'] as num).toInt();
     final have = pending['photos_have'];
     final total = pending['photos_total'];
-    final photos = have is num && total is num
-        ? '工信部照片目前 ${have.toInt()}/${total.toInt()} 款有图（公告文件不带照片）。'
-        : '';
-    return '$photos第$batch批还有 $missing 款缺照片/参数：工信部查询网站要人工拖滑块，'
-        'App 不会自动跳过。想补就点这里按步骤操作（可选，网站可能拦截，缺的先显示占位图）';
+    final photos = have is num && total is num ? '工信部照片 $have/$total · ' : '';
+    return '$photos第$batch批 $missing 款待补，点此补图';
   }
-
-  static String _truncate(String s, int max) =>
-      s.length <= max ? s : '${s.substring(0, max)}…';
 }

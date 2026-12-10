@@ -851,6 +851,7 @@ class _TimelineRow extends StatelessWidget {
 }
 
 String _imageSourceLabel(String? kind) => switch (kind) {
+  'xchuxing_article' => '新出行车型文章',
   'autohome_series_png' ||
   'autohome_pic_library' ||
   'autohome_calendar' => '汽车之家车系图库',

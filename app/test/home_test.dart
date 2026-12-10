@@ -1,6 +1,7 @@
 // 首页交互测试：日历卡片（今天红点/事件点/当天节点列表）、分类入口、
 // 下拉刷新、三级回退、加载中状态。
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -18,6 +19,8 @@ import 'package:car_launch_tracker/models/stage.dart';
 import 'package:car_launch_tracker/repository/car_repository.dart';
 import 'package:car_launch_tracker/repository/settings_store.dart';
 import 'package:car_launch_tracker/ui/category_screen.dart';
+import 'package:car_launch_tracker/ui/detail_screen.dart';
+import 'package:car_launch_tracker/ui/motion/container_route.dart';
 import 'package:car_launch_tracker/ui/theme.dart';
 import 'package:car_launch_tracker/ui/widgets/calendar.dart';
 import 'package:car_launch_tracker/ui/widgets/car_list_card.dart';
@@ -76,6 +79,38 @@ void main() {
     await tester.pump(const Duration(milliseconds: 260));
     await tester.pumpAndSettle();
     addTearDown(() => AppClock.now = DateTime.now);
+  }
+
+  for (final state in ['ok', 'partial', 'rolled_back']) {
+    testWidgets('晨读状态与排期 $state', (tester) async {
+      const stamp = '2026-10-16T00:00:00';
+      final cars = [for (final day in [25,17,18,31])
+        {'id':'id$day','name':'车型$day','model':'车型$day','stage':'teaser',
+         'verification':{'status':'verified'},'pending_date':'2026-10-$day',
+         'timeline':[{'date':'2026-10-$day','type':'listed','confirmed':true,'source':'xchuxing'}]}];
+      final data = {'generated_at':stamp, 'cars':state == 'rolled_back' ? [] : cars};
+      final status = {'last_update':{'status':state,'data_generated_at':stamp,'finished_at':stamp,
+        'added_count':1,'added_ids':['id17'],'failed_sources': state=='partial'?['新出行']:[]}};
+      await pumpApp(tester, client: MockClient((req) async => http.Response.bytes(
+        utf8.encode(jsonEncode(req.url.path.endsWith('status.json')?status:data)),200,
+        headers:{'content-type':'application/json; charset=utf-8'})));
+      expect(find.text('即将发布'),findsOneWidget);
+      if (state == 'rolled_back') {
+        expect(find.textContaining('自动更新失败'),findsOneWidget);
+        expect(find.textContaining('近期暂无明确排期'),findsOneWidget);
+      } else {
+        expect(find.text('今日新增 1 辆'), findsOneWidget);
+        expect(find.text('本周即将发布 2 辆'), findsOneWidget);
+        expect(find.text('明天'), findsOneWidget);
+        expect(find.text('2天后'), findsOneWidget);
+        expect(find.text('车型31'), findsNothing);
+        expect(tester.getTopLeft(find.text('车型17')).dy,lessThan(tester.getTopLeft(find.text('车型18')).dy));
+        if (state=='partial') expect(find.text('1 个来源异常'),findsOneWidget);
+        await tester.tap(find.text('车型17'));
+        await tester.pumpAndSettle();
+        expect(ModalRoute.of(tester.element(find.byType(DetailScreen))),isA<ContainerRoute>());
+      }
+    });
   }
 
   testWidgets('首页渲染：日历卡片 + 今天高亮 + 当天节点 + 三分类入口', (tester) async {
