@@ -70,15 +70,19 @@ def _library_confirmed_listed(car):
     if state is not None and str(state).isdigit():
         return str(state) in _ON_SALE_STATES
     params = car.get("params") or {}
-    if any((params.get(k) or {}).get("value") for k in ("price_text", "price")):
+    if any((params.get(k) or {}).get("source") != "xchuxing" and (params.get(k) or {}).get("value") for k in ("price_text", "price")):
         return True
     return str(car.get("series_state") or "").lower() in ("在售", "上市", "on_sale", "listed")
 
 
 def _source_tier(car):
     timeline = car.get("timeline") or []
-    if any(e.get("source") == "autohome_upcoming" for e in timeline):
+    reported = {entry.get("source") for event in timeline
+                for entry in [event, *event.get("also_reported", [])]}
+    if "autohome_upcoming" in reported:
         return "autohome_calendar"
+    if "xchuxing" in reported:
+        return "xchuxing_calendar"
     if car.get("series_url"):
         return "autohome_library"
     sources = set()
@@ -112,6 +116,8 @@ def _image_for_car(car, session, data_dir, no_net, reasons):
                 "fetched_at": old.get("fetched_at") or _now_iso()}
     series_url = car.get("series_url") or ""
     sid_match = SERIES_RE.search(series_url)
+    if not sid_match and cal_image and old.get("kind") == "xchuxing_article":
+        return old
     if not sid_match:
         car["image_url"] = None
         car["images"] = []

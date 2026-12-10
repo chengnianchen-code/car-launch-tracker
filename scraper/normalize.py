@@ -231,8 +231,21 @@ def _merge_into(dst, src, today):
         (dst.get("timeline") or []) + (src.get("timeline") or []),
         keyfn=lambda e: (e.get("type"), e.get("date"),
                          e.get("date_text") or "", e.get("note") or "",
-                         e.get("event_kind") or ""),
+                         e.get("event_kind") or "", e.get("source")),
     )
+    dated = {}
+    unique = []
+    for event in dst["timeline"]:
+        key = (event.get("type"), event.get("date"), event.get("event_kind"))
+        prior = dated.get(key)
+        if prior and event.get("date") and prior.get("source") != event.get("source"):
+            provenance = {k: event.get(k) for k in ("source", "source_url", "fetched_at")}
+            if provenance not in prior.setdefault("also_reported", []):
+                prior["also_reported"].append(provenance)
+        else:
+            unique.append(event)
+            dated[key] = event
+    dst["timeline"] = unique
     dst["timeline"].sort(key=lambda e: e.get("date") or "1970-01-01")
     dst["highlights"] = _dedupe(
         (dst.get("highlights") or []) + (src.get("highlights") or []),
@@ -244,6 +257,8 @@ def _merge_into(dst, src, today):
     )
     if not dst.get("image_url") and src.get("image_url"):
         dst["image_url"] = src["image_url"]
+        if src.get("image_source"):
+            dst["image_source"] = src["image_source"]
     if not dst.get("brand") and src.get("brand"):
         dst["brand"] = src["brand"]
     if not dst.get("model") and src.get("model"):

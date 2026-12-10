@@ -39,6 +39,8 @@ class PoliteSession:
                 if resp.status_code == 200:
                     return resp
                 log.warning("HTTP %s for %s", resp.status_code, url)
+                if resp.status_code in (401, 403):
+                    return None
             except requests.RequestException as exc:
                 self._last_request = time.monotonic()
                 log.warning(

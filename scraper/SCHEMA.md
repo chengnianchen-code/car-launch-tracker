@@ -63,7 +63,7 @@ v2 → v3 变更：
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| id | string | 来源 id：`miit`、`autohome`、`autohome_upcoming`、`autohome_params`、`media_sources`、`wikidata`（App 均显示为对应中文名） |
+| id | string | 来源 id：`miit`、`autohome`、`autohome_upcoming`、`autohome_params`、`media_sources`、`xchuxing`、`wikidata`（App 均显示为对应中文名） |
 | name | string | 中文显示名，如"工信部申报/公告" |
 | url | string | 抓取的网址 |
 | fetched_at | string | 本次抓取时间（ISO8601） |
@@ -155,7 +155,7 @@ v2 → v3 变更：
 }
 ```
 
-- `source`：来源 id（`autohome_params`、`miit`、`miit_catalog` 或 `wikidata`）；
+- `source`：来源 id（`autohome_params`、`miit`、`miit_catalog`、`xchuxing` 或 `wikidata`）；
 - `fetched_at`：该值抓取时间（ISO8601）；
 - `source_url`：出处链接（车系参数页或工信部文章页）。
 - **约定：查不到的字段整个省略**（params 里没有该 key），不用 `value=null`。
@@ -272,3 +272,5 @@ v2 → v3 变更：
 - **图片**：直接使用原始 URL（已实测 *.autoimg.cn 无 Referer 防盗链）。如未来某来源有防盗链，
   可下载到 `data/images/` 并在条目里加 `local_image` 字段（相对 data/ 的路径，如 `images/xxx.jpg`）。
 - **合并**：不同来源的同款车按"归一化 品牌+车型"合并（去空格/大小写/全半角/年款修饰/品牌前缀重复）。
+
+新出行小节配图的 `image_source.kind` 为 `xchuxing_article`，url 指向文章。明确到日的同类跨来源节点可带 `also_reported` 数组，保留其他来源的 source、source_url 和 fetched_at。

@@ -17,6 +17,7 @@ import miit
 import miit_catalog
 import normalize
 import verify
+import xchuxing
 from http_util import PoliteSession
 from normalize import merge_cars
 
@@ -207,7 +208,7 @@ def main():
     log.info("抓取开始，日志文件: %s", logfile)
     session = PoliteSession()
     old_miit_photos = load_old_miit_photos()
-    sources = [miit, autohome, autohome_upcoming]
+    sources = [miit, xchuxing, autohome, autohome_upcoming]
     statuses = []
     all_cars = []
     miit_batches = []
