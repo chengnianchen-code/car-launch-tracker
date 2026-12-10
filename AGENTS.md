@@ -37,7 +37,7 @@
 
 ## 自动更新（2026-10-31，用户同意装 LaunchAgent）
 - `~/Library/LaunchAgents/com.xinche.serve.plist`：常驻跑 `./serve.sh`（RunAtLoad + KeepAlive），日志 `logs/serve.log`。
-- `~/Library/LaunchAgents/com.xinche.update.plist`：每天 0:00 跑 `scripts/auto_update.sh`（抓取工信部最近 5 批 + 汽车之家 + 审核），日志 `logs/auto_update.log`。抓取失败或车数掉一半以上就恢复上一版 cars.json；cars.json 原子写入。
+- `~/Library/LaunchAgents/com.xinche.update.plist`：每天 0:00 更新，07:30 和登录时自检补跑，运行 `scripts/auto_update.sh`（抓取工信部最近 5 批 + 新出行月历 + 汽车之家 + 审核），日志 `logs/auto_update.log`。抓取失败或车数掉一半以上就恢复上一版 cars.json；cars.json 原子写入。
 - 配置副本在 `scripts/launchd/`。停用：`launchctl bootout gui/$(id -u)/com.xinche.update`（serve 同理）。
 - 抓完生成 `data/status.json`（App 横幅用）和 `data/miit/helper.html`（补图页）；最新一批有缺照片/尺寸的车且是新批次时，Mac 发系统通知。
 - 工信部参数来源顺序：公告附件 1（准入表：品牌/型号/企业/能源）→ 附件 2《车船税节能新能源目录》、附件 3《购置税减免新能源目录》（`scraper/miit_catalog.py`：通用名称、整备质量、电池能量、纯电续航、排量；按同企业且完整型号以公告型号开头匹配）→ 用户自愿的 EIDC 补图（见下）。附件里没有长宽高、轴距、电机功率，这些只能从 EIDC 参数页来。
@@ -84,3 +84,5 @@
 - 定时任务：只有用户 2026-10-31 同意的两个用户级 LaunchAgent（com.xinche.serve / com.xinche.update，见「自动更新」）。不要再加别的定时任务或 crontab。
 - 不读不打印 ~/.zshrc 密钥。
 - 不编造数据：查不到就「—」或待确认。
+
+自动更新先检查当天成功记录，可用 `scripts/auto_update.sh --force` 强制运行。候选文件校验失败重试一次，保留上一版，状态和异常来源写入 status.json 的 last_update；人工补图保留更新记录。

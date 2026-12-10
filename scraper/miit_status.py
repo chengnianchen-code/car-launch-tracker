@@ -75,7 +75,7 @@ document.getElementById('copy').onclick=function(){{cp(js);this.textContent='已
 </script></body></html>"""
 
 
-def build(data):
+def build(data, last_update=None):
     latest, miss = missing_cars(data)
     gen = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
     miit_cars = [c for c in data.get("cars", []) if (c.get("miit") or {}).get("batch")]
@@ -83,6 +83,14 @@ def build(data):
     status = {"generated_at": gen,
               "miit_pending": {"batch": latest, "missing": len(miss), "helper_path": "miit/helper.html",
                                "photos_have": with_photo, "photos_total": len(miit_cars)}}
+    if last_update is None:
+        try:
+            with open(os.path.join(DATA_DIR, "status.json"), encoding="utf-8") as f:
+                last_update = json.load(f).get("last_update")
+        except (OSError, ValueError):
+            pass
+    if last_update is not None:
+        status["last_update"] = last_update
     items = "".join(
         "<li><b>%s</b> %s<br>%s<small>%s</small></li>" % (
             html.escape(m["brand"] or ""), html.escape(m["name"] or ""),

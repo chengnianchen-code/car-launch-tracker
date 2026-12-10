@@ -8,6 +8,8 @@
    照片存 data/images/miit/<gid>.jpg；之后 merge_into_cars() 合并进 cars.json。
 程序本身不向 EIDC 发任何请求。
 """
+from contextlib import contextmanager
+import fcntl
 import base64
 import datetime
 import html as htmllib
@@ -23,6 +25,13 @@ DATA_DIR = os.path.join(ROOT, "data")
 MANUAL_DIR = os.path.join(DATA_DIR, "miit_manual")
 IMG_DIR = os.path.join(DATA_DIR, "images", "miit")
 SOURCE = "miit_eidc_manual"
+
+
+@contextmanager
+def publish_lock():
+    with open(os.path.join(DATA_DIR, ".publish.lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
 
 
 def _cells(page):

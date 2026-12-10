@@ -30,7 +30,7 @@ serve.sh        局域网数据服务
   明文 JSON 接口，见 SOURCES.md；带 7 天缓存，每次运行与上次的 params 按
   "空值不覆盖"合并，后查到的值自动补上）
 
-输出 `data/cars.json`（字段说明见 `scraper/SCHEMA.md`，schema_version 4），
+输出 `data/cars.json`（字段说明见 `scraper/SCHEMA.md`，schema_version 5，兼容 v4），
 每次运行的日志在 `data/logs/scrape-YYYYMMDD-HHMMSS.log`，
 参数覆盖率统计在 `data/logs/params_stats-YYYYMMDD-HHMMSS.json` 并打印到终端。
 来源细节与取舍见 `scraper/SOURCES.md`。
@@ -148,7 +148,7 @@ APK 输出在 `app/build/app/outputs/flutter-apk/`：
 
 ### 界面与动画（任务4C/4D）
 
-- **能源三分类**：纯电（绿）/ 混动（蓝）/ 燃油（灰）三色徽标（schema v4 的 `bev/hybrid/ice`，
+- **能源三分类**：纯电（绿）/ 混动（蓝）/ 燃油（灰）三色徽标（schema v5 的 `bev/hybrid/ice`，
   旧版 `nev` 按细分自动映射）；已上市详情页底部"查看官网"按钮（无链接置灰）。
 - **工信部**：分类页先展示最近 5 批公告（大圆角行），点批次进入该批车辆列表
   （白底图位 + 名称 + 型号 + 企业 + 能源标识），详情页为"公告信息 + 查看公告原文"。
@@ -176,8 +176,10 @@ APK 输出在 `app/build/app/outputs/flutter-apk/`：
 
 
 ## 自动更新（家里 Wi-Fi，不上云）
-- Mac 上两个用户级 LaunchAgent：`com.xinche.serve` 常驻数据服务；`com.xinche.update` 每天 0:00 抓取并审核（`scripts/auto_update.sh`，日志在 `logs/`）。
+- Mac 上两个用户级 LaunchAgent：`com.xinche.serve` 常驻数据服务；`com.xinche.update` 00:00 抓取并审核，07:30 及登录时检查当天是否需要补跑（`scripts/auto_update.sh`，日志在 `logs/`）。
 - 手机 App 启动/回到前台时在 Wi-Fi 下自动拉新数据和图片，先试 `http://MacBook-Air-3.local:8787`，再试上次成功的 IP。不用重装。
 - 工信部车的通用名称、整备质量、电池、排量来自公告附件 2/3（官方、无验证码）；长宽高、轴距、白底照片只有 EIDC 查询系统有，需要人自己过滑块。
 - 补照片（可选）：Mac 通知或 App 横幅提示后，手机浏览器打开 `http://MacBook-Air-3.local:8787/miit/helper.html` 按步骤操作；电脑上可运行 `./miit_verify.sh`。
 - 停用自动更新：`launchctl bootout gui/$(id -u)/com.xinche.update`。
+
+新出行月度上市规划与汽车之家、工信部一起审核。没有找到目标月份的文章时会列为来源异常。手动强制更新用 `scripts/auto_update.sh --force`。更新先写候选文件，检查车型数和关键来源后才替换当前数据；失败等 30 秒再试一次，两次失败保留上一版并通知 Mac。运行结果、数据时间及已核实车辆增减见 `data/status.json` 的 `last_update`。

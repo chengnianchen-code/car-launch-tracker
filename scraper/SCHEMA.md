@@ -274,3 +274,6 @@ v2 → v3 变更：
 - **合并**：不同来源的同款车按"归一化 品牌+车型"合并（去空格/大小写/全半角/年款修饰/品牌前缀重复）。
 
 新出行小节配图的 `image_source.kind` 为 `xchuxing_article`，url 指向文章。明确到日的同类跨来源节点可带 `also_reported` 数组，保留其他来源的 source、source_url 和 fetched_at。
+
+## status.json
+顶层 generated_at 是状态文件生成时间。miit_pending 保留最新批次、缺项和补图入口。可选 last_update 内的 started_at / finished_at 表示本次尝试的起止时间，data_generated_at 取自实际提供给手机的 cars.json。trigger 为 scheduled / catchup / manual。status 为 ok / partial / failed / rolled_back。total_cars、prev_total_cars、delta_cars 统计全部记录，added_count、removed_count 为已核实 ID 的增减数；added_ids 和 added_names 同序，最多 20 项。sources_ok、sources_total、failed_sources 是本次尝试的来源统计。error 记录失败原因，backup_path 指向上一版备份。

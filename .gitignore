@@ -18,3 +18,7 @@ data/.notify_state.json
 data/status.json
 data/miit/
 app/test/screenshots/v7_frames/
+data/.update.lock
+data/.publish.lock
+data/.cars.candidate.json*
+data/.last_update_state.json

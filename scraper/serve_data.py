@@ -34,13 +34,14 @@ class CORSRequestHandler(http.server.SimpleHTTPRequestHandler):
         get = lambda k: (form.get(k) or [""])[0]
         try:
             import miit_capture
-            ok, msg = miit_capture.save_capture(get("html"), get("img"), get("url"))
-            try:
-                import miit_status, json
-                with open(os.path.join(miit_capture.DATA_DIR, "cars.json"), encoding="utf-8") as f:
-                    miit_status.build(json.load(f))
-            except Exception:
-                pass
+            with miit_capture.publish_lock():
+                ok, msg = miit_capture.save_capture(get("html"), get("img"), get("url"))
+                try:
+                    import miit_status, json
+                    with open(os.path.join(miit_capture.DATA_DIR, "cars.json"), encoding="utf-8") as f:
+                        miit_status.build(json.load(f))
+                except Exception:
+                    pass
         except Exception as exc:  # 不让一次坏提交把服务弄挂
             ok, msg = False, "保存失败：%s" % exc
         body = ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"

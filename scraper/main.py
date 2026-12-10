@@ -326,7 +326,7 @@ def main():
     if miit_batches:
         output["miit_batches"] = miit_batches
     os.makedirs(DATA_DIR, exist_ok=True)
-    out_path = os.path.join(DATA_DIR, "cars.json")
+    out_path = os.environ.get("XINCHE_CANDIDATE") or os.path.join(DATA_DIR, "cars.json")
     # 合并用户在浏览器里亲手过滑块后提交的 EIDC 参数页（只补空字段）
     try:
         import miit_capture
