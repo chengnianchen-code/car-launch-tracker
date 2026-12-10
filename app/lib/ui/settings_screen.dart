@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../repository/settings_store.dart';
+import '../app_version.dart';
 import '../repository/car_repository.dart';
 import '../models/update_status.dart';
 import 'app_scope.dart';
@@ -16,6 +17,8 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   final _urlCtrl = TextEditingController();
+  bool _busy = false;
+  String? _diagnosis;
   bool _loaded = false;
   bool _initialized = false;
 
@@ -63,6 +66,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
         .showSnackBar(const SnackBar(content: Text('已保存，返回首页下拉刷新生效')));
   }
 
+  Future<void> _perform(
+    Future<String> Function(CarRepository) operation, {
+    bool diagnosis = false,
+  }) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final message = await operation(AppScope.of(context).repository);
+      if (!mounted) return;
+      if (diagnosis) {
+        setState(() => _diagnosis = message);
+      } else {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final update = UpdateStatus.parse(
@@ -87,7 +110,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   controller: _urlCtrl,
                   keyboardType: TextInputType.url,
                   decoration: const InputDecoration(
-                    hintText: 'http://192.168.29.119:8787',
+                    hintText: SettingsStore.defaultDataUrl,
                     helperText: '填写服务器地址，不需要填写 cars.json',
                     helperStyle: TextStyle(
                       color: AppTheme.textTertiary,
@@ -96,7 +119,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Row(
+                Wrap(
                   children: [
                     FilledButton(
                       onPressed: _save,
@@ -106,7 +129,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       child: const Text('保存'),
                     ),
-                    const SizedBox(width: 10),
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => _perform(
+                              (r) => r.checkServerHealth(_urlCtrl.text.trim()),
+                              diagnosis: true,
+                            ),
+                      child: const Text('测试连接'),
+                    ),
                     TextButton(
                       onPressed: () => setState(
                         () => _urlCtrl.text = SettingsStore.defaultDataUrl,
@@ -115,6 +146,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ],
                 ),
+                if (_diagnosis != null) Text(_diagnosis!),
                 const SizedBox(height: 20),
                 Container(
                   padding: const EdgeInsets.all(18),
@@ -155,6 +187,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           Text('新增车型  ${update.names.join("、")}'),
                         if (update.error != null) Text(update.error!),
                       ],
+                      Wrap(
+                        children: [
+                          TextButton(
+                            onPressed: _busy
+                                ? null
+                                : () => _perform((r) async {
+                                    final result = await r.load();
+                                    return result.error ?? '已刷新 Mac 数据';
+                                  }),
+                            child: const Text('立即刷新数据'),
+                          ),
+                          TextButton(
+                            onPressed: _busy
+                                ? null
+                                : () =>
+                                      _perform((r) => r.triggerRemoteUpdate()),
+                            child: const Text('通知 Mac 立即抓取'),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -170,10 +222,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 10),
                 const Text(
                   '1. 在 Mac 上运行 ./serve.sh，会打印手机应填的地址\n'
-                  '（形如 http://192.168.x.x:8787/cars.json）；\n'
+                  '（形如 http://192.168.x.x:8787）；\n'
                   '2. 手机与 Mac 连同一个 Wi-Fi；\n'
-                  '3. 拉不到远程数据时，自动用上次缓存；\n'
-                  '    都没有时用 App 内置快照；\n'
+                  '3. 拉不到远程数据时，使用缓存和内置快照中较新的一份；\n'
                   '4. 手动改过的字段和手动新增的车不会被刷新覆盖。',
                   style: TextStyle(
                     color: AppTheme.textSecondary,
@@ -181,6 +232,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     height: 1.7,
                   ),
                 ),
+                const SizedBox(height: 18),
+                const Text('当前版本  $appVersionName (build $appBuildNumber)'),
               ],
             )
           : const Center(child: CircularProgressIndicator()),

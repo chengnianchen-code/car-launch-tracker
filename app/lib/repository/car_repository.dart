@@ -114,16 +114,18 @@ class CarRepository {
 
     // 1. 远程
     if (refreshFromRemote) {
-      for (final server in SettingsStore.candidateServers(
+      final servers = SettingsStore.candidateServers(
         lastGood: lastGood,
         configured: configured,
-      )) {
+      );
+      for (final server in servers) {
         try {
           final resp = await _client
               .get(Uri.parse('$server/cars.json'))
               .timeout(const Duration(seconds: 3));
           if (resp.statusCode == 200 && resp.body.isNotEmpty) {
             CarsData.parse(resp.body); // 校验可用，损坏则走缓存
+            error = null;
             json = resp.body;
             source = DataSource.remote;
             _lastDataUrl = server;
@@ -139,24 +141,33 @@ class CarRepository {
           error = e.toString();
         }
       }
-    }
-
-    // 2. 上次缓存
-    if (json == null) {
-      final cached = await _readCache();
-      if (cached != null) {
-        json = cached;
-        source = DataSource.cache;
+      if (json == null) {
+        final hosts = servers.map((s) => Uri.tryParse(s)?.host ?? s).join('、');
+        error = '未连上 Mac（已尝试 $hosts）：$error';
       }
     }
 
-    // 3. APK 内置快照
-    if (json == null) {
-      json = await _loadSnapshot();
-      source = DataSource.snapshot;
+    late CarsData data;
+    if (json != null) {
+      data = CarsData.parse(json);
+    } else {
+      data = CarsData.parse(await _loadSnapshot());
+      final snapshotTime = DateTime.tryParse(data.generatedAt ?? '')?.toUtc();
+      final cached = await _readCache();
+      if (cached != null) {
+        try {
+          final candidate = CarsData.parse(cached);
+          final time = DateTime.tryParse(candidate.generatedAt ?? '')?.toUtc();
+          if (time != null &&
+              (snapshotTime == null || !time.isBefore(snapshotTime))) {
+            data = candidate;
+            source = DataSource.cache;
+          }
+        } catch (_) {
+          // 覆盖安装时，损坏的旧缓存也可由内置快照恢复。
+        }
+      }
     }
-
-    final data = CarsData.parse(json);
     if (source == DataSource.cache) {
       _lastDataUrl = lastGood;
       try {
@@ -201,12 +212,47 @@ class CarRepository {
       if (r.statusCode == 200) {
         final body = utf8.decode(r.bodyBytes);
         final status = jsonDecode(body);
-        if (status is Map<String, dynamic> && (status.containsKey('last_update') || status.containsKey('miit_pending'))) {
+        if (status is Map<String, dynamic> &&
+            (status.containsKey('last_update') ||
+                status.containsKey('miit_pending'))) {
           _status = status;
         }
       }
     } catch (_) {}
-    await _saveCache(jsonEncode(_status), 'status.json');
+    if (_status != null) await _saveCache(jsonEncode(_status), 'status.json');
+  }
+
+  Future<String> checkServerHealth(String server) async {
+    try {
+      final uri = Uri.parse(resolveRelativeUrl(server, 'health'));
+      final response = await _client
+          .get(uri)
+          .timeout(const Duration(seconds: 3));
+      if (response.statusCode != 200) {
+        return '连接失败（HTTP ${response.statusCode}）';
+      }
+      final health = jsonDecode(utf8.decode(response.bodyBytes));
+      if (health['ok'] != true) return '连接失败：服务器健康检查未通过';
+      return '连接成功 · ${health['ip']} · 数据更新于 ${formatGeneratedAt(health['generated_at']) ?? "—"}';
+    } catch (e) {
+      return '连接失败：$e';
+    }
+  }
+
+  Future<String> triggerRemoteUpdate() async {
+    try {
+      final server = _lastDataUrl ?? await settings.dataUrl();
+      final uri = Uri.parse(resolveRelativeUrl(server, 'update/trigger'));
+      final response = await _client
+          .post(uri)
+          .timeout(const Duration(seconds: 3));
+      if (response.statusCode == 202 || response.statusCode == 409) {
+        return jsonDecode(utf8.decode(response.bodyBytes))['message'] as String;
+      }
+      return '触发失败（HTTP ${response.statusCode}）';
+    } catch (e) {
+      return '通知 Mac 失败：$e';
+    }
   }
 
   Future<File> imageCacheFile(String url) async {
@@ -274,7 +320,10 @@ class CarRepository {
 
   Future<Directory> _cacheDir() async => _cacheDirProvider();
 
-  Future<void> _saveCache(String json, [String filename = _cacheFileName]) async {
+  Future<void> _saveCache(
+    String json, [
+    String filename = _cacheFileName,
+  ]) async {
     try {
       final dir = await _cacheDir();
       // 缓存文件小（~250KB），同步写入：避免 widget 测试的 fake async

@@ -148,7 +148,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
-    with (DATA / ".update.lock").open("a") as lock:
+    inherited = os.environ.pop("XINCHE_UPDATE_LOCK_FD", None)
+    with (os.fdopen(int(inherited), "a") if inherited else (DATA / ".update.lock").open("a")) as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:

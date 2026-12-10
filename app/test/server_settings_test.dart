@@ -12,7 +12,7 @@ void main() {
       lastGood: 'http://10.0.0.2:8787/cars.json', configured: 'http://10.0.0.3:8787/cars.json',
     ), [
       'http://MacBook-Air-3.local:8787', 'http://10.0.0.2:8787',
-      'http://10.0.0.3:8787', 'http://192.168.29.119:8787',
+      'http://10.0.0.3:8787', 'http://192.168.29.120:8787',
     ]);
   });
 

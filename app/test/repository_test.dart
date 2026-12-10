@@ -1,8 +1,9 @@
 // 仓库回退链（远程 → 缓存 → 快照）与手动修改合并测试。
 import 'dart:convert';
 import 'dart:io';
+import 'package:car_launch_tracker/app_version.dart';
 
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -82,6 +83,30 @@ void main() {
       cacheDirProvider: () async => cacheDir,
     );
   }
+
+  test('设置版本与打包配置一致', () {
+    expect(File('pubspec.yaml').readAsLinesSync(), contains('version: $appVersionName+$appBuildNumber'));
+  });
+
+  for (final year in [2000, 2099]) {
+    test('离线对比 $year 年缓存与 APK 快照', () async {
+      final (dir, settings) = await setup();
+      final payload = jsonDecode(snapshot)..['generated_at'] = '$year-01-01T00:00:00Z';
+      File('${dir.path}/cars.json').writeAsStringSync(jsonEncode(payload));
+      final result = await repo(cacheDir: dir, settings: settings,
+        client: MockClient((_) async => http.Response('',503))).load();
+      expect(result.source, year == 2000 ? DataSource.snapshot : DataSource.cache);
+      expect(result.generatedAt, year == 2000 ? CarsData.parse(snapshot).generatedAt : payload['generated_at']);
+    });
+  }
+
+  test('状态请求失败保留有效缓存', () async {
+    final (dir, settings) = await setup();
+    final file = File('${dir.path}/status.json')..writeAsStringSync('{"miit_pending":{"batch":413}}');
+    await repo(cacheDir:dir, settings:settings, client:MockClient((req) async =>
+        req.url.path == '/status.json' ? http.Response('',503) : http.Response(snapshot,200))).load();
+    expect(jsonDecode(file.readAsStringSync())['miit_pending']['batch'],413);
+  });
 
   test('远程成功：解析数据并写入缓存，来源=远程', () async {
     final (dir, settings) = await setup();

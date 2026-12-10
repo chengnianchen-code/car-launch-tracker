@@ -41,7 +41,7 @@ class SettingsStore {
   SettingsStore({SharedPreferences? prefs}) : _prefsOverride = prefs;
 
   /// 默认数据地址：serve.sh 在 Mac 上启动的局域网服务。
-  static const defaultDataUrl = 'http://192.168.29.119:8787';
+  static const defaultDataUrl = 'http://192.168.29.120:8787';
   static const discoveryDataUrl = 'http://MacBook-Air-3.local:8787';
 
   static const _kDataUrl = 'data_url';
