@@ -38,6 +38,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   DateTime? _lastAutoFetch;
   int? _closedMiitBatch;
   final TextEditingController _searchController = TextEditingController();
+  bool _refreshing = false;
   bool _searchOpen = false;
 
   @override
@@ -104,9 +105,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// 下拉刷新（iOS 风格 CupertinoSliverRefreshControl）回调：
   /// 刷新完成后轻震动反馈。
   Future<void> _refreshWithHaptic() async {
-    await _refresh();
-    if (!mounted) return;
-    HapticFeedback.lightImpact();
+    if (_refreshing) return;
+    setState(() => _refreshing = true);
+    try {
+      await _refresh();
+      if (mounted) HapticFeedback.lightImpact();
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
   }
 
   Future<void> _openDetail(Car car, [Rect? focalRect]) async {
@@ -292,6 +298,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           MorningCards(
                             result: result,
                             today: today,
+                            onRefresh: _refreshing ? null : _refreshWithHaptic,
                             onSettings: _openSettings,
                             onPending: () =>
                                 _openCategory(categoryById('pending')!),

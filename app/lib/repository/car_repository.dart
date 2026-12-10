@@ -78,8 +78,10 @@ class CarRepository {
   CarRepository({
     required this.settings,
     http.Client? client,
+    Future<String> Function()? snapshotLoader,
     Future<Directory> Function()? cacheDirProvider,
-  }) : _client = client ?? http.Client(),
+  }) : _loadSnapshot = snapshotLoader ?? (() => rootBundle.loadString(_snapshotAsset)),
+       _client = client ?? http.Client(),
        _cacheDirProvider = cacheDirProvider ?? getApplicationSupportDirectory;
 
   final SettingsStore settings;
@@ -347,7 +349,7 @@ class CarRepository {
     return null;
   }
 
-  Future<String> _loadSnapshot() => rootBundle.loadString(_snapshotAsset);
+  final Future<String> Function() _loadSnapshot;
 
   /// 合并手动数据，并对所有车按"今天"重算 stage / next_event。
   ///

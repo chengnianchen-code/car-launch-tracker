@@ -100,6 +100,7 @@ void main() {
       final settings = SettingsStore();
       final statusFile = File('../data/status.json');
       final repository = CarRepository(
+        snapshotLoader: () async => snapshot,
         settings: settings,
         cacheDirProvider: () async => dir,
         client: MockClient(
@@ -177,6 +178,7 @@ void main() {
       File('${dir.path}/cars.json').writeAsStringSync(snapshot);
       final settings = SettingsStore();
       final repository = CarRepository(
+        snapshotLoader: () async => snapshot,
         settings: settings,
         // 所有请求失败，明确覆盖数据服务离线时的内置快照路径。
         client: MockClient((_) async => throw const SocketException('offline')),

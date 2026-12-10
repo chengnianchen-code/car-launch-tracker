@@ -65,6 +65,7 @@ void main() {
     addTearDown(() => dir.deleteSync(recursive: true));
     final settings = SettingsStore();
     final repository = CarRepository(
+      snapshotLoader: () async => snapshot,
       settings: settings,
       client: client,
       cacheDirProvider: () async => dir,
@@ -84,7 +85,7 @@ void main() {
   for (final state in ['ok', 'partial', 'rolled_back']) {
     testWidgets('晨读状态与排期 $state', (tester) async {
       const stamp = '2026-10-16T00:00:00';
-      final cars = [for (final day in [25,16,17,18,31])
+      final cars = [for (final day in [25,16,17,18,26,27,31])
         {'id':'id$day','name':'车型$day','model':'车型$day','stage':'teaser',
          'verification':{'status':'verified'},'pending_date':'2026-10-$day',
          'timeline':[{'date':'2026-10-$day','type':'listed','confirmed':true,'source':'xchuxing'}]}];
@@ -104,6 +105,10 @@ void main() {
         expect(find.text('今天'), findsWidgets);
         expect(find.text('明天'), findsOneWidget);
         expect(find.text('2天后'), findsOneWidget);
+        expect(find.text('车型26'), findsOneWidget);
+        expect(find.text('车型27'), findsNothing);
+        expect(find.textContaining('›'), findsNothing);
+        expect(find.byIcon(Icons.chevron_right), findsWidgets);
         expect(find.text('车型31'), findsNothing);
         expect(tester.getTopLeft(find.text('车型17')).dy,lessThan(tester.getTopLeft(find.text('车型18')).dy));
         if (state=='partial') expect(find.text('1 个来源异常'),findsOneWidget);
@@ -289,12 +294,16 @@ void main() {
     }));
     expect(calls, 1);
 
+    await tester.tap(find.byIcon(Icons.refresh_rounded));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+
     // 下拉超过触发阈值 → 触发 CupertinoSliverRefreshControl
     await tester.drag(find.byType(CustomScrollView).first, const Offset(0, 350));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1)); // 指示器动画
     await tester.pumpAndSettle();
-    expect(calls, 2);
+    expect(calls, 3);
   });
 
   testWidgets('拉不到远程数据时用快照并提示', (tester) async {
@@ -310,6 +319,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(find.textContaining('内置快照'), findsOneWidget);
+      expect(find.textContaining('未连上 Mac'), findsOneWidget);
       expect(find.byType(CategoryCard), findsNWidgets(3));
     });
   });

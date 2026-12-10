@@ -16,10 +16,12 @@ class MorningCards extends StatelessWidget {
     required this.today,
     required this.onSettings,
     required this.onPending,
+    required this.onRefresh,
     required this.onDetail,
   });
   final CarLoadResult result;
   final DateTime today;
+  final VoidCallback? onRefresh;
   final VoidCallback onSettings, onPending;
   final ValueChanged<Car> onDetail;
 
@@ -106,35 +108,59 @@ class MorningCards extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                action(
-                  Row(
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: color,
+                Row(
+                  children: [
+                    Expanded(
+                      child: action(
+                        Row(
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: color,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '数据更新于 ${CarRepository.formatGeneratedAt(result.generatedAt) ?? "—"} · $source',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
+                        onSettings,
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '数据更新于 ${CarRepository.formatGeneratedAt(result.generatedAt) ?? "—"} · $source',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  onSettings,
+                    ),
+                    IconButton(
+                      tooltip: '刷新数据',
+                      onPressed: onRefresh,
+                      icon: const Icon(Icons.refresh_rounded),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
                 ),
+                if (result.source != DataSource.remote)
+                  Tooltip(
+                    message: result.error ?? '自动刷新需要 Wi-Fi',
+                    child: action(
+                      const Text(
+                        '未连上 Mac，点此检查服务器 IP 或点右上角刷新',
+                        style: TextStyle(fontSize: 12, color: AppTheme.orange),
+                      ),
+                      onSettings,
+                    ),
+                  ),
+                if (failed) const SizedBox(height: 6),
                 if (failed)
                   action(
                     const Text(
-                      '自动更新失败，当前显示上一版数据',
+                      '昨夜自动更新失败，当前显示上一版数据',
                       style: TextStyle(color: AppTheme.accent),
                     ),
                     onSettings,
@@ -205,12 +231,23 @@ class MorningCards extends StatelessWidget {
                       ),
                     ),
                     action(
-                      Text(
-                        '全部 $all 辆 ›',
-                        style: const TextStyle(
-                          color: AppTheme.textSecondary,
-                          fontSize: 13,
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '全部 $all 辆',
+                            style: const TextStyle(
+                              color: AppTheme.textSecondary,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          const Icon(
+                            Icons.chevron_right,
+                            size: 16,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ],
                       ),
                       onPending,
                     ),
@@ -225,7 +262,7 @@ class MorningCards extends StatelessWidget {
                       fontSize: 13,
                     ),
                   ),
-                for (final item in items.take(3))
+                for (final item in items.take(5))
                   _row(
                     item.car,
                     item.date,

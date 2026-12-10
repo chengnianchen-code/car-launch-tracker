@@ -139,6 +139,7 @@ void main() {
     addTearDown(() => dir.deleteSync(recursive: true));
     final settings = SettingsStore();
     final repository = CarRepository(
+      snapshotLoader: () async => snapshot,
       settings: settings,
       client: client,
       cacheDirProvider: () async => dir,
