@@ -133,7 +133,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     car: car,
                     url: cat == 'miit' ? car.miit?.photoUrl : null,
                     fit: BoxFit.contain,
-                    forceMiitCover: false,
+                    forceMiitCover: car.miit?.photoUrl?.startsWith('images/miit/') == true,
                   ),
                 ],
               ),

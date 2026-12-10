@@ -1,174 +1,173 @@
 {
-  "generated_at": "2026-11-01T00:07:10+08:00",
+  "generated_at": "2026-12-10T15:49:08+08:00",
   "batches": [
     {
-      "batch": 411,
-      "cars": 30,
-      "passenger_cars": 32,
-      "records_in_current_output": 30,
-      "common_name": 20,
-      "curb_weight_kg": 23,
-      "battery_kwh": 19,
-      "displacement_l": 18,
-      "length_mm": 26,
-      "photo": 26,
-      "with_photo": 26,
-      "with_length": 26,
+      "batch": 413,
+      "cars": 18,
+      "passenger_cars": 19,
+      "records_in_current_output": 18,
+      "common_name": 13,
+      "curb_weight_kg": 13,
+      "battery_kwh": 13,
+      "displacement_l": 5,
+      "length_mm": 0,
+      "photo": 1,
+      "with_photo": 1,
+      "with_length": 0,
       "by_source": {
         "common_name": {
-          "miit_catalog": 20
+          "miit_catalog": 13
         },
         "curb_weight_kg": {
-          "miit_catalog": 19,
-          "miit": 4
+          "miit_catalog": 13
         },
         "battery_kwh": {
-          "miit_catalog": 19
+          "miit_catalog": 13
         },
         "displacement_l": {
+          "miit_catalog": 5
+        },
+        "length_mm": {},
+        "photo": {
+          "miit_news": 18
+        }
+      }
+    },
+    {
+      "batch": 412,
+      "cars": 32,
+      "passenger_cars": 38,
+      "records_in_current_output": 32,
+      "common_name": 16,
+      "curb_weight_kg": 16,
+      "battery_kwh": 7,
+      "displacement_l": 14,
+      "length_mm": 3,
+      "photo": 4,
+      "with_photo": 4,
+      "with_length": 3,
+      "by_source": {
+        "common_name": {
+          "miit_catalog": 16
+        },
+        "curb_weight_kg": {
+          "miit_catalog": 16
+        },
+        "battery_kwh": {
           "miit_catalog": 6,
-          "miit": 12
+          "media_sources": 1
+        },
+        "displacement_l": {
+          "miit_catalog": 14
         },
         "length_mm": {
-          "miit": 24,
-          "media_sources": 2
+          "media_sources": 3
         },
         "photo": {
           "miit_news": 29,
+          "media_sources": 3
+        }
+      }
+    },
+    {
+      "batch": 411,
+      "cars": 26,
+      "passenger_cars": 32,
+      "records_in_current_output": 26,
+      "common_name": 16,
+      "curb_weight_kg": 16,
+      "battery_kwh": 15,
+      "displacement_l": 9,
+      "length_mm": 1,
+      "photo": 1,
+      "with_photo": 1,
+      "with_length": 1,
+      "by_source": {
+        "common_name": {
+          "miit_catalog": 16
+        },
+        "curb_weight_kg": {
+          "miit_catalog": 16
+        },
+        "battery_kwh": {
+          "miit_catalog": 15
+        },
+        "displacement_l": {
+          "miit_catalog": 9
+        },
+        "length_mm": {
+          "media_sources": 1
+        },
+        "photo": {
+          "miit_news": 25,
           "media_sources": 1
         }
       }
     },
     {
       "batch": 410,
-      "cars": 38,
+      "cars": 35,
       "passenger_cars": 51,
-      "records_in_current_output": 38,
-      "common_name": 16,
-      "curb_weight_kg": 16,
-      "battery_kwh": 15,
-      "displacement_l": 15,
-      "length_mm": 4,
-      "photo": 4,
-      "with_photo": 4,
-      "with_length": 4,
+      "records_in_current_output": 35,
+      "common_name": 15,
+      "curb_weight_kg": 15,
+      "battery_kwh": 14,
+      "displacement_l": 14,
+      "length_mm": 3,
+      "photo": 2,
+      "with_photo": 2,
+      "with_length": 3,
       "by_source": {
         "common_name": {
-          "miit_catalog": 16
+          "miit_catalog": 15
         },
         "curb_weight_kg": {
-          "miit_catalog": 16
+          "miit_catalog": 15
         },
         "battery_kwh": {
-          "miit_catalog": 15
+          "miit_catalog": 14
         },
         "displacement_l": {
-          "miit_catalog": 15
+          "miit_catalog": 14
         },
         "length_mm": {
-          "media_sources": 4
+          "media_sources": 3
         },
         "photo": {
-          "miit_news": 35,
-          "media_sources": 3
+          "miit_news": 33,
+          "media_sources": 2
         }
       }
     },
     {
       "batch": 409,
-      "cars": 41,
+      "cars": 38,
       "passenger_cars": 54,
-      "records_in_current_output": 41,
-      "common_name": 14,
-      "curb_weight_kg": 14,
-      "battery_kwh": 14,
-      "displacement_l": 14,
-      "length_mm": 1,
-      "photo": 0,
-      "with_photo": 0,
-      "with_length": 1,
-      "by_source": {
-        "common_name": {
-          "miit_catalog": 14
-        },
-        "curb_weight_kg": {
-          "miit_catalog": 14
-        },
-        "battery_kwh": {
-          "miit_catalog": 14
-        },
-        "displacement_l": {
-          "miit_catalog": 14
-        },
-        "length_mm": {
-          "media_sources": 1
-        },
-        "photo": {
-          "miit_news": 41
-        }
-      }
-    },
-    {
-      "batch": 408,
-      "cars": 61,
-      "passenger_cars": 77,
-      "records_in_current_output": 61,
-      "common_name": 6,
-      "curb_weight_kg": 6,
-      "battery_kwh": 6,
-      "displacement_l": 4,
+      "records_in_current_output": 38,
+      "common_name": 12,
+      "curb_weight_kg": 12,
+      "battery_kwh": 12,
+      "displacement_l": 12,
       "length_mm": 0,
       "photo": 0,
       "with_photo": 0,
       "with_length": 0,
       "by_source": {
         "common_name": {
-          "miit_catalog": 6
+          "miit_catalog": 12
         },
         "curb_weight_kg": {
-          "miit_catalog": 6
+          "miit_catalog": 12
         },
         "battery_kwh": {
-          "miit_catalog": 6
+          "miit_catalog": 12
         },
         "displacement_l": {
-          "miit_catalog": 4
+          "miit_catalog": 12
         },
         "length_mm": {},
         "photo": {
-          "miit_news": 61
-        }
-      }
-    },
-    {
-      "batch": 407,
-      "cars": 43,
-      "passenger_cars": 65,
-      "records_in_current_output": 43,
-      "common_name": 1,
-      "curb_weight_kg": 1,
-      "battery_kwh": 0,
-      "displacement_l": 1,
-      "length_mm": 1,
-      "photo": 0,
-      "with_photo": 0,
-      "with_length": 1,
-      "by_source": {
-        "common_name": {
-          "miit_catalog": 1
-        },
-        "curb_weight_kg": {
-          "miit_catalog": 1
-        },
-        "battery_kwh": {},
-        "displacement_l": {
-          "miit_catalog": 1
-        },
-        "length_mm": {
-          "media_sources": 1
-        },
-        "photo": {
-          "miit_news": 43
+          "miit_news": 38
         }
       }
     }

@@ -99,7 +99,7 @@ void main() {
     expect(File('${dir.path}/cars.json').existsSync(), isTrue);
     // v4：顶层 miit_batches 透传给界面（工信部批次列表页用）
     expect(result.miitBatches, hasLength(5));
-    expect(result.miitBatches.first.batch, 411);
+    expect(result.miitBatches.first.batch, CarsData.parse(snapshot).miitBatches.first.batch);
   });
 
   test('缓存状态只对应相同数据版本', () async {

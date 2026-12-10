@@ -1,6 +1,7 @@
 // 分类列表页测试：展开卡片（图+名+能源徽标+参数精简行）、参数待公布、
 // 待发布发布会三类事件行、"发布会时间待公布"、工信部批次列表页
 // （10 批降序 + 截断小字）与批次车辆列表、搜索、导航。
+import 'fixtures/october_snapshot.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -94,8 +95,7 @@ final Uint8List kTinyPng = Uint8List.fromList([
   0x82,
 ]);
 
-Future<String> snapshotJson() =>
-    rootBundle.loadString('assets/snapshot/cars.json');
+Future<String> snapshotJson() async => octoberSnapshot();
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

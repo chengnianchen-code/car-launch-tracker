@@ -1,4 +1,6 @@
 // schema v5 App 截图回归：RUN_SCREENSHOTS=1 flutter test test/screenshot_test.dart
+import 'fixtures/october_snapshot.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -8,6 +10,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:car_launch_tracker/app_clock.dart';
@@ -72,8 +75,80 @@ Future<void> _loadFonts() async {
   }
 }
 
+bool miitAsset(Image widget) {
+  final provider = widget.image;
+  final image = provider is ResizeImage ? provider.imageProvider : provider;
+  return image is AssetImage && image.assetName.startsWith(_miitAsset);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('晨读首页使用本轮数据生成截图', (tester) async {
+    if (Platform.environment['RUN_SCREENSHOTS'] != '1') return;
+    await tester.runAsync(() async {
+      await _loadFonts();
+      tester.view.physicalSize = const Size(1081, 2402);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
+      final snapshot = await rootBundle.loadString('assets/snapshot/cars.json');
+      final data = CarsData.parse(snapshot);
+      AppClock.now = () => DateTime.parse(data.generatedAt!).toLocal();
+      addTearDown(() => AppClock.now = DateTime.now);
+      SharedPreferences.setMockInitialValues({});
+      final dir = Directory.systemTemp.createTempSync('morning-shot');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final settings = SettingsStore();
+      final statusFile = File('../data/status.json');
+      final repository = CarRepository(
+        settings: settings,
+        cacheDirProvider: () async => dir,
+        client: MockClient(
+          (req) async => http.Response.bytes(
+            utf8.encode(
+              req.url.path.endsWith('status.json')
+                  ? (statusFile.existsSync()
+                        ? statusFile.readAsStringSync()
+                        : '{}')
+                  : snapshot,
+            ),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          ),
+        ),
+      );
+      const root = Key('morning-shot');
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: root,
+          child: CarLaunchApp(
+            repository: repository,
+            settings: settings,
+            fontFamily: _fontFamily,
+            wifiStatusCheck: () async => true,
+            imageProviderFactory: (url) => FileImage(
+              File('../logs/shot-images/${Uri.parse(url).pathSegments.last}'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 100 && find.text('未来 14 天').evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump();
+      }
+      expect(find.text('未来 14 天'), findsOneWidget);
+      expect(find.textContaining('Mac 实时'), findsOneWidget);
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      final image = await tester
+          .renderObject<RenderRepaintBoundary>(find.byKey(root))
+          .toImage(pixelRatio: 2.625);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      File('../logs/morning-home.png')
+          .writeAsBytesSync(bytes!.buffer.asUint8List());
+    });
+  });
+
   testWidgets('生成 schema v5 五张截图并验证关键内容', (tester) async {
     if (Platform.environment['RUN_SCREENSHOTS'] != '1' &&
         !File('test/.run_screenshots').existsSync()) {
@@ -90,7 +165,7 @@ void main() {
       });
       AppClock.now = () => DateTime(2026, 10, 31);
       SharedPreferences.setMockInitialValues({});
-      final snapshot = await rootBundle.loadString('assets/snapshot/cars.json');
+      final snapshot = octoberSnapshot();
       final snapshotJson = jsonDecode(snapshot) as Map<String, dynamic>;
       final fixtureMap = (jsonDecode(
         File('test/fixtures/images/map.json').readAsStringSync(),
@@ -99,6 +174,7 @@ void main() {
       expect(parsed.schemaVersion, 5);
       final dir = Directory.systemTemp.createTempSync('car_shot_v5_');
       addTearDown(() => dir.deleteSync(recursive: true));
+      File('${dir.path}/cars.json').writeAsStringSync(snapshot);
       final settings = SettingsStore();
       final repository = CarRepository(
         settings: settings,
@@ -119,7 +195,8 @@ void main() {
         ),
       );
 
-      final output = Directory('screenshots/v5')..createSync(recursive: true);
+      final output = Directory('../logs/screenshots/v5')
+        ..createSync(recursive: true);
       Future<void> capture(String name) async {
         await tester.pumpAndSettle();
         final boundary = tester.renderObject<RenderRepaintBoundary>(
@@ -263,11 +340,7 @@ void main() {
       await tester.pumpAndSettle();
       final assetImages = tester
           .widgetList<Image>(find.byType(Image))
-          .where(
-            (image) =>
-                image.image is AssetImage &&
-                (image.image as AssetImage).assetName.startsWith(_miitAsset),
-          );
+          .where((image) => miitAsset(image));
       expect(assetImages, isNotEmpty, reason: '至少一张本地工信部 asset 图应渲染');
       // 资产图在测试里要在真实异步里预解码，否则截图时还是空白。
       final ctx = tester.element(find.byType(MiitBatchScreen));
@@ -276,10 +349,9 @@ void main() {
         await precacheImage(AssetImage('$_miitAsset$name'), ctx);
       }
       // 滚到第一张有照片的卡片，让截图首屏就能看到工信部白底图。
-      final firstPhoto = find.byWidgetPredicate((w) =>
-          w is Image &&
-          w.image is AssetImage &&
-          (w.image as AssetImage).assetName.startsWith(_miitAsset));
+      final firstPhoto = find.byWidgetPredicate(
+        (w) => w is Image && miitAsset(w),
+      );
       await tester.ensureVisible(firstPhoto.first);
       await tester.pumpAndSettle();
       for (var i = 0; i < 10; i++) {
@@ -290,7 +362,9 @@ void main() {
 
       // 4b. 工信部照片铺满：详情头图同样 cover，不留黑白边。
       await tester.pumpWidget(
-        app(DetailScreen(car: photoCars.first, miitBatches: parsed.miitBatches)),
+        app(
+          DetailScreen(car: photoCars.first, miitBatches: parsed.miitBatches),
+        ),
       );
       await tester.pumpAndSettle();
       for (var i = 0; i < 6; i++) {
@@ -299,19 +373,21 @@ void main() {
       }
       final miitImgs = tester
           .widgetList<Image>(find.byType(Image))
-          .where((image) =>
-              image.image is AssetImage &&
-              (image.image as AssetImage).assetName.startsWith(_miitAsset));
+          .where((image) => miitAsset(image));
       expect(miitImgs, isNotEmpty);
-      expect(miitImgs.every((i) => i.fit == BoxFit.cover), isTrue,
-          reason: '工信部照片必须 cover 铺满');
+      expect(
+        miitImgs.every((i) => i.fit == BoxFit.cover),
+        isTrue,
+        reason: '工信部照片必须 cover 铺满',
+      );
       await capture('miit_detail_header.png');
 
       // 4c. 其他批次没有照片：整块占位，不是黑框。
       final otherBatch = parsed.miitBatches.firstWhere((b) => b.batch != 411);
       await tester.pumpWidget(
-        app(MiitBatchScreen(
-            batch: otherBatch, miitBatches: parsed.miitBatches)),
+        app(
+          MiitBatchScreen(batch: otherBatch, miitBatches: parsed.miitBatches),
+        ),
       );
       for (
         var i = 0;

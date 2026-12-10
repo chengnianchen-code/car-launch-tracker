@@ -1,5 +1,6 @@
 // 动画/交互测试：统一焦点路由、PressableScale 按压缩放、
 // 骨架屏（加载中）、日历滑动切月 + 选中日期弹跳、下拉刷新轻震动。
+import 'fixtures/october_snapshot.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -93,8 +94,7 @@ final Uint8List kTinyPng = Uint8List.fromList([
   0x82,
 ]);
 
-Future<String> snapshotJson() =>
-    rootBundle.loadString('assets/snapshot/cars.json');
+Future<String> snapshotJson() async => octoberSnapshot();
 
 Car testCar({String id = '测试-ev', String stage = 'listed'}) => Car(
   id: id,

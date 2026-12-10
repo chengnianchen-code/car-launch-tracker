@@ -175,17 +175,26 @@ List<Car> sortForCategory(List<Car> cars, CarCategory category) {
 }
 
 /// 当天的已核实排期仍可在晨读中查看，分类页沿用严格晚于今天的规则。
-List<({Car car, DateTime date})> upcomingWithin(List<Car> cars, DateTime now, int days) {
+List<({Car car, DateTime date})> upcomingWithin(
+  List<Car> cars,
+  DateTime now,
+  int days,
+) {
   final start = DateTime(now.year, now.month, now.day);
   final end = DateTime(now.year, now.month, now.day + days);
   final yesterday = DateTime(now.year, now.month, now.day - 1);
   final items = <({Car car, DateTime date})>[];
   for (final car in cars) {
-    if (car.verificationStatus != 'verified' || categoryOf(car, yesterday)?.id != 'pending') continue;
+    if (car.verificationStatus != 'verified' || _isMiitEntry(car)) continue;
     final date = pendingDateFor(car, yesterday);
-    if (date != null && !date.isBefore(start) && !date.isAfter(end)) items.add((car: car, date: date));
+    if (date == null || date.isBefore(start) || date.isAfter(end)) continue;
+    // 手机会在排期当天重算 stage。昨日缓存里的明确排期仍应显示「今天」。
+    final dueToday = date == start && car.pendingDate == formatDate(start);
+    if (dueToday || categoryOf(car, yesterday)?.id == 'pending') {
+      items.add((car: car, date: date));
+    }
   }
-  return items..sort((a,b) {
+  return items..sort((a, b) {
     final order = a.date.compareTo(b.date);
     return order == 0 ? a.car.name.compareTo(b.car.name) : order;
   });

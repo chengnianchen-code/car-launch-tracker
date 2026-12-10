@@ -1,4 +1,5 @@
 // 数据解析（真实快照，schema v5）与阶段/排序/日历逻辑测试。
+import 'fixtures/october_snapshot.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -56,7 +57,7 @@ void main() {
     });
 
     test('抽查一台插混车：字段齐全 + 能源三分类 hybrid + params', () async {
-      final data = await loadSnapshot();
+      final data = CarsData.parse(octoberSnapshot());
       final qin = data.cars.where((c) => c.id == '比亚迪-秦max').toList();
       expect(qin, hasLength(1));
       final c = qin.single;
@@ -87,7 +88,7 @@ void main() {
     });
 
     test('抽查一台纯电车：bev，无排量/发动机参数（字段整体省略）', () async {
-      final data = await loadSnapshot();
+      final data = CarsData.parse(octoberSnapshot());
       final tt = data.cars.where((c) => c.id == '吉利银河-tt').toList();
       expect(tt, hasLength(1));
       final c = tt.single;
@@ -100,7 +101,7 @@ void main() {
     });
 
     test('抽查一台燃油车：ice，无电池/电机参数', () async {
-      final data = await loadSnapshot();
+      final data = CarsData.parse(octoberSnapshot());
       final rj = data.cars.where((c) => c.id == '福特-锐界l').toList();
       expect(rj, hasLength(1));
       final c = rj.single;

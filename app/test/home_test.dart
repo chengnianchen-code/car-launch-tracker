@@ -1,5 +1,6 @@
 // 首页交互测试：日历卡片（今天红点/事件点/当天节点列表）、分类入口、
 // 下拉刷新、三级回退、加载中状态。
+import 'fixtures/october_snapshot.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -37,8 +38,7 @@ final Uint8List kTinyPng = Uint8List.fromList([
   0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
 ]);
 
-Future<String> snapshotJson() =>
-    rootBundle.loadString('assets/snapshot/cars.json');
+Future<String> snapshotJson() async => octoberSnapshot();
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -84,7 +84,7 @@ void main() {
   for (final state in ['ok', 'partial', 'rolled_back']) {
     testWidgets('晨读状态与排期 $state', (tester) async {
       const stamp = '2026-10-16T00:00:00';
-      final cars = [for (final day in [25,17,18,31])
+      final cars = [for (final day in [25,16,17,18,31])
         {'id':'id$day','name':'车型$day','model':'车型$day','stage':'teaser',
          'verification':{'status':'verified'},'pending_date':'2026-10-$day',
          'timeline':[{'date':'2026-10-$day','type':'listed','confirmed':true,'source':'xchuxing'}]}];
@@ -100,7 +100,8 @@ void main() {
         expect(find.textContaining('近期暂无明确排期'),findsOneWidget);
       } else {
         expect(find.text('今日新增 1 辆'), findsOneWidget);
-        expect(find.text('本周即将发布 2 辆'), findsOneWidget);
+        expect(find.text('本周即将发布 3 辆'), findsOneWidget);
+        expect(find.text('今天'), findsWidgets);
         expect(find.text('明天'), findsOneWidget);
         expect(find.text('2天后'), findsOneWidget);
         expect(find.text('车型31'), findsNothing);
@@ -303,8 +304,9 @@ void main() {
           client: MockClient((req) async => throw Exception('offline')));
       // 快照读取在真实事件循环上完成，多泵几帧等它回来
       for (var i = 0;
-          i < 30 && find.textContaining('内置快照').evaluate().isEmpty;
+          i < 100 && find.textContaining('内置快照').evaluate().isEmpty;
           i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(find.textContaining('内置快照'), findsOneWidget);

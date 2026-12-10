@@ -138,6 +138,8 @@ void main() {
       TestWidgetsFlutterBinding.ensureInitialized();
       final data = CarsData.parse(
           await rootBundle.loadString('assets/snapshot/cars.json'));
+      AppClock.now = () => DateTime.parse(data.generatedAt!);
+      addTearDown(() => AppClock.now = DateTime.now);
       for (final cat in carCategories) {
         final inCat = data.cars
             .where((c) => categoryOf(c)?.id == cat.id)
