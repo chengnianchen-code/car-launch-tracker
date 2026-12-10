@@ -239,6 +239,12 @@ def _merge_into(dst, src, today):
         key = (event.get("type"), event.get("date"), event.get("event_kind"))
         prior = dated.get(key)
         if prior and event.get("date") and prior.get("source") != event.get("source"):
+            if (prior.get("source") == "xchuxing" and " · " in (prior.get("title") or "")
+                    and event.get("source") == "autohome_upcoming" and event.get("title")):
+                # 标题链接和来源随报道一起切换，原来的报道保留在 also_reported 中。
+                original = dict(prior)
+                prior.update(event)
+                event = original
             provenance = {k: event.get(k) for k in ("source", "source_url", "fetched_at")}
             if provenance not in prior.setdefault("also_reported", []):
                 prior["also_reported"].append(provenance)

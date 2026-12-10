@@ -20,7 +20,7 @@ def test_run(tmp_path, monkeypatch, mode):
     data = tmp_path / "data"
     data.mkdir()
     log = tmp_path / "auto_update.log"
-    log.touch()
+    assert not log.exists()
     for key, value in dict(DATA=data, LOG=log, STATE=data/".last_update_state.json").items():
         monkeypatch.setattr(update, key, value)
     monkeypatch.setattr(miit_status, "DATA_DIR", str(data))
@@ -70,3 +70,11 @@ def test_verified_diff_limit():
     assert record["added_count"] == 29
     assert len(record["added_ids"]) == len(record["added_names"]) == 20
     assert "0" not in record["added_ids"]
+
+
+def test_morning_retry_only_after_scheduled_time():
+    state = dict(last_success_date="2026-12-10", retry_morning=True)
+    assert not update.due(state, "2026-12-10T07:29", False)
+    assert update.due(state, "2026-12-10T07:30", False)
+    state["retry_morning"] = False
+    assert not update.due(state, "2026-12-10T09:00", False)

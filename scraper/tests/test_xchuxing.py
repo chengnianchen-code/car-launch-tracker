@@ -35,7 +35,7 @@ def test_parse():
 
 def test_verify_merge():
     cars = parse()
-    other = dict(cars[1], model="L 9", timeline=[dict(cars[1]["timeline"][0], source="autohome_upcoming")])
+    other = dict(cars[1], model="L 9", timeline=[dict(cars[1]["timeline"][0], source="autohome_upcoming", title="理想 L9 开启预售", source_url="news")])
     merged = normalize.merge_cars(cars + [other], MONTH)
     verify.verify_all(merged, MONTH, no_net=True)
     by_model = {c["model"]: c for c in merged}
@@ -44,6 +44,9 @@ def test_verify_merge():
     assert by_model["G6"]["verification"]["tier"] == "xchuxing_calendar"
     assert by_model["L9"]["verification"]["status"] == "verified"
     assert len(by_model["L9"]["timeline"]) == 2
+    event = by_model["L9"]["timeline"][0]
+    assert event["title"] == "理想 L9 开启预售" and event["source_url"] == "news"
+    assert event["also_reported"][0]["source"] == "xchuxing"
     assert not by_model["ET5"]["pending"]
 
 
@@ -86,3 +89,36 @@ def test_invalid_date_and_related_content():
     assert len(cars) == 3
     assert not cars[0]["timeline"][0]["confirmed"]
     assert cars[0]["timeline"][0]["date"] is None
+
+
+def test_empty_month_cache_and_unavailable_site(tmp_path, monkeypatch):
+    calls = []
+
+    class Session:
+        response = {"data": []}
+
+        def get_json(self, url, params):
+            calls.append(params["keyword"])
+            return self.response
+
+    session = Session()
+    monkeypatch.setattr(xchuxing.media_sources, "_search", lambda *_: [])
+    cars, status = xchuxing.fetch(session, tmp_path)
+    assert cars == status["articles"] == []
+    assert status["count"] == 0 and status["ok"] and status["error"] is None
+    assert calls == ["重磅新车上市规划汇总", "新车上市规划"]
+    age = next((tmp_path / "cache").glob("*search_v2*")).stat().st_mtime
+    monkeypatch.setattr(xchuxing.time, "time", lambda: age + 7199)
+    xchuxing.fetch(session, tmp_path)
+    assert len(calls) == 2
+    monkeypatch.setattr(xchuxing.time, "time", lambda: age + 7201)
+    session.response = None
+    _, status = xchuxing.fetch(session, tmp_path)
+    assert len(calls) == 4 and not status["ok"] and status["error"]
+
+
+def test_next_january_and_date_text():
+    cars = parse(PAGE.replace("12月12日", "将于1月2日").replace("上市时间：12月中旬", "时间待公布"))
+    event = cars[1]["timeline"][0]
+    assert event["date"] == "2027-01-02" and event["date_text"] == "将于1月2日"
+    assert cars[2]["timeline"][0]["date_text"] == "待上市"

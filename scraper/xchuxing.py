@@ -33,10 +33,10 @@ def matches(title, month, published=""):
                 and "新车" in title and "上市" in title and re.search("规划|汇总", title))
 
 
-def cached(folder, key, read):
+def cached(folder, key, read, hours=8):
     path = folder / ("xchuxing_article_%s.json" % key)
     try:
-        if time.time() - path.stat().st_mtime < 8 * 3600:
+        if time.time() - path.stat().st_mtime < hours * 3600:
             return json.loads(path.read_text())
     except (OSError, ValueError):
         pass
@@ -91,21 +91,28 @@ def parse(page, url, month, stamp):
             continue
         body = html.unescape(re.sub("<[^>]+>", "\n", markup))
         fields = re.findall(r"(预售|上市)时间\s*[：:]\s*([^\n；;，。]+)", body)
+        has_time = bool(fields)
         if not fields:
             fields = [("预售" if group == "预售" else "上市", group)]
         events = []
         for action, raw in fields:
             date = None
-            exact = re.fullmatch(r"\s*(?:(20\d\d)\s*年\s*)?(\d+)\s*月\s*(\d+)\s*日\s*", raw)
+            raw = raw.strip()
+            exact = re.fullmatch(r"\s*(?:(20\d\d)\s*年\s*)?(\d+)\s*月\s*(\d+)\s*日\s*", raw.removeprefix("将于"))
             if exact:
                 try:
-                    date = dt.date(int(exact[1] or month.year), int(exact[2]), int(exact[3])).isoformat()
+                    event_month = int(exact[2])
+                    year = int(exact[1]) if exact[1] else month.year + (month.month == 12 and event_month == 1)
+                    date = dt.date(year, event_month, int(exact[3])).isoformat()
                 except ValueError:
                     pass
             presale = action == "预售"
+            date_text = raw
+            if has_time and group != "已上市" and not raw.startswith("将于"):
+                date_text = "将于" + raw
             events.append(dict(type="presale" if presale else "listed",
                                event_kind="presale_event" if presale else "launch_event_conf",
-                               date=date, confirmed=bool(date), date_text=("" if group == "已上市" else "将于") + raw.strip(),
+                               date=date, confirmed=bool(date), date_text=date_text,
                                title=label + " · " + action, note=f"新出行{month.month}月上市规划 · {group}",
                                fetched_at=stamp, source=SOURCE_ID, source_url=url))
         photos = [u for u in media_sources.parse_image_urls(markup, url)
@@ -126,35 +133,49 @@ def fetch(session, data_dir):
     stamp = dt.datetime.now().astimezone().isoformat(timespec="seconds")
 
     def search_site():
-        result = session.get_json(URL + "api/v1/search/graphic-web", params={
-            "keyword": "重磅新车上市规划汇总", "order": "new", "type": 1})
-        if result and isinstance(result.get("data"), list):
-            return [{k: row.get(k) for k in ("title", "id", "relativeTime")} for row in result["data"]]
+        hits = {}
+        available = False
+        for keyword in ("重磅新车上市规划汇总", "新车上市规划"):
+            result = session.get_json(URL + "api/v1/search/graphic-web", params={
+                "keyword": keyword, "order": "new", "type": 1})
+            if isinstance(result, dict) and isinstance(result.get("data"), list):
+                available = True
+                for row in result["data"]:
+                    if isinstance(row, dict) and row.get("id"):
+                        hits.setdefault(row["id"], {k: row.get(k) for k in ("title", "id", "relativeTime")})
+        return list(hits.values()) if available else None
 
-    rows = cached(folder, "list", search_site) or []
-    cars, urls, missing = [], [], []
+    rows = cached(folder, "search_v2", search_site, hours=2)
+    cars, urls, missing, errors = [], [], [], []
     for month in target_months(dt.date.today()):
         candidates = {URL + "article/" + str(r["id"]): r.get("relativeTime") or ""
-                      for r in rows if matches(r.get("title") or "", month, r.get("relativeTime") or "")}
+                      for r in (rows or []) if matches(r.get("title") or "", month, r.get("relativeTime") or "")}
         if not candidates:
             def search_web():
                 links = media_sources._search(session, f'site:xchuxing.com/article {month.year}年{month.month}月 ("重磅新车上市规划汇总" OR "新车上市规划" OR "新车上市汇总")')
-                return [u for u in links if ARTICLE.fullmatch(u)][:4]
-            candidates = dict.fromkeys(cached(folder, "list_" + month.isoformat(), search_web) or [], "")
+                return [u for u in (links or []) if ARTICLE.fullmatch(u)][:4]
+            candidates = dict.fromkeys(cached(folder, "list_" + month.isoformat(), search_web, hours=2) or [], "")
+        unreadable = False
         for url, published in candidates.items():
             hit = ARTICLE.fullmatch(url)
             if not hit:
                 continue
             page = cached(folder, hit[1], lambda: session.get_text(url, encoding="utf-8"))
             title = re.search(r"<title>(.*?)</title>", page or "", re.S)
+            if not title:
+                unreadable = True
             if title and matches(title[1], month, published):
                 records = parse(page, url, month, stamp)
                 if records:
                     cars.extend(records)
                     urls.append(url)
                     break
+                unreadable = True
         else:
-            missing.append(f"{month:%Y-%m} 未找到可解析的月度汇总")
+            if unreadable or (rows is None and not candidates):
+                errors.append(f"{month:%Y-%m} " + ("文章读取或解析失败" if unreadable else "站内搜索不可用，网页搜索未取得汇总"))
+            else:
+                missing.append(f"{month:%Y-%m} 汇总尚未发布")
     log.info("新出行文章 %s；%s", urls, "；".join(missing))
     return cars, dict(id=SOURCE_ID, name=SOURCE_NAME, url=URL, fetched_at=stamp, count=len(cars),
-                      ok=bool(cars), articles=urls, error=None if cars else "；".join(missing))
+                      ok=not errors, articles=urls, note="；".join(missing) or None, error="；".join(errors) or None)

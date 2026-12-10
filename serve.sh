@@ -9,7 +9,7 @@ echo "=============================================="
 echo " 新车追踪数据服务"
 echo " 本机地址: http://127.0.0.1:$PORT/cars.json"
 if [ -n "$IP" ]; then
-    echo " 局域网地址（手机填写这个）: http://$IP:$PORT/cars.json"
+    echo " 局域网地址（手机填写这个）: http://$IP:$PORT"
 else
     echo " 未检测到局域网 IP，请用 ipconfig getifaddr en0 查看"
 fi

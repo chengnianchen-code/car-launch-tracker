@@ -31,8 +31,9 @@ def read(path):
         return {}
 
 
-def due(state, today, force):
-    return force or state.get("last_success_date") != today
+def due(state, started, force):
+    return (force or state.get("last_success_date") != started[:10]
+            or (state.get("retry_morning") and started[11:16] >= "07:30"))
 
 
 def update_record(data, previous, sources, status, started, finished, trigger, error):
@@ -73,7 +74,7 @@ def notify(message):
 
 def update(force):
     started = now()
-    if LOG.stat().st_size > 5*1024*1024:
+    if LOG.exists() and LOG.stat().st_size > 5*1024*1024:
         with LOG.open("rb") as stream:
             tail = deque(stream, maxlen=2000)
         # 保留当前重定向的日志 inode。
@@ -84,7 +85,7 @@ def update(force):
     except ValueError:
         print("上次更新记录无法读取，重新抓取")
         state = {}
-    if not due(state, started[:10], force):
+    if not due(state, started, force):
         print(f"今日已于 {state.get('last_success_at', '')[11:16]} 完成更新，跳过补跑")
         return 0
     trigger = "manual" if force else ("scheduled" if started[11:13] == "00" else "catchup")
@@ -131,8 +132,10 @@ def update(force):
         record = update_record(data, previous, sources, outcome, started, finished, trigger, error)
         latest, missing = miit_status.build(data, record)
         if outcome == "ok":
+            retry_morning = finished[11:16] < "07:30" and any(
+                s["id"] == "xchuxing" and (s.get("note") or not s["ok"]) for s in sources)
             atomic_write(str(STATE), json.dumps(dict(last_success_date=finished[:10],
-                                                    last_success_at=finished)))
+                                                    last_success_at=finished, retry_morning=retry_morning)))
     print(f"{finished} {record['status']}，车辆 {record['prev_total_cars']} → {record['total_cars']}，异常来源 {record['failed_sources']}")
     if error:
         notify(f"{error}。详见 logs/auto_update.log")
