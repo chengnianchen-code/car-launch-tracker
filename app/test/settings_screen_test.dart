@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
+
 import 'package:car_launch_tracker/main.dart';
 import 'package:car_launch_tracker/repository/car_repository.dart';
 import 'package:car_launch_tracker/repository/settings_store.dart';
@@ -30,7 +32,13 @@ void main() {
         client: MockClient((req) async {
           calls.add('${req.method} ${req.url.path}');
           final body = switch (req.url.path) {
-            '/cars.json' => {'generated_at': stamp, 'cars': []},
+            '/cars.json' => {
+              'generated_at': stamp,
+              'cars': [
+                if (calls.where((c) => c == 'GET /cars.json').length > 1)
+                  {'id': 'test', 'name': '测试车型'},
+              ],
+            },
             '/status.json' => {
               if (entry.key.isNotEmpty)
                 'last_update': {
@@ -61,8 +69,27 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      for (final (label, value) in [
+        ('浅色', 'light'),
+        ('深色', 'dark'),
+        ('自动', 'auto'),
+      ]) {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(await settings.themeMode(), value);
+        if (value != 'auto') {
+          expect(
+            Theme.of(tester.element(find.byType(Scaffold))).brightness.name,
+            value,
+          );
+        }
+      }
+      expect(find.textContaining('日出 / '), findsOneWidget);
+      expect(find.text('收录共 0 辆'), findsOneWidget);
+      expect(find.text('本周即将发布 0 辆'), findsOneWidget);
       expect(find.text('自动更新状态'), findsOneWidget);
       expect(find.text(entry.value), findsOneWidget);
+      await tester.ensureVisible(find.text('测试连接'));
       await tester.tap(find.text('测试连接'));
       await tester.pumpAndSettle();
       expect(find.textContaining('连接成功 · 192.168.29.120'), findsOneWidget);
@@ -72,6 +99,7 @@ void main() {
       expect(find.text('已触发 Mac 抓取'), findsOneWidget);
       await tester.tap(find.text('立即刷新数据'));
       await tester.pumpAndSettle();
+      expect(find.text('收录共 1 辆'), findsOneWidget);
       expect(calls, [
         'GET /cars.json',
         'GET /status.json',

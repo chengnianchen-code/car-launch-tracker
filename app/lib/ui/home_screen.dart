@@ -16,6 +16,7 @@ import 'settings_screen.dart';
 import 'motion/container_route.dart';
 import 'theme.dart';
 import 'widgets/calendar.dart';
+import 'widgets/data_status.dart';
 import 'widgets/morning_cards.dart';
 import 'widgets/car_list_card.dart';
 import 'widgets/category_card.dart';
@@ -109,7 +110,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() => _refreshing = true);
     try {
       await _refresh();
-      if (mounted) HapticFeedback.lightImpact();
+      if (!mounted) return;
+      HapticFeedback.lightImpact();
+      final issues = _result?.problems ?? [];
+      if (issues.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              issues.join(' · '),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+            action: SnackBarAction(
+              label: '去设置',
+              onPressed: () => _openSettings(data: true),
+            ),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _refreshing = false);
     }
@@ -154,15 +172,82 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (saved == true && mounted) _refresh();
   }
 
-  void _openSettings() {
+  void _openSettings({bool data = false}) {
     Navigator.of(context)
         .push(
           ContainerRoute<void>(
             context: context,
-            builder: (_) => const SettingsScreen(),
+            builder: (_) => SettingsScreen(
+              initialResult: _result,
+              scrollToDataStatus: data,
+            ),
           ),
         )
         .then((_) => _refresh());
+  }
+
+  Widget _statusPill(CarLoadResult? result) {
+    final busy = result == null || _refreshing;
+    final label = busy ? '更新中' : result.statusAt(_today);
+    final color = statusColor(label, context.colors);
+    return Tooltip(
+      message: result == null
+          ? label
+          : [result.sourceName, ...result.problems].join(' · '),
+      child: InkWell(
+        key: const Key('home-status-pill'),
+        borderRadius: BorderRadius.circular(999),
+        onTap: result == null ? null : () => _showStatus(result),
+        child: Container(
+          height: 24,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: busy
+                ? context.colors.surfaceMuted
+                : color.withValues(alpha: label == '已更新' ? 0.10 : .12),
+            borderRadius: BorderRadius.circular(999),
+            border: busy
+                ? null
+                : Border.all(
+                    color: color.withValues(alpha: label == '已更新' ? 0.28 : .35),
+                  ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.circle, color: color, size: 6),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showStatus(CarLoadResult result) async {
+    final refresh = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: context.colors.surface,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _HomeDataStatusSheet(result: result, now: _today),
+    );
+    if (!mounted || refresh == null) return;
+    if (refresh) {
+      await _refreshWithHaptic();
+    } else {
+      _openSettings(data: true);
+    }
   }
 
   @override
@@ -188,7 +273,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('新车宣发'),
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('新车宣发'),
+              if (!_searchOpen) ...[
+                const SizedBox(width: 8),
+                _statusPill(result),
+              ],
+            ],
+          ),
+        ),
         actions: [
           AnimatedContainer(
             duration: const Duration(milliseconds: 400),
@@ -298,8 +396,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           MorningCards(
                             result: result,
                             today: today,
-                            onRefresh: _refreshing ? null : _refreshWithHaptic,
-                            onSettings: _openSettings,
                             onPending: () =>
                                 _openCategory(categoryById('pending')!),
                             onDetail: _openDetail,
@@ -516,4 +612,38 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final photos = have is num && total is num ? '工信部照片 $have/$total · ' : '';
     return '$photos第$batch批 $missing 款待补，点此补图';
   }
+}
+
+class _HomeDataStatusSheet extends StatelessWidget {
+  const _HomeDataStatusSheet({required this.result, required this.now});
+  final CarLoadResult result;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DataOverview(result: result, now: now),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: () => Navigator.pop(context, true),
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('立即刷新'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('数据设置 / 检查 IP'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 }

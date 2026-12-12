@@ -138,7 +138,7 @@ void main() {
         await tester.pump();
       }
       expect(find.text('未来 14 天'), findsOneWidget);
-      expect(find.textContaining('Mac 实时'), findsOneWidget);
+      expect(find.byKey(const Key('home-status-pill')), findsOneWidget);
       await Future<void>.delayed(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
       final image = await tester

@@ -51,6 +51,9 @@ class CarLoadResult {
 /// 车辆数据仓库：远程 → 本地缓存 → APK 内置快照 三级回退，
 /// 再合并用户手动修改（字段级覆盖 + 手动新增车）。
 class CarRepository {
+  CarLoadResult? _lastResult;
+  CarLoadResult? get lastResult => _lastResult;
+
   static bool shouldAutoFetch(List<ConnectivityResult> results) =>
       results.isEmpty || results.contains(ConnectivityResult.wifi);
 
@@ -185,7 +188,7 @@ class CarRepository {
       _status = null;
     }
     final cars = _mergeManual(data.cars, manual);
-    return CarLoadResult(
+    return _lastResult = CarLoadResult(
       cars: cars
           .where(
             (c) =>

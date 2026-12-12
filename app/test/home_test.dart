@@ -91,17 +91,30 @@ void main() {
          'timeline':[{'date':'2026-10-$day','type':'listed','confirmed':true,'source':'xchuxing'}]}];
       final data = {'generated_at':stamp, 'cars':state == 'rolled_back' ? [] : cars};
       final status = {'last_update':{'status':state,'data_generated_at':stamp,'finished_at':stamp,
-        'added_count':1,'added_ids':['id17'],'failed_sources': state=='partial'?['新出行']:[]}};
+        if(state=='rolled_back') 'error':'候选数据校验失败', 'added_count':1,'added_ids':['id17'],'failed_sources': state=='partial'?['新出行']:[]}};
       await pumpApp(tester, client: MockClient((req) async => http.Response.bytes(
         utf8.encode(jsonEncode(req.url.path.endsWith('status.json')?status:data)),200,
         headers:{'content-type':'application/json; charset=utf-8'})));
       expect(find.text('即将发布'),findsOneWidget);
-      if (state == 'rolled_back') {
+      expect(find.text('未来 14 天'),findsOneWidget);
+      expect(find.textContaining('未连上 Mac，点此检查'),findsNothing);
+      expect(find.text(state=='rolled_back'?'更新失败':state=='partial'?'部分异常':'已更新'),findsOneWidget);
+      await tester.tap(find.byKey(const Key('home-status-pill')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Mac 实时'),findsOneWidget);
+      if(state=='rolled_back') {
+        expect(find.text('候选数据校验失败'),findsOneWidget);
         expect(find.textContaining('自动更新失败'),findsOneWidget);
-        expect(find.textContaining('近期暂无明确排期'),findsOneWidget);
       } else {
         expect(find.text('今日新增 1 辆'), findsOneWidget);
         expect(find.text('本周即将发布 3 辆'), findsOneWidget);
+        if(state=='partial') expect(find.text('异常来源：新出行'),findsOneWidget);
+      }
+      Navigator.pop(tester.element(find.text('立即刷新')));
+      await tester.pumpAndSettle();
+      if (state == 'rolled_back') {
+        expect(find.textContaining('近期暂无明确排期'),findsOneWidget);
+      } else {
         expect(find.text('今天'), findsWidgets);
         expect(find.text('明天'), findsOneWidget);
         expect(find.text('2天后'), findsOneWidget);
@@ -111,7 +124,6 @@ void main() {
         expect(find.byIcon(Icons.chevron_right), findsWidgets);
         expect(find.text('车型31'), findsNothing);
         expect(tester.getTopLeft(find.text('车型17')).dy,lessThan(tester.getTopLeft(find.text('车型18')).dy));
-        if (state=='partial') expect(find.text('1 个来源异常'),findsOneWidget);
         await tester.tap(find.text('车型17'));
         await tester.pumpAndSettle();
         expect(ModalRoute.of(tester.element(find.byType(DetailScreen))),isA<ContainerRoute>());
@@ -160,8 +172,7 @@ void main() {
     // 日历上事件点（cal-event-dot）
     expect(find.byKey(const Key('cal-event-dot')), findsWidgets);
 
-    // 状态行
-    expect(find.textContaining('Mac 实时'), findsOneWidget);
+    expect(find.byKey(const Key('home-status-pill')), findsOneWidget);
   });
 
   testWidgets('加载中显示骨架卡片（非 0/空白）；完成后数量与 categoryOf 统计一致且 >0',
@@ -294,7 +305,9 @@ void main() {
     }));
     expect(calls, 1);
 
-    await tester.tap(find.byIcon(Icons.refresh_rounded));
+    await tester.tap(find.byKey(const Key('home-status-pill')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('立即刷新'));
     await tester.pumpAndSettle();
     expect(calls, 2);
 
@@ -313,15 +326,33 @@ void main() {
           client: MockClient((req) async => throw Exception('offline')));
       // 快照读取在真实事件循环上完成，多泵几帧等它回来
       for (var i = 0;
-          i < 100 && find.textContaining('内置快照').evaluate().isEmpty;
+          i < 100 && find.text('未连接').evaluate().isEmpty;
           i++) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
         await tester.pump(const Duration(milliseconds: 100));
       }
-      expect(find.textContaining('内置快照'), findsOneWidget);
-      expect(find.textContaining('未连上 Mac'), findsOneWidget);
+      expect(find.text('未连接'),findsOneWidget);
       expect(find.byType(CategoryCard), findsNWidgets(3));
+      await tester.tap(find.byKey(const Key('home-status-pill')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('内置快照'), findsOneWidget);
+      final reason=tester.widget<Text>(find.textContaining('未连上 Mac')).data!;
+      expect(reason,contains('offline'));
+      await tester.tap(find.text('数据设置 / 检查 IP'));
+      await tester.pumpAndSettle();
+      expect(find.text('数据与更新状态').hitTestable(), findsOneWidget);
+      expect(find.text(reason), findsOneWidget);
     });
+  });
+
+  testWidgets('手动下拉失败可见原因并可检查设置', (tester) async {
+    await pumpApp(tester, client:MockClient((_)async=>http.Response('',503)));
+    await tester.drag(find.byType(CustomScrollView).first,const Offset(0,350));
+    await tester.pump();
+    await tester.pump(const Duration(seconds:1));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of:find.byType(SnackBar),matching:find.textContaining('HTTP 503')),findsOneWidget);
+    expect(find.text('去设置'),findsOneWidget);
   });
 
   testWidgets('设置入口可打开设置页', (tester) async {

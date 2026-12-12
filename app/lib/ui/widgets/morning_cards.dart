@@ -14,15 +14,12 @@ class MorningCards extends StatelessWidget {
     super.key,
     required this.result,
     required this.today,
-    required this.onSettings,
     required this.onPending,
-    required this.onRefresh,
     required this.onDetail,
   });
   final CarLoadResult result;
   final DateTime today;
-  final VoidCallback? onRefresh;
-  final VoidCallback onSettings, onPending;
+  final VoidCallback onPending;
   final ValueChanged<Car> onDetail;
 
   Widget action(
@@ -71,227 +68,93 @@ class MorningCards extends StatelessWidget {
   Widget build(BuildContext context) {
     final update = result.update;
     final generated = DateTime.tryParse(result.generatedAt ?? '')?.toLocal();
-    final age = generated == null ? null : today.difference(generated);
-    final failed = update?.failed == true;
-    final color = failed
-        ? context.colors.accent
-        : result.source == DataSource.remote &&
-              age != null &&
-              !age.isNegative &&
-              age < const Duration(hours: 24) &&
-              update?.state != 'partial'
-        ? context.colors.green
-        : context.colors.orange;
-    final source = switch (result.source) {
-      DataSource.remote => 'Mac 实时',
-      DataSource.cache => '本地缓存',
-      DataSource.snapshot => '内置快照',
-    };
     final addedToday =
-        !failed &&
+        update?.failed != true &&
         update != null &&
         update.added > 0 &&
         generated != null &&
         daysTo(generated) == 0;
     final items = upcomingWithin(result.cars, today, 14);
-    final week = items.where((entry) => daysTo(entry.date) <= 7).length;
     final all = result.cars
         .where((c) => categoryOf(c, today)?.id == 'pending')
         .length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              color: context.colors.surface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: context.colors.border.withValues(alpha: .45),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: context.colors.surface,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: action(
-                        context,
-                        Row(
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: color,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                '数据更新于 ${CarRepository.formatGeneratedAt(result.generatedAt) ?? "—"} · $source',
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        onSettings,
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: '刷新数据',
-                      onPressed: onRefresh,
-                      icon: const Icon(Icons.refresh_rounded),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ],
-                ),
-                if (result.source != DataSource.remote)
-                  Tooltip(
-                    message: result.error ?? '自动刷新需要 Wi-Fi',
-                    child: action(
-                      context,
+                Expanded(
+                  child: Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
                       Text(
-                        '未连上 Mac，点此检查服务器 IP 或点右上角刷新',
+                        '即将发布',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        '未来 14 天',
                         style: TextStyle(
                           fontSize: 12,
-                          color: context.colors.orange,
+                          color: context.colors.textSecondary,
                         ),
                       ),
-                      onSettings,
-                    ),
+                    ],
                   ),
-                if (failed) const SizedBox(height: 6),
-                if (failed)
-                  action(
-                    context,
-                    Text(
-                      '昨夜自动更新失败，当前显示上一版数据',
-                      style: TextStyle(color: context.colors.accent),
-                    ),
-                    onSettings,
-                  ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    pill(
-                      addedToday
-                          ? '今日新增 ${update.added} 辆'
-                          : '收录共 ${result.cars.length} 辆',
-                      addedToday
-                          ? context.colors.green
-                          : context.colors.textSecondary,
-                    ),
-                    action(
-                      context,
-                      pill(
-                        '本周即将发布 $week 辆',
-                        week > 0
-                            ? context.colors.orange
-                            : context.colors.textSecondary,
-                      ),
-                      onPending,
-                    ),
-                    if (update != null && update.failedSources.isNotEmpty)
-                      action(
-                        context,
-                        pill(
-                          '${update.failedSources.length} 个来源异常',
-                          context.colors.orange,
+                ),
+                action(
+                  context,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '全部 $all 辆',
+                        style: TextStyle(
+                          color: context.colors.textSecondary,
+                          fontSize: 13,
                         ),
-                        onSettings,
                       ),
-                  ],
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.chevron_right,
+                        size: 16,
+                        color: context.colors.textSecondary,
+                      ),
+                    ],
+                  ),
+                  onPending,
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: context.colors.surface,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Wrap(
-                        spacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            '即将发布',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text(
-                            '未来 14 天',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: context.colors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    action(
-                      context,
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '全部 $all 辆',
-                            style: TextStyle(
-                              color: context.colors.textSecondary,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          Icon(
-                            Icons.chevron_right,
-                            size: 16,
-                            color: context.colors.textSecondary,
-                          ),
-                        ],
-                      ),
-                      onPending,
-                    ),
-                  ],
+            const SizedBox(height: 8),
+            if (items.isEmpty)
+              Text(
+                '近期暂无明确排期，点日历或分类查看全部',
+                style: TextStyle(
+                  color: context.colors.textSecondary,
+                  fontSize: 13,
                 ),
-                const SizedBox(height: 8),
-                if (items.isEmpty)
-                  Text(
-                    '近期暂无明确排期，点日历或分类查看全部',
-                    style: TextStyle(
-                      color: context.colors.textSecondary,
-                      fontSize: 13,
-                    ),
-                  ),
-                for (final item in items.take(5))
-                  _row(
-                    context,
-                    item.car,
-                    item.date,
-                    addedToday && update.ids.contains(item.car.id),
-                  ),
-              ],
-            ),
-          ),
-        ],
+              ),
+            for (final item in items.take(5))
+              _row(
+                context,
+                item.car,
+                item.date,
+                addedToday && update.ids.contains(item.car.id),
+              ),
+          ],
+        ),
       ),
     );
   }
