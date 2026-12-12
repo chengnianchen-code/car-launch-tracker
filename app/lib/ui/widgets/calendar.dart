@@ -231,7 +231,7 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Container(
           decoration: BoxDecoration(
-            color: AppTheme.surface,
+            color: context.colors.surface,
             borderRadius: BorderRadius.circular(28),
           ),
           clipBehavior: Clip.antiAlias,
@@ -279,9 +279,12 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
                     ? const SizedBox(width: double.infinity)
                     : Column(
                         children: [
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.symmetric(horizontal: 16),
-                            child: Divider(height: 22, color: AppTheme.border),
+                            child: Divider(
+                              height: 22,
+                              color: context.colors.border,
+                            ),
                           ),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
@@ -303,8 +306,8 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
         Expanded(
           child: Text(
             '${_month.year}年${_month.month}月',
-            style: const TextStyle(
-              color: AppTheme.textPrimary,
+            style: TextStyle(
+              color: context.colors.textPrimary,
               fontSize: 17,
               fontWeight: FontWeight.w700,
             ),
@@ -371,8 +374,8 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
             Expanded(
               child: Text(
                 '${formatDateCn(_expandedDate ?? widget.selectedDate)} · 当天节点',
-                style: const TextStyle(
-                  color: AppTheme.textPrimary,
+                style: TextStyle(
+                  color: context.colors.textPrimary,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
@@ -381,8 +384,8 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
             if (dayCars.isNotEmpty)
               Text(
                 '${dayCars.length}辆',
-                style: const TextStyle(
-                  color: AppTheme.textTertiary,
+                style: TextStyle(
+                  color: context.colors.textTertiary,
                   fontSize: 12,
                 ),
               ),
@@ -390,9 +393,9 @@ class _LaunchCalendarCardState extends State<LaunchCalendarCard>
         ),
         const SizedBox(height: 8),
         if (dayCars.isEmpty)
-          const Text(
+          Text(
             '当天没有待发布车型',
-            style: TextStyle(color: AppTheme.textTertiary, fontSize: 13),
+            style: TextStyle(color: context.colors.textTertiary, fontSize: 13),
           )
         else
           for (var index = 0; index < dayCars.length; index++)
@@ -477,7 +480,7 @@ class _MonthArrow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         customBorder: const CircleBorder(),
-        child: Icon(icon, color: AppTheme.textSecondary, size: 20),
+        child: Icon(icon, color: context.colors.textSecondary, size: 20),
       ),
     );
   }
@@ -495,8 +498,8 @@ class _WeekdayRow extends StatelessWidget {
             child: Text(
               w,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppTheme.textTertiary,
+              style: TextStyle(
+                color: context.colors.textTertiary,
                 fontSize: 11,
               ),
             ),
@@ -575,14 +578,14 @@ class _DayCellState extends State<_DayCell>
     final Color? circleColor;
     final Color textColor;
     if (isToday) {
-      circleColor = AppTheme.accent;
+      circleColor = context.colors.accent;
       textColor = Colors.white;
     } else if (isSelected) {
-      circleColor = AppTheme.surfaceHi;
-      textColor = AppTheme.textPrimary;
+      circleColor = context.colors.surfaceHi;
+      textColor = context.colors.textPrimary;
     } else {
       circleColor = null;
-      textColor = AppTheme.textPrimary;
+      textColor = context.colors.textPrimary;
     }
     return InkWell(
       onTap: widget.onTap,
@@ -624,8 +627,8 @@ class _DayCellState extends State<_DayCell>
                       height: 4.5,
                       decoration: BoxDecoration(
                         color: widget.isPending
-                            ? const Color(0xFFFF9F0A)
-                            : AppTheme.textTertiary,
+                            ? context.colors.orange
+                            : context.colors.textTertiary,
                         shape: BoxShape.circle,
                       ),
                     )
@@ -689,8 +692,8 @@ class DayCarTile extends StatelessWidget {
                   car.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppTheme.textPrimary,
+                  style: TextStyle(
+                    color: context.colors.textPrimary,
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -699,16 +702,16 @@ class DayCarTile extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 labels,
-                style: const TextStyle(
-                  color: AppTheme.textSecondary,
+                style: TextStyle(
+                  color: context.colors.textSecondary,
                   fontSize: 12,
                 ),
               ),
               const SizedBox(width: 2),
-              const Icon(
+              Icon(
                 Icons.chevron_right,
                 size: 16,
-                color: AppTheme.textTertiary,
+                color: context.colors.textTertiary,
               ),
             ],
           ),

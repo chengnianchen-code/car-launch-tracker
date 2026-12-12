@@ -89,10 +89,13 @@ class _MiitBatchScreenState extends State<MiitBatchScreen> {
       body: _loading
           ? const SkeletonCarList()
           : _cars.isEmpty
-          ? const Center(
+          ? Center(
               child: Text(
                 '该批次暂无车辆',
-                style: TextStyle(color: AppTheme.textTertiary, fontSize: 13),
+                style: TextStyle(
+                  color: context.colors.textTertiary,
+                  fontSize: 13,
+                ),
               ),
             )
           : ListView.builder(

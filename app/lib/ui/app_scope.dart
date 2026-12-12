@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
+import '../theme/theme_controller.dart';
 import '../repository/car_repository.dart';
 import '../repository/settings_store.dart';
 
@@ -44,9 +45,11 @@ class AppScope extends InheritedWidget {
     required this.imageProviderFactory,
     this.urlLauncher = defaultUrlLauncher,
     this.wifiStatusCheck = defaultWifiStatusCheck,
+    this.themeController,
     required super.child,
   });
 
+  final ThemeController? themeController;
   final CarRepository repository;
   final SettingsStore settings;
   final ImageProviderFactory imageProviderFactory;

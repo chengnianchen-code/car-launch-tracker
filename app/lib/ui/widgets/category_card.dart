@@ -30,9 +30,14 @@ class CategoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final iconColor = switch (category.id) {
+      'pending' => context.colors.orange,
+      'listed' => context.colors.green,
+      _ => context.colors.gray,
+    };
     return PressableScale(
       child: Material(
-        color: AppTheme.surface,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(22),
         child: InkWell(
           onTap: onTap,
@@ -47,10 +52,10 @@ class CategoryCard extends StatelessWidget {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      color: category.color.withValues(alpha: 0.16),
+                      color: iconColor.withValues(alpha: 0.16),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(category.icon, size: 16, color: category.color),
+                    child: Icon(category.icon, size: 16, color: iconColor),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -58,8 +63,8 @@ class CategoryCard extends StatelessWidget {
                       category.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppTheme.textPrimary,
+                      style: TextStyle(
+                        color: context.colors.textPrimary,
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -70,8 +75,8 @@ class CategoryCard extends StatelessWidget {
                     count == null ? '…' : '$count 辆',
                     style: TextStyle(
                       color: count == null
-                          ? AppTheme.textTertiary
-                          : AppTheme.textSecondary,
+                          ? context.colors.textTertiary
+                          : context.colors.textSecondary,
                       fontSize: 13,
                       fontWeight: count == null
                           ? FontWeight.w400
@@ -81,10 +86,10 @@ class CategoryCard extends StatelessWidget {
                   const SizedBox(width: 12),
                   _ThumbStack(cars: thumbCars.take(3).toList()),
                   const SizedBox(width: 6),
-                  const Icon(
+                  Icon(
                     Icons.chevron_right,
                     size: 18,
-                    color: AppTheme.textTertiary,
+                    color: context.colors.textTertiary,
                   ),
                 ],
               ),
@@ -122,7 +127,7 @@ class _ThumbStack extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.surface, width: 2),
+                  border: Border.all(color: context.colors.surface, width: 2),
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),

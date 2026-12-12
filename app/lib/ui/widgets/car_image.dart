@@ -94,7 +94,7 @@ class CarImage extends StatelessWidget {
       return Container(
         width: width,
         height: height,
-        color: AppTheme.imageBg,
+        color: context.colors.imageBg,
         child: Image.asset(
           assetPath,
           fit: fit,
@@ -126,14 +126,14 @@ class CarImage extends StatelessWidget {
         return Container(
           width: width,
           height: height,
-          color: AppTheme.imageBg,
+          color: context.colors.imageBg,
           child: memory(cached),
         );
       }
       return Container(
         width: width,
         height: height,
-        color: AppTheme.imageBg,
+        color: context.colors.imageBg,
         child: FutureBuilder<Uint8List?>(
           future: repo.loadImageBytes(resolvedUrl),
           builder: (context, snap) => snap.data != null
@@ -147,7 +147,7 @@ class CarImage extends StatelessWidget {
     return Container(
       width: width,
       height: height,
-      color: AppTheme.imageBg,
+      color: context.colors.imageBg,
       child: networkImage(),
     );
   }
@@ -193,7 +193,7 @@ class CarImagePlaceholder extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: AppTheme.placeholderGradient(seed),
+          colors: context.colors.placeholderGradient(seed),
         ),
       ),
       child: LayoutBuilder(
@@ -206,7 +206,7 @@ class CarImagePlaceholder extends StatelessWidget {
                 ? Icon(
                     Icons.directions_car_outlined,
                     size: 20,
-                    color: Colors.white54,
+                    color: context.colors.placeholderMuted,
                   )
                 : Column(
                     mainAxisSize: MainAxisSize.min,
@@ -214,13 +214,13 @@ class CarImagePlaceholder extends StatelessWidget {
                       Icon(
                         Icons.directions_car_outlined,
                         size: small ? 24 : 34,
-                        color: Colors.white54,
+                        color: context.colors.placeholderMuted,
                       ),
                       const SizedBox(height: 4),
                       Text(
                         '暂无图片',
                         style: TextStyle(
-                          color: Colors.white70,
+                          color: context.colors.placeholderFg,
                           fontSize: small ? 10 : 12,
                           fontWeight: FontWeight.w500,
                         ),
@@ -233,8 +233,8 @@ class CarImagePlaceholder extends StatelessWidget {
                             car.model,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white54,
+                            style: TextStyle(
+                              color: context.colors.placeholderMuted,
                               fontSize: 11,
                             ),
                           ),

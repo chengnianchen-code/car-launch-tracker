@@ -136,7 +136,7 @@ void main() {
           .ancestor(of: find.byType(Image), matching: find.byType(Container))
           .first,
     );
-    expect(container.color, AppTheme.imageBg);
+    expect(container.color, tester.element(find.byType(CarImage)).colors.imageBg);
   });
 
   testWidgets('无图：显示占位（暂无图片）', (tester) async {

@@ -107,7 +107,7 @@ class _DetailScreenState extends State<DetailScreen> {
           SliverAppBar(
             pinned: true,
             expandedHeight: 244,
-            backgroundColor: AppTheme.bg,
+            backgroundColor: context.colors.bg,
             leading: Padding(
               padding: const EdgeInsets.all(8),
               child: _GlassButton(
@@ -133,7 +133,8 @@ class _DetailScreenState extends State<DetailScreen> {
                     car: car,
                     url: cat == 'miit' ? car.miit?.photoUrl : null,
                     fit: BoxFit.contain,
-                    forceMiitCover: car.miit?.photoUrl?.startsWith('images/miit/') == true,
+                    forceMiitCover:
+                        car.miit?.photoUrl?.startsWith('images/miit/') == true,
                   ),
                 ],
               ),
@@ -153,8 +154,8 @@ class _DetailScreenState extends State<DetailScreen> {
                         cat == 'miit'
                             ? (car.miit?.displayName(car) ?? car.name)
                             : car.name,
-                        style: const TextStyle(
-                          color: AppTheme.textPrimary,
+                        style: TextStyle(
+                          color: context.colors.textPrimary,
                           fontSize: 23,
                           fontWeight: FontWeight.w800,
                         ),
@@ -166,8 +167,8 @@ class _DetailScreenState extends State<DetailScreen> {
                       const SizedBox(height: 3),
                       Text(
                         car.miit!.productName!,
-                        style: const TextStyle(
-                          color: AppTheme.textTertiary,
+                        style: TextStyle(
+                          color: context.colors.textTertiary,
                           fontSize: 12,
                         ),
                       ),
@@ -229,8 +230,8 @@ class _DetailScreenState extends State<DetailScreen> {
                 ),
                 child: Text(
                   '图片来源：${_imageSourceLabel(car.imageSource!['kind'] as String?)}',
-                  style: const TextStyle(
-                    color: AppTheme.textTertiary,
+                  style: TextStyle(
+                    color: context.colors.textTertiary,
                     fontSize: 12,
                   ),
                 ),
@@ -249,8 +250,8 @@ class _DetailScreenState extends State<DetailScreen> {
       padding: const EdgeInsets.fromLTRB(18, 22, 18, 10),
       child: Text(
         title,
-        style: const TextStyle(
-          color: AppTheme.textPrimary,
+        style: TextStyle(
+          color: context.colors.textPrimary,
           fontSize: 16,
           fontWeight: FontWeight.w700,
         ),
@@ -306,17 +307,17 @@ class _DetailScreenState extends State<DetailScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Container(
             decoration: BoxDecoration(
-              color: AppTheme.surface,
+              color: context.colors.surface,
               borderRadius: BorderRadius.circular(20),
             ),
             clipBehavior: Clip.antiAlias,
             child: rows.isEmpty
-                ? const Padding(
+                ? Padding(
                     padding: EdgeInsets.all(16),
                     child: Text(
                       '参数待公布',
                       style: TextStyle(
-                        color: AppTheme.textTertiary,
+                        color: context.colors.textTertiary,
                         fontSize: 13,
                       ),
                     ),
@@ -332,11 +333,11 @@ class _DetailScreenState extends State<DetailScreen> {
                               : car.params[rows[i].$3],
                         ),
                         if (i != rows.length - 1)
-                          const Divider(
+                          Divider(
                             height: 1,
                             indent: 14,
                             endIndent: 14,
-                            color: AppTheme.border,
+                            color: context.colors.border,
                           ),
                       ],
                     ],
@@ -365,11 +366,14 @@ class _DetailScreenState extends State<DetailScreen> {
                 : () => AppScope.of(context).urlLauncher(Uri.parse(url)),
           ),
           if (url != null && car.officialUrlKind == 'brand')
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text(
                 '车型页暂缺，打开品牌官网',
-                style: TextStyle(color: AppTheme.textTertiary, fontSize: 11.5),
+                style: TextStyle(
+                  color: context.colors.textTertiary,
+                  fontSize: 11.5,
+                ),
               ),
             ),
         ],
@@ -422,7 +426,7 @@ class _DetailScreenState extends State<DetailScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Container(
             decoration: BoxDecoration(
-              color: AppTheme.surface,
+              color: context.colors.surface,
               borderRadius: BorderRadius.circular(20),
             ),
             clipBehavior: Clip.antiAlias,
@@ -435,11 +439,11 @@ class _DetailScreenState extends State<DetailScreen> {
                     param: _miitParamForLabel(car, rows[i].$1),
                   ),
                   if (i != rows.length - 1)
-                    const Divider(
+                    Divider(
                       height: 1,
                       indent: 14,
                       endIndent: 14,
-                      color: AppTheme.border,
+                      color: context.colors.border,
                     ),
                 ],
               ],
@@ -485,11 +489,14 @@ class _DetailScreenState extends State<DetailScreen> {
       children: [
         _sectionHeader('宣发节奏'),
         if (events.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 18),
             child: Text(
               '暂无时间线记录',
-              style: TextStyle(color: AppTheme.textTertiary, fontSize: 13),
+              style: TextStyle(
+                color: context.colors.textTertiary,
+                fontSize: 13,
+              ),
             ),
           )
         else
@@ -551,8 +558,10 @@ class _BigActionButton extends StatelessWidget {
         height: 52,
         child: FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: enabled ? AppTheme.accent : AppTheme.surfaceHi,
-            disabledBackgroundColor: AppTheme.surfaceHi,
+            backgroundColor: enabled
+                ? context.colors.accent
+                : context.colors.surfaceHi,
+            disabledBackgroundColor: context.colors.surfaceHi,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(26),
             ),
@@ -561,7 +570,7 @@ class _BigActionButton extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              color: enabled ? Colors.white : AppTheme.textTertiary,
+              color: enabled ? Colors.white : context.colors.textTertiary,
               fontSize: 16,
               fontWeight: FontWeight.w700,
             ),
@@ -584,7 +593,7 @@ class _ParamRow extends StatelessWidget {
     final p = param;
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppTheme.surfaceHi,
+      backgroundColor: context.colors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -597,25 +606,27 @@ class _ParamRow extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(
-                  color: AppTheme.textPrimary,
+                style: TextStyle(
+                  color: context.colors.textPrimary,
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 10),
               _sourceLine(
+                context,
                 '来源',
                 p == null ? '—' : _miitParamSourceLabel(p.source),
               ),
               _sourceLine(
+                context,
                 '抓取时间',
                 p?.fetchedAt == null
                     ? '—'
                     : p!.fetchedAt!.replaceFirst('T', ' ').substring(0, 19),
               ),
               if (p?.sourceUrl != null)
-                _sourceLine('出处', p!.sourceUrl!, multiline: true),
+                _sourceLine(context, '出处', p!.sourceUrl!, multiline: true),
             ],
           ),
         ),
@@ -623,7 +634,12 @@ class _ParamRow extends StatelessWidget {
     );
   }
 
-  Widget _sourceLine(String label, String value, {bool multiline = false}) {
+  Widget _sourceLine(
+    BuildContext context,
+    String label,
+    String value, {
+    bool multiline = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
@@ -633,8 +649,8 @@ class _ParamRow extends StatelessWidget {
             width: 70,
             child: Text(
               label,
-              style: const TextStyle(
-                color: AppTheme.textTertiary,
+              style: TextStyle(
+                color: context.colors.textTertiary,
                 fontSize: 13,
               ),
             ),
@@ -644,8 +660,8 @@ class _ParamRow extends StatelessWidget {
               value,
               maxLines: multiline ? 3 : 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppTheme.textSecondary,
+              style: TextStyle(
+                color: context.colors.textSecondary,
                 fontSize: 13,
               ),
             ),
@@ -667,26 +683,26 @@ class _ParamRow extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(
-                  color: AppTheme.textSecondary,
+                style: TextStyle(
+                  color: context.colors.textSecondary,
                   fontSize: 14,
                 ),
               ),
             ),
             Text(
               valueText,
-              style: const TextStyle(
-                color: AppTheme.textPrimary,
+              style: TextStyle(
+                color: context.colors.textPrimary,
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
               ),
             ),
             if (param != null) ...[
               const SizedBox(width: 6),
-              const Icon(
+              Icon(
                 Icons.info_outline,
                 size: 14,
-                color: AppTheme.textTertiary,
+                color: context.colors.textTertiary,
               ),
             ],
           ],
@@ -719,7 +735,7 @@ class _GlassButton extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.black.withValues(alpha: 0.35),
+              color: Colors.black.withValues(alpha: 0.42),
               border: Border.all(
                 color: Colors.white.withValues(alpha: 0.2),
                 width: 0.7,
@@ -747,8 +763,8 @@ class _TimelineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = happened
-        ? AppTheme.stageColor(event.type)
-        : AppTheme.textTertiary;
+        ? context.colors.stageColor(event.type)
+        : context.colors.textTertiary;
     final dateText =
         event.dateText ??
         (event.date != null ? formatDateCn(event.date!) : '日期未定');
@@ -768,7 +784,7 @@ class _TimelineRow extends StatelessWidget {
                     shape: BoxShape.circle,
                     color: happened ? color : Colors.transparent,
                     border: Border.all(
-                      color: happened ? color : AppTheme.textTertiary,
+                      color: happened ? color : context.colors.textTertiary,
                       width: 2,
                     ),
                   ),
@@ -778,7 +794,7 @@ class _TimelineRow extends StatelessWidget {
                     child: Container(
                       width: 2,
                       margin: const EdgeInsets.symmetric(vertical: 2),
-                      color: AppTheme.border,
+                      color: context.colors.border,
                     ),
                   ),
               ],
@@ -795,7 +811,9 @@ class _TimelineRow extends StatelessWidget {
                       Text(
                         LaunchStages.typeLabel(event.type),
                         style: TextStyle(
-                          color: happened ? color : AppTheme.textSecondary,
+                          color: happened
+                              ? color
+                              : context.colors.textSecondary,
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -809,8 +827,8 @@ class _TimelineRow extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     dateText,
-                    style: const TextStyle(
-                      color: AppTheme.textPrimary,
+                    style: TextStyle(
+                      color: context.colors.textPrimary,
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                     ),
@@ -819,8 +837,8 @@ class _TimelineRow extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       event.note!,
-                      style: const TextStyle(
-                        color: AppTheme.textTertiary,
+                      style: TextStyle(
+                        color: context.colors.textTertiary,
                         fontSize: 11.5,
                         height: 1.35,
                       ),
@@ -833,8 +851,8 @@ class _TimelineRow extends StatelessWidget {
                       const SizedBox(width: 8),
                       Text(
                         happened ? '已发生' : '未发生',
-                        style: const TextStyle(
-                          color: AppTheme.textTertiary,
+                        style: TextStyle(
+                          color: context.colors.textTertiary,
                           fontSize: 11,
                         ),
                       ),

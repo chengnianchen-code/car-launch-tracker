@@ -97,10 +97,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ? ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                const Text(
+                Text(
                   '服务器',
                   style: TextStyle(
-                    color: AppTheme.textPrimary,
+                    color: context.colors.textPrimary,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),
@@ -109,11 +109,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 TextField(
                   controller: _urlCtrl,
                   keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: SettingsStore.defaultDataUrl,
                     helperText: '填写服务器地址，不需要填写 cars.json',
                     helperStyle: TextStyle(
-                      color: AppTheme.textTertiary,
+                      color: context.colors.textTertiary,
                       fontSize: 11.5,
                     ),
                   ),
@@ -124,7 +124,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     FilledButton(
                       onPressed: _save,
                       style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.accent,
+                        backgroundColor: context.colors.accent,
                         foregroundColor: Colors.white,
                       ),
                       child: const Text('保存'),
@@ -151,7 +151,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: AppTheme.surface,
+                    color: context.colors.surface,
                     borderRadius: BorderRadius.circular(22),
                   ),
                   child: Column(
@@ -211,23 +211,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 const SizedBox(height: 28),
-                const Text(
+                Text(
                   '使用说明',
                   style: TextStyle(
-                    color: AppTheme.textPrimary,
+                    color: context.colors.textPrimary,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 10),
-                const Text(
+                Text(
                   '1. 在 Mac 上运行 ./serve.sh，会打印手机应填的地址\n'
                   '（形如 http://192.168.x.x:8787）；\n'
                   '2. 手机与 Mac 连同一个 Wi-Fi；\n'
                   '3. 拉不到远程数据时，使用缓存和内置快照中较新的一份；\n'
                   '4. 手动改过的字段和手动新增的车不会被刷新覆盖。',
                   style: TextStyle(
-                    color: AppTheme.textSecondary,
+                    color: context.colors.textSecondary,
                     fontSize: 13,
                     height: 1.7,
                   ),

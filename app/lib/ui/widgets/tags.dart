@@ -13,7 +13,7 @@ class StageBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = AppTheme.stageColor(stage);
+    final color = context.colors.stageColor(stage);
     final label = stage == null ? '阶段未知' : LaunchStages.stageLabel(stage!);
     return Container(
       padding: EdgeInsets.symmetric(
@@ -53,10 +53,10 @@ class EnergyBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final kind = normalizeEnergyType(energyType, subType);
     final (color, label) = switch (kind) {
-      'bev' => (AppTheme.nevColor, '纯电'),
-      'hybrid' => (AppTheme.hybridColor, '混动'),
-      'ice' => (AppTheme.iceColor, '燃油'),
-      _ => (AppTheme.unknownEnergyColor, '待确认'),
+      'bev' => (context.colors.nevColor, '纯电'),
+      'hybrid' => (context.colors.hybridColor, '混动'),
+      'ice' => (context.colors.iceColor, '燃油'),
+      _ => (context.colors.unknownEnergyColor, '待确认'),
     };
     // 细分小字：与主标签重复的不显示
     final subLabel = switch (subType) {
@@ -115,14 +115,14 @@ class SourceTag extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
         color: manual
-            ? AppTheme.accent.withValues(alpha: 0.14)
-            : AppTheme.surfaceHi,
+            ? context.colors.accent.withValues(alpha: 0.14)
+            : context.colors.surfaceHi,
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         LaunchStages.sourceName(source),
         style: TextStyle(
-          color: manual ? AppTheme.accent : AppTheme.textSecondary,
+          color: manual ? context.colors.accent : context.colors.textSecondary,
           fontSize: 10.5,
           fontWeight: FontWeight.w500,
         ),
@@ -140,17 +140,17 @@ class UnconfirmedTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFD60A).withValues(alpha: 0.12),
+        color: context.colors.yellow.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
-          color: const Color(0xFFFFD60A).withValues(alpha: 0.4),
+          color: context.colors.yellow.withValues(alpha: 0.4),
           width: 0.8,
         ),
       ),
-      child: const Text(
+      child: Text(
         '待确认',
         style: TextStyle(
-          color: Color(0xFFFFD60A),
+          color: context.colors.yellow,
           fontSize: 10,
           fontWeight: FontWeight.w600,
         ),

@@ -255,10 +255,10 @@ class _EditScreenState extends State<EditScreen> {
         actions: [
           TextButton(
             onPressed: _save,
-            child: const Text(
+            child: Text(
               '保存',
               style: TextStyle(
-                color: AppTheme.accent,
+                color: context.colors.accent,
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
               ),
@@ -272,11 +272,14 @@ class _EditScreenState extends State<EditScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
           children: [
             if (_isNew)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(bottom: 10),
                 child: Text(
                   '手动新增的车辆会保存在本机，刷新抓取数据时保留。',
-                  style: TextStyle(color: AppTheme.textTertiary, fontSize: 12),
+                  style: TextStyle(
+                    color: context.colors.textTertiary,
+                    fontSize: 12,
+                  ),
                 ),
               ),
             _sectionTitle('基本信息'),
@@ -316,12 +319,15 @@ class _EditScreenState extends State<EditScreen> {
               ),
             ),
             _sectionTitle('车辆基本参数'),
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(bottom: 10),
               child: Text(
                 '只保存改动过的字段；清空某字段 = 手动置空（显示"—"）。'
                 '手动值优先，刷新抓取数据时不被覆盖。',
-                style: TextStyle(color: AppTheme.textTertiary, fontSize: 12),
+                style: TextStyle(
+                  color: context.colors.textTertiary,
+                  fontSize: 12,
+                ),
               ),
             ),
             _buildEnergySelector(),
@@ -354,10 +360,10 @@ class _EditScreenState extends State<EditScreen> {
                     ),
                   ),
                 ),
-                icon: const Icon(Icons.add, size: 18, color: AppTheme.accent),
-                label: const Text(
+                icon: Icon(Icons.add, size: 18, color: context.colors.accent),
+                label: Text(
                   '添加节点',
-                  style: TextStyle(color: AppTheme.accent, fontSize: 13),
+                  style: TextStyle(color: context.colors.accent, fontSize: 13),
                 ),
               ),
             ),
@@ -379,9 +385,9 @@ class _EditScreenState extends State<EditScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           '能源类型',
-          style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+          style: TextStyle(color: context.colors.textSecondary, fontSize: 13),
         ),
         const SizedBox(height: 8),
         SegmentedButton<String?>(
@@ -440,8 +446,8 @@ class _EditScreenState extends State<EditScreen> {
       padding: const EdgeInsets.only(top: 20, bottom: 10),
       child: Text(
         title,
-        style: const TextStyle(
-          color: AppTheme.textPrimary,
+        style: TextStyle(
+          color: context.colors.textPrimary,
           fontSize: 15,
           fontWeight: FontWeight.w700,
         ),
@@ -455,9 +461,9 @@ class _EditScreenState extends State<EditScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.border),
+        border: Border.all(color: context.colors.border),
       ),
       child: Column(
         children: [
@@ -487,10 +493,10 @@ class _EditScreenState extends State<EditScreen> {
               IconButton(
                 tooltip: '删除节点',
                 onPressed: () => setState(() => _timeline.removeAt(index)),
-                icon: const Icon(
+                icon: Icon(
                   Icons.delete_outline,
                   size: 19,
-                  color: AppTheme.textSecondary,
+                  color: context.colors.textSecondary,
                 ),
               ),
             ],
@@ -512,10 +518,10 @@ class _EditScreenState extends State<EditScreen> {
               IconButton(
                 tooltip: '选择日期',
                 onPressed: () => _pickDate(draft),
-                icon: const Icon(
+                icon: Icon(
                   Icons.calendar_today_outlined,
                   size: 17,
-                  color: AppTheme.accent,
+                  color: context.colors.accent,
                 ),
               ),
             ],
@@ -525,14 +531,17 @@ class _EditScreenState extends State<EditScreen> {
             child: SwitchListTile(
               value: draft.confirmed,
               onChanged: (v) => setState(() => draft.confirmed = v),
-              title: const Text(
+              title: Text(
                 '日期已确认',
-                style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+                style: TextStyle(
+                  color: context.colors.textSecondary,
+                  fontSize: 13,
+                ),
               ),
               subtitle: Text(
                 draft.confirmed ? '日期为官方明确给出' : '推测/未确认（显示"待确认"标签）',
-                style: const TextStyle(
-                  color: AppTheme.textTertiary,
+                style: TextStyle(
+                  color: context.colors.textTertiary,
                   fontSize: 11,
                 ),
               ),

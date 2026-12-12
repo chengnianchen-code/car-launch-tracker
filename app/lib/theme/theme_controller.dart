@@ -29,9 +29,11 @@ class ThemeController extends ChangeNotifier {
     final revision = _revision;
     final value = await settings.themeMode();
     if (_disposed || revision != _revision) return;
-    mode =
+    final restored =
         AppThemeMode.values.where((m) => m.name == value).firstOrNull ??
         AppThemeMode.auto;
+    if (mode == restored) return;
+    mode = restored;
     reEvaluate();
   }
 

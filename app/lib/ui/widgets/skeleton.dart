@@ -24,7 +24,7 @@ class SkeletonBox extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: AppTheme.surfaceHi,
+        color: context.colors.surfaceHi,
         borderRadius: BorderRadius.circular(radius),
       ),
     );
@@ -42,7 +42,7 @@ class SkeletonCalendarCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
         decoration: BoxDecoration(
-          color: AppTheme.surface,
+          color: context.colors.surface,
           borderRadius: BorderRadius.circular(28),
         ),
         child: Column(
@@ -101,7 +101,7 @@ class SkeletonCarList extends StatelessWidget {
             child: Container(
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                color: AppTheme.surface,
+                color: context.colors.surface,
                 borderRadius: BorderRadius.circular(24),
               ),
               child: Column(

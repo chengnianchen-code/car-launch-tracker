@@ -197,19 +197,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             height: 42,
             margin: const EdgeInsets.symmetric(vertical: 6),
             decoration: BoxDecoration(
-              color: AppTheme.surface,
+              color: context.colors.surface,
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: AppTheme.border),
+              border: Border.all(color: context.colors.border),
             ),
             child: _searchOpen
                 ? Row(
                     children: [
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.only(left: 13),
                         child: Icon(
                           Icons.search,
                           size: 19,
-                          color: AppTheme.textTertiary,
+                          color: context.colors.textTertiary,
                         ),
                       ),
                       Expanded(
@@ -236,8 +236,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                     icon: const Icon(Icons.close, size: 17),
                                   ),
                           ),
-                          style: const TextStyle(
-                            color: AppTheme.textPrimary,
+                          style: TextStyle(
+                            color: context.colors.textPrimary,
                             fontSize: 14,
                           ),
                         ),
@@ -378,8 +378,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
             child: Text(
               '${category.name} · ${grouped[category]!.length}',
-              style: const TextStyle(
-                color: AppTheme.textSecondary,
+              style: TextStyle(
+                color: context.colors.textSecondary,
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
               ),
@@ -457,7 +457,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Material(
-        color: const Color(0xFF292929),
+        color: context.colors.surfaceMuted,
         borderRadius: BorderRadius.circular(12),
         child: Row(
           children: [
@@ -483,8 +483,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   padding: const EdgeInsets.all(12),
                   child: Text(
                     miitBannerText(pending!),
-                    style: const TextStyle(
-                      color: AppTheme.textSecondary,
+                    style: TextStyle(
+                      color: context.colors.textSecondary,
                       fontSize: 12,
                       height: 1.4,
                     ),

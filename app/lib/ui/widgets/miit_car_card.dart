@@ -77,9 +77,9 @@ class MiitCarCard extends StatelessWidget {
       child: PressableScale(
         child: MotionOrigin(
           borderRadius: 24,
-          color: AppTheme.surface,
+          color: context.colors.surface,
           child: Material(
-            color: AppTheme.surface,
+            color: context.colors.surface,
             borderRadius: BorderRadius.circular(24),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -106,8 +106,8 @@ class MiitCarCard extends StatelessWidget {
                                 displayName(car),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AppTheme.textPrimary,
+                                style: TextStyle(
+                                  color: context.colors.textPrimary,
                                   fontSize: 16.5,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -127,8 +127,8 @@ class MiitCarCard extends StatelessWidget {
                             miit!.productName!,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.textTertiary,
+                            style: TextStyle(
+                              color: context.colors.textTertiary,
                               fontSize: 11.5,
                             ),
                           ),
@@ -142,8 +142,8 @@ class MiitCarCard extends StatelessWidget {
                           ].join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppTheme.textSecondary,
+                          style: TextStyle(
+                            color: context.colors.textSecondary,
                             fontSize: 12,
                           ),
                         ),
@@ -153,8 +153,8 @@ class MiitCarCard extends StatelessWidget {
                             '$label $value',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.textSecondary,
+                            style: TextStyle(
+                              color: context.colors.textSecondary,
                               fontSize: 12.5,
                             ),
                           ),

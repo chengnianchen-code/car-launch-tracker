@@ -123,20 +123,20 @@ class _CategoryScreenState extends State<CategoryScreen> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 hintText: '搜索 ${widget.category.name} 里的车',
-                prefixIcon: const Icon(
+                prefixIcon: Icon(
                   Icons.search,
                   size: 19,
-                  color: AppTheme.textTertiary,
+                  color: context.colors.textTertiary,
                 ),
                 isDense: true,
                 suffixIcon: keyword.isEmpty
                     ? null
                     : IconButton(
                         tooltip: '清空',
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.close,
                           size: 17,
-                          color: AppTheme.textTertiary,
+                          color: context.colors.textTertiary,
                         ),
                         onPressed: () => setState(() => _searchCtrl.clear()),
                       ),
@@ -151,8 +151,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 ? Center(
                     child: Text(
                       keyword.isEmpty ? '该分类暂无车辆' : '没有匹配的车辆',
-                      style: const TextStyle(
-                        color: AppTheme.textTertiary,
+                      style: TextStyle(
+                        color: context.colors.textTertiary,
                         fontSize: 13,
                       ),
                     ),
@@ -186,10 +186,13 @@ class _CategoryScreenState extends State<CategoryScreen> {
       body: _loading
           ? const SkeletonBatchRows()
           : batches.isEmpty
-          ? const Center(
+          ? Center(
               child: Text(
                 '暂无工信部公告批次',
-                style: TextStyle(color: AppTheme.textTertiary, fontSize: 13),
+                style: TextStyle(
+                  color: context.colors.textTertiary,
+                  fontSize: 13,
+                ),
               ),
             )
           : ListView.builder(
@@ -225,7 +228,7 @@ class _MiitBatchRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       child: PressableScale(
         child: Material(
-          color: AppTheme.surface,
+          color: context.colors.surface,
           borderRadius: BorderRadius.circular(20),
           child: InkWell(
             onTap: onTap,
@@ -237,14 +240,14 @@ class _MiitBatchRow extends StatelessWidget {
                   Container(
                     width: 36,
                     height: 36,
-                    decoration: const BoxDecoration(
-                      color: Color(0x338E8E93),
+                    decoration: BoxDecoration(
+                      color: context.colors.gray.withValues(alpha: .2),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.assignment_outlined,
                       size: 17,
-                      color: AppTheme.gray,
+                      color: context.colors.gray,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -254,18 +257,18 @@ class _MiitBatchRow extends StatelessWidget {
                       children: [
                         Text(
                           '第${batch.batch}批 · $dateText · ${batch.count} 款',
-                          style: const TextStyle(
-                            color: AppTheme.textPrimary,
+                          style: TextStyle(
+                            color: context.colors.textPrimary,
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         if (batch.truncated) ...[
                           const SizedBox(height: 3),
-                          const Text(
+                          Text(
                             '仅显示前 40 款乘用车',
                             style: TextStyle(
-                              color: AppTheme.textTertiary,
+                              color: context.colors.textTertiary,
                               fontSize: 11.5,
                             ),
                           ),
@@ -273,10 +276,10 @@ class _MiitBatchRow extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const Icon(
+                  Icon(
                     Icons.chevron_right,
                     size: 18,
-                    color: AppTheme.textTertiary,
+                    color: context.colors.textTertiary,
                   ),
                 ],
               ),

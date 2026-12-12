@@ -32,9 +32,9 @@ class CarListCard extends StatelessWidget {
       child: PressableScale(
         child: MotionOrigin(
           borderRadius: 24,
-          color: AppTheme.surface,
+          color: context.colors.surface,
           child: Material(
-            color: AppTheme.surface,
+            color: context.colors.surface,
             borderRadius: BorderRadius.circular(24),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -51,18 +51,18 @@ class CarListCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _nameRow(cat),
+                        _nameRow(context, cat),
                         const SizedBox(height: 8),
                         Text(
                           paramsSummary(car),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppTheme.textSecondary,
+                          style: TextStyle(
+                            color: context.colors.textSecondary,
                             fontSize: 12.5,
                           ),
                         ),
-                        if (cat == 'pending') _buildPendingEvents(),
+                        if (cat == 'pending') _buildPendingEvents(context),
                       ],
                     ),
                   ),
@@ -75,7 +75,7 @@ class CarListCard extends StatelessWidget {
     );
   }
 
-  Widget _nameRow(String? cat) {
+  Widget _nameRow(BuildContext context, String? cat) {
     return Row(
       children: [
         Expanded(
@@ -85,8 +85,8 @@ class CarListCard extends StatelessWidget {
               car.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppTheme.textPrimary,
+              style: TextStyle(
+                color: context.colors.textPrimary,
                 fontSize: 16.5,
                 fontWeight: FontWeight.w700,
               ),
@@ -104,14 +104,14 @@ class CarListCard extends StatelessWidget {
   }
 
   /// 待发布卡片：下方核心信息只显示发布会三类事件。
-  Widget _buildPendingEvents() {
+  Widget _buildPendingEvents(BuildContext context) {
     final events = car.launchKindEvents;
     if (events.isEmpty) {
       return Padding(
         padding: const EdgeInsets.only(top: 10),
         child: Text(
           '发布会时间待公布',
-          style: TextStyle(color: AppTheme.textTertiary, fontSize: 12.5),
+          style: TextStyle(color: context.colors.textTertiary, fontSize: 12.5),
         ),
       );
     }
@@ -158,8 +158,8 @@ class _LaunchEventRow extends StatelessWidget {
             Text(
               '${LaunchStages.eventKindLabel(event.eventKind ?? '')} · '
               '${dateLabel(event, AppClock.now())}',
-              style: const TextStyle(
-                color: AppTheme.textSecondary,
+              style: TextStyle(
+                color: context.colors.textSecondary,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -171,17 +171,19 @@ class _LaunchEventRow extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: url == null ? AppTheme.textTertiary : AppTheme.blue,
+                  color: url == null
+                      ? context.colors.textTertiary
+                      : context.colors.blue,
                   fontSize: 12,
                 ),
               ),
             ),
             if (url != null) ...[
               const SizedBox(width: 4),
-              const Icon(
+              Icon(
                 Icons.open_in_new,
                 size: 12,
-                color: AppTheme.textTertiary,
+                color: context.colors.textTertiary,
               ),
             ],
           ],
