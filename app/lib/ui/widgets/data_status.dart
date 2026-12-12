@@ -20,6 +20,7 @@ extension DataStatus on CarLoadResult {
     }
     final generated = DateTime.tryParse(generatedAt ?? '');
     if (generated == null ||
+        generated.isAfter(now) ||
         now.difference(generated) >= const Duration(hours: 24)) {
       return '待更新';
     }

@@ -298,11 +298,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           Text(
                             '车辆  ${update.previous ?? "—"} → ${update.total ?? "—"}，新增 ${update.added} 辆',
                           ),
-                          Text(
-                            update.failedSources.isEmpty
-                                ? (update.failed ? '本次未取得异常来源清单' : '全部数据源正常')
-                                : '异常来源  ${update.failedSources.join("、")}',
-                          ),
+                          if (update.failedSources.isEmpty &&
+                              update.state != 'partial')
+                            Text(update.failed ? '本次未取得异常来源清单' : '全部数据源正常'),
                           if (update.names.isNotEmpty)
                             Text('新增车型  ${update.names.join("、")}'),
                         ],
@@ -335,7 +333,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 28),
                   const SizedBox(height: 18),
                   Text(
                     '当前版本  $appVersionName (build $appBuildNumber)',

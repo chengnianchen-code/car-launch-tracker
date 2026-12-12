@@ -24,6 +24,7 @@ import 'package:car_launch_tracker/ui/category_screen.dart';
 import 'package:car_launch_tracker/ui/detail_screen.dart';
 import 'package:car_launch_tracker/ui/miit_batch_screen.dart';
 import 'package:car_launch_tracker/ui/theme.dart';
+import 'package:car_launch_tracker/ui/home_screen.dart';
 import 'package:car_launch_tracker/ui/widgets/calendar.dart';
 import 'package:car_launch_tracker/ui/widgets/car_list_card.dart';
 import 'package:car_launch_tracker/ui/widgets/miit_car_card.dart';
@@ -83,6 +84,106 @@ bool miitAsset(Image widget) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('双主题关键页面截图', (tester) async {
+    if (Platform.environment['RUN_SCREENSHOTS'] != '1') return;
+    await tester.runAsync(() async {
+      await _loadFonts();
+      tester.view.physicalSize = const Size(1080, 2320);
+      tester.view.devicePixelRatio = 2.75;
+      addTearDown(tester.view.reset);
+      AppClock.now = () => DateTime(2026, 11, 1, 12);
+      addTearDown(() => AppClock.now = DateTime.now);
+      final snapshot = octoberSnapshot();
+      final parsed = CarsData.parse(snapshot);
+      final fixtures = (jsonDecode(
+        File('test/fixtures/images/map.json').readAsStringSync(),
+      ) as Map).cast<String, String>();
+      final dir = Directory.systemTemp.createTempSync('theme-shot');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      SharedPreferences.setMockInitialValues({'theme_mode': 'light'});
+      final settings = SettingsStore();
+      var offline = false;
+      final repo = CarRepository(
+        settings: settings,
+        cacheDirProvider: () async => dir,
+        snapshotLoader: () async => snapshot,
+        client: MockClient(
+          (req) async => offline
+              ? http.Response('', 503)
+              : http.Response.bytes(
+                  utf8.encode(req.url.path == '/cars.json' ? snapshot : '{}'),
+                  200,
+                  headers: {'content-type': 'application/json; charset=utf-8'},
+                ),
+        ),
+      );
+      const root = Key('theme-shot');
+      final output = Directory('test/screenshots/v12_theme')
+        ..createSync(recursive: true);
+      Future<void> show(Widget page) async {
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: root,
+            child: CarLaunchApp(
+              key: UniqueKey(),
+              settings: settings,
+              repository: repo,
+              home: page,
+              fontFamily: _fontFamily,
+              imageProviderFactory: _fixtureFactory(fixtures),
+              wifiStatusCheck: () async => true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> shot(String name) async {
+        await tester.pumpAndSettle();
+        for (var i = 0; i < 6; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 60));
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        final image = await tester
+            .renderObject<RenderRepaintBoundary>(find.byKey(root))
+            .toImage(pixelRatio: 2);
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        File('${output.path}/$name.png')
+            .writeAsBytesSync(bytes!.buffer.asUint8List());
+        image.dispose();
+        expect(tester.takeException(), isNull);
+      }
+
+      await show(const HomeScreen());
+      await shot('home_light');
+      await settings.setThemeMode('dark');
+      await show(const HomeScreen());
+      await shot('home_dark');
+      offline = true;
+      await settings.setThemeMode('light');
+      await show(const HomeScreen());
+      for (var i = 0; i < 100 && find.text('未连接').evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump();
+      }
+      expect(find.text('未连接'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('home-status-pill')));
+      await shot('offline_sheet');
+      await tester.tap(find.text('数据设置 / 检查 IP'));
+      await shot('settings_data_light');
+      Scrollable.of(tester.element(find.text('外观'))).position.jumpTo(0);
+      await shot('settings_appearance_light');
+      await show(CategoryScreen(category: categoryById('pending')!));
+      await shot('list_light');
+      await show(
+        DetailScreen(
+          car: parsed.cars.firstWhere((car) => car.name == '银河 星耀6'),
+        ),
+      );
+      await shot('detail_light');
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
   testWidgets('晨读首页使用本轮数据生成截图', (tester) async {
     if (Platform.environment['RUN_SCREENSHOTS'] != '1') return;
     await tester.runAsync(() async {
