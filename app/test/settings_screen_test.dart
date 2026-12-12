@@ -108,8 +108,8 @@ void main() {
         'GET /cars.json',
         'GET /status.json',
       ]);
-      await tester.ensureVisible(find.text('当前版本  1.1.0 (build 2)'));
-      expect(find.text('当前版本  1.1.0 (build 2)'), findsOneWidget);
+      await tester.ensureVisible(find.text('当前版本  1.2.0 (build 3)'));
+      expect(find.text('当前版本  1.2.0 (build 3)'), findsOneWidget);
     });
   }
 }
