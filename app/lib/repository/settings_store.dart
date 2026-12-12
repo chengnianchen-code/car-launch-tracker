@@ -60,6 +60,9 @@ class SettingsStore {
     return normalizeServer(prefs.getString(_kDataUrl) ?? defaultDataUrl);
   }
 
+  Future<String?> themeMode() async => (await _prefs).get("theme_mode")?.toString();
+  Future<void> setThemeMode(String mode) async => (await _prefs).setString("theme_mode", mode);
+
   Future<String?> lastGood() async => (await _prefs).getString(_kLastGood);
   Future<void> setLastGood(String value) async => (await _prefs).setString(_kLastGood, normalizeServer(value));
   Future<int?> closedMiitBatch() async => (await _prefs).getInt(_kClosedMiitBatch);
