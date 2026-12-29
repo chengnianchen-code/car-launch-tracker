@@ -38,7 +38,7 @@ void main() {
         cacheDirProvider: () async => dir,
         client: MockClient(
           (req) async => http.Response(
-            req.url.path == '/cars.json' ? json : '{}',
+            req.url.path.endsWith('/cars.json') ? json : '{"miit_pending":{}}',
             200,
             headers: {'content-type': 'application/json; charset=utf-8'},
           ),
@@ -58,7 +58,7 @@ void main() {
             settings: store,
             repository: repo,
             home: page,
-            wifiStatusCheck: () async => true,
+            networkStatusCheck: () async => true,
           ),
         );
         await tester.pumpAndSettle();

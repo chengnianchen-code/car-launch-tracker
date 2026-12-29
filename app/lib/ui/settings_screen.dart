@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../repository/settings_store.dart';
-import '../app_version.dart';
 import '../repository/car_repository.dart';
 import '../app_clock.dart';
 import '../theme/sun_calculator.dart';
@@ -10,7 +9,7 @@ import 'widgets/data_status.dart';
 import 'app_scope.dart';
 import 'theme.dart';
 
-/// 设置页：数据源地址（局域网 serve.sh 服务）。
+/// 设置页：公网主备源与自定义地址。
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
@@ -76,7 +75,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _save() async {
     final url = _urlCtrl.text.trim();
-    if (url.isEmpty || !url.startsWith('http')) {
+    if (!SettingsStore.isValidServer(url)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('地址应以 http:// 或 https:// 开头')),
       );
@@ -84,8 +83,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     await AppScope.of(context).settings.setDataUrl(url);
     if (!mounted) return;
+    setState(() {
+      _diagnosis = null;
+      _urlCtrl.text = SettingsStore.normalizeServer(url);
+    });
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('已保存，返回首页下拉刷新生效')));
+        .showSnackBar(const SnackBar(content: Text('已保存，返回首页自动刷新')));
   }
 
   Future<void> _perform(
@@ -190,14 +193,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       },
                     ),
                   ]),
-                  _group('服务器', [
+                  _group('数据源设置', [
                     TextField(
                       controller: _urlCtrl,
                       focusNode: _focus,
                       keyboardType: TextInputType.url,
                       decoration: InputDecoration(
                         hintText: SettingsStore.defaultDataUrl,
-                        helperText: '填写服务器地址，不需要填写 cars.json',
+                        labelText: '自定义数据源地址',
+                        helperText: '支持根地址或完整的 cars.json 链接',
                         helperStyle: TextStyle(
                           color: context.colors.textTertiary,
                           fontSize: 11.5,
@@ -218,17 +222,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         TextButton(
                           onPressed: _busy
                               ? null
-                              : () => _perform(
-                                  (r) =>
-                                      r.checkServerHealth(_urlCtrl.text.trim()),
-                                  diagnosis: true,
-                                ),
+                              : () => _perform((r) async {
+                                  final value = _urlCtrl.text.trim();
+                                  if (await AppScope.of(context)
+                                          .networkStatusCheck() ==
+                                      false) {
+                                    return '连接失败：当前无网络连接';
+                                  }
+                                  return r.checkServerHealth(value);
+                                }, diagnosis: true),
                           child: const Text('测试连接'),
                         ),
                         TextButton(
-                          onPressed: () => setState(
-                            () => _urlCtrl.text = SettingsStore.defaultDataUrl,
-                          ),
+                          onPressed: _busy
+                              ? null
+                              : () {
+                                  _urlCtrl.text = SettingsStore.defaultDataUrl;
+                                  _save();
+                                },
                           child: const Text('恢复默认'),
                         ),
                       ],
@@ -237,11 +248,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ], key: _serverKey),
                   _group('使用说明', [
                     Text(
-                      '1. 在 Mac 上运行 ./serve.sh，会打印手机应填的地址\n'
-                      '（形如 http://192.168.x.x:8787）；\n'
-                      '2. 手机与 Mac 连同一个 Wi-Fi；\n'
-                      '3. 拉不到远程数据时，使用缓存和内置快照中较新的一份；\n'
-                      '4. 手动改过的字段和手动新增的车不会被刷新覆盖。',
+                      '1. 启动时自动从公网更新，支持 Wi-Fi 和移动网络。距上次成功更新超过 5 分钟，回到前台会再次刷新。\n'
+                      '2. 断网或更新失败时，显示本地缓存与内置快照中较新的一份。\n'
+                      '3. 保存自定义地址后会优先尝试该地址。点“恢复默认”即可切回公网主备源。\n'
+                      '4. 手动编辑的字段和新增车辆会保留。',
                       style: TextStyle(
                         color: context.colors.textSecondary,
                         fontSize: 13,
@@ -277,7 +287,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               );
                               _focus.requestFocus();
                             },
-                            child: const Text('检查服务器 IP'),
+                            child: const Text('数据源设置'),
                           ),
                         ],
                         const Divider(),
@@ -310,23 +320,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               onPressed: _busy
                                   ? null
                                   : () => _perform((r) async {
-                                      final result = await r.load();
+                                      final online = await AppScope.of(context)
+                                          .networkStatusCheck();
+                                      final result = await r.load(
+                                        hasNetwork: online,
+                                      );
                                       if (mounted) {
                                         setState(() => _result = result);
                                       }
                                       return result.problems.isEmpty
-                                          ? '已刷新 Mac 数据'
+                                          ? '已刷新在线数据'
                                           : result.problems.join(' · ');
                                     }),
                               child: const Text('立即刷新数据'),
-                            ),
-                            TextButton(
-                              onPressed: _busy
-                                  ? null
-                                  : () => _perform(
-                                      (r) => r.triggerRemoteUpdate(),
-                                    ),
-                              child: const Text('通知 Mac 立即抓取'),
                             ),
                           ],
                         ),
@@ -334,14 +340,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Text(
-                    '当前版本  $appVersionName (build $appBuildNumber)',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: context.colors.textSecondary,
-                      fontSize: 12,
-                    ),
-                  ),
+                  DataVersion(_result),
                 ],
               ),
             )

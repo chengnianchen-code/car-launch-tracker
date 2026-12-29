@@ -27,7 +27,7 @@ class CarLaunchApp extends StatefulWidget {
     required this.settings,
     this.imageProviderFactory = defaultImageProviderFactory,
     this.urlLauncher = defaultUrlLauncher,
-    this.wifiStatusCheck = defaultWifiStatusCheck,
+    this.networkStatusCheck = defaultNetworkStatusCheck,
     this.fontFamily,
     this.home,
   });
@@ -36,7 +36,7 @@ class CarLaunchApp extends StatefulWidget {
   final SettingsStore settings;
   final ImageProviderFactory imageProviderFactory;
   final UrlLauncher urlLauncher;
-  final WifiStatusCheck wifiStatusCheck;
+  final NetworkStatusCheck networkStatusCheck;
   final String? fontFamily;
   final Widget? home;
 
@@ -77,7 +77,7 @@ class _CarLaunchAppState extends State<CarLaunchApp>
         settings: widget.settings,
         imageProviderFactory: widget.imageProviderFactory,
         urlLauncher: widget.urlLauncher,
-        wifiStatusCheck: widget.wifiStatusCheck,
+        networkStatusCheck: widget.networkStatusCheck,
         child: MaterialApp(
           title: '新车宣发',
           debugShowCheckedModeBanner: false,

@@ -277,3 +277,5 @@ v2 → v3 变更：
 
 ## status.json
 顶层 generated_at 是状态文件生成时间。miit_pending 保留最新批次、缺项和补图入口。可选 last_update 内的 started_at / finished_at 表示本次尝试的起止时间，data_generated_at 取自实际提供给手机的 cars.json。trigger 为 scheduled / catchup / manual。status 为 ok / partial / failed / rolled_back。total_cars、prev_total_cars、delta_cars 统计全部记录，added_count、removed_count 为已核实 ID 的增减数；added_ids 和 added_names 同序，最多 20 项。sources_ok、sources_total、failed_sources 是本次尝试的来源统计。error 记录失败原因，backup_path 指向上一版备份。
+
+公网模式（XINCHE_PUBLIC_MODE=1）下，miit_pending.helper_path 为 null，顶层 checked_at 记录本次巡检完成时间。业务内容不变时只发布 status.json，last_update.data_generated_at 仍对应线上保留的 cars.json，App 取 checked_at 和车辆生成时间中较新者判断新鲜度。

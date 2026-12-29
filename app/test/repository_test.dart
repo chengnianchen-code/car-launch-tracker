@@ -1,5 +1,7 @@
 // 仓库回退链（远程 → 缓存 → 快照）与手动修改合并测试。
+import 'dart:async';
 import 'dart:convert';
+import 'package:car_launch_tracker/ui/widgets/data_status.dart';
 import 'dart:io';
 import 'package:car_launch_tracker/app_version.dart';
 
@@ -84,6 +86,104 @@ void main() {
     );
   }
 
+  const stamp = '2026-12-26T01:00:00Z';
+  const vehicle = {'id':'1','name':'新车中文名','verification':{'status':'verified'}};
+  final valid = {'schema_version':5,'generated_at':stamp,'cars':[vehicle]};
+  http.Response jsonResponse(Object doc) => http.Response.bytes(
+    utf8.encode(jsonEncode(doc)),200,headers:{'content-type':'application/json'});
+
+  for (final timeout in [true,false]) {
+    test('主源${timeout ? "超时" : "HTTP 500"}转 Fastly，无 charset 保留中文与巡检时间', () async {
+      final (dir, settings) = await setup();
+      final calls = <String>[];
+      final store = repo(cacheDir:dir,settings:settings,client:MockClient((req) async {
+        calls.add(req.url.toString());
+        if(req.url.host == 'cdn.jsdelivr.net'){
+          if(timeout) throw TimeoutException('超时');
+          return http.Response('',500);
+        }
+        if(req.url.path.endsWith('status.json')) return jsonResponse({'checked_at':'2026-12-29T01:00:00Z'});
+        return jsonResponse(valid);
+      }));
+      final result = await store.load();
+      final backup = SettingsStore.defaultPublicServers[1];
+      expect(calls, ['${SettingsStore.defaultDataUrl}/cars.json','$backup/cars.json','$backup/status.json']);
+      expect(await settings.lastGood(), backup);
+      expect(result.cars.single.name, '新车中文名');
+      expect(result.statusAt(DateTime.utc(2026,12,29,2)), '已更新');
+      expect(result.error,isNull);
+      expect(File('${dir.path}/cars.json.tmp').existsSync(),isFalse);
+      expect(await store.checkServerHealth(backup), contains('fastly.jsdelivr.net · 1 辆'));
+    });
+  }
+
+  test('明确无网不发送请求，缓存损坏改用快照，错误可见', () async {
+    final (dir, settings) = await setup();
+    File('${dir.path}/cars.json').writeAsStringSync('{');
+    var called = false;
+    final result = await repo(cacheDir:dir,settings:settings,client:MockClient((_) async {
+      called = true;
+      return jsonResponse(valid);
+    })).load(hasNetwork:false);
+    expect(called,isFalse);
+    expect(result.source,DataSource.snapshot);
+    expect(result.error,contains('当前无网络连接'));
+    expect(result.error,contains('缓存不可用'));
+  });
+
+  test('全部源失败时逐个记录域名、超时、HTTP 和 JSON 错误', () async {
+    final (dir, settings) = await setup();
+    final result = await repo(cacheDir:dir,settings:settings,client:MockClient((req) async {
+      if(req.url.host.startsWith('cdn.')) throw TimeoutException('timeout');
+      if(req.url.host.startsWith('fastly.')) return http.Response('',403);
+      return http.Response('<html>',200);
+    })).load();
+    for (final server in SettingsStore.defaultPublicServers) {
+      expect(result.error,contains(Uri.parse(server).host));
+    }
+    for (final reason in ['超时','HTTP 403','JSON 解析失败']) {
+      expect(result.error,contains(reason));
+    }
+  });
+
+  for (final schema in [null,4,5,6]) {
+    test('兼容版本 $schema，未来版本保留提示', () async {
+      final (dir, settings) = await setup();
+      final data = {
+        'schema_version': ?schema,
+        'generated_at':stamp,
+        'cars':[(schema??4) == 4 ? {'id':'1','name':'旧版车型'} : vehicle],
+        'future_field':true,
+      };
+      final result = await repo(cacheDir:dir, settings:settings, client:MockClient((req) async =>
+        jsonResponse(req.url.path.endsWith('cars.json') ? data : {'checked_at':stamp}))).load();
+      expect(result.source,DataSource.remote);
+      expect(result.schemaVersion,schema);
+      expect(result.cars,hasLength(1));
+      expect(result.error,schema == 6 ? contains('v6') : isNull);
+      expect(jsonDecode(File('${dir.path}/cars.json').readAsStringSync()),data);
+    });
+  }
+
+  test('非法或不兼容数据不会替换有效缓存', () async {
+    final (dir, settings) = await setup();
+    final file = File('${dir.path}/cars.json')..writeAsStringSync(snapshot);
+    for(final bad in [
+      '', '[]', '{}','<html>', jsonEncode({...valid,'generated_at':'2026-02-30T00:00:00Z'}),
+      for (final v in [null,3,'5',5.1]) jsonEncode({...valid,'schema_version':v}),
+      jsonEncode({...valid,'cars':[]}),
+      jsonEncode({...valid,'cars':[{'id':'1','name':'未审核'}]}),
+      jsonEncode({...valid,'schema_version':6,'cars':[]}),
+      jsonEncode({...valid,'schema_version':6,'cars':[{'id':1}]}),
+    ]) {
+      final result = await repo(cacheDir:dir,settings:settings,client:MockClient((_) async =>
+        http.Response.bytes(utf8.encode(bad),200))).load();
+      expect(result.source,DataSource.cache,reason:bad);
+      expect(result.error,isNotNull);
+      expect(file.readAsStringSync() == snapshot,isTrue);
+    }
+  });
+
   test('设置版本与打包配置一致', () {
     expect(File('pubspec.yaml').readAsLinesSync(), contains('version: $appVersionName+$appBuildNumber'));
   });
@@ -103,16 +203,19 @@ void main() {
   test('状态请求失败保留有效缓存', () async {
     final (dir, settings) = await setup();
     final file = File('${dir.path}/status.json')..writeAsStringSync('{"miit_pending":{"batch":413}}');
-    await repo(cacheDir:dir, settings:settings, client:MockClient((req) async =>
-        req.url.path == '/status.json' ? http.Response('',503) : http.Response(snapshot,200))).load();
+    final result = await repo(cacheDir:dir, settings:settings, client:MockClient((req) async =>
+        req.url.path.endsWith('/status.json') ? http.Response('',503) : http.Response.bytes(utf8.encode(snapshot),200))).load();
+    expect(result.source,DataSource.remote);
+    expect(result.error,contains('HTTP 503'));
     expect(jsonDecode(file.readAsStringSync())['miit_pending']['batch'],413);
   });
 
   test('远程成功：解析数据并写入缓存，来源=远程', () async {
     final (dir, settings) = await setup();
     final client = MockClient((req) async {
-      expect(req.url.toString(), 'http://macbook-air-3.local:8787/cars.json');
-      return http.Response(snapshot, 200,
+      if (req.url.path.endsWith('status.json')) return jsonResponse({'checked_at':stamp});
+      expect(req.url.toString(), '${SettingsStore.defaultDataUrl}/cars.json');
+      return http.Response.bytes(utf8.encode(snapshot), 200,
           headers: {'content-type': 'application/json'});
     });
     final result = await repo(
@@ -193,6 +296,7 @@ void main() {
     final (dir, settings) = await setup();
     await settings.setDataUrl('http://10.0.0.8:9999/cars.json');
     final client = MockClient((req) async {
+      if (req.url.path.endsWith('status.json')) return jsonResponse({'checked_at':stamp});
       expect(req.url.toString(), 'http://10.0.0.8:9999/cars.json');
       return http.Response(snapshot, 200,
               headers: {'content-type': 'application/json; charset=utf-8'});
@@ -556,9 +660,13 @@ void main() {
 
     test('载入时不破坏原始字段（未覆盖字段保持抓取值）', () async {
       final (dir, settings) = await setup();
+      final original = CarsData.parse(snapshot).cars.firstWhere(
+        (c) => c.verificationStatus == 'verified' && c.brand != null &&
+            c.timeline.isNotEmpty && c.stage != null,
+      );
       await settings.saveManual(ManualData(
         fieldOverrides: {
-          firstCarId: {'name': '只有车名被改'},
+          original.id: {'name': '只有车名被改'},
         },
       ));
       final client = MockClient(
@@ -567,9 +675,9 @@ void main() {
       final result = await repo(
               cacheDir: dir, settings: settings, client: client)
           .load();
-      final car = result.cars.firstWhere((c) => c.id == firstCarId);
+      final car = result.cars.firstWhere((c) => c.id == original.id);
       expect(car.name, '只有车名被改');
-      expect(car.brand, isNotNull);
+      expect(car.brand, original.brand);
       expect(car.timeline, isNotEmpty);
       expect(car.stage, isNotNull);
       expect(car.fieldSources['name']?.source, 'manual');

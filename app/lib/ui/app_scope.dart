@@ -17,15 +17,15 @@ ImageProvider defaultImageProviderFactory(String url) => NetworkImage(url);
 /// 测试里注入 fake 记录 URL，避免平台通道。
 typedef UrlLauncher = Future<bool> Function(Uri uri);
 
-/// 返回 true 表示 Wi-Fi，false 表示已知的非 Wi-Fi，null 表示无法判断。
-typedef WifiStatusCheck = Future<bool?> Function();
+/// 仅明确断网时返回 false，无法判断时继续尝试。
+typedef NetworkStatusCheck = Future<bool?> Function();
 
-Future<bool?> defaultWifiStatusCheck() async {
+Future<bool?> defaultNetworkStatusCheck() async {
   try {
     final results = await Connectivity().checkConnectivity().timeout(
       const Duration(seconds: 1),
     );
-    return results.isEmpty || results.contains(ConnectivityResult.wifi);
+    return CarRepository.shouldAutoFetch(results);
   } catch (_) {
     // 查询超时或平台异常时视为未知，允许尝试拉取。
     return null;
@@ -44,7 +44,7 @@ class AppScope extends InheritedWidget {
     required this.settings,
     required this.imageProviderFactory,
     this.urlLauncher = defaultUrlLauncher,
-    this.wifiStatusCheck = defaultWifiStatusCheck,
+    this.networkStatusCheck = defaultNetworkStatusCheck,
     this.themeController,
     required super.child,
   });
@@ -54,7 +54,7 @@ class AppScope extends InheritedWidget {
   final SettingsStore settings;
   final ImageProviderFactory imageProviderFactory;
   final UrlLauncher urlLauncher;
-  final WifiStatusCheck wifiStatusCheck;
+  final NetworkStatusCheck networkStatusCheck;
 
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
@@ -68,5 +68,5 @@ class AppScope extends InheritedWidget {
       settings != oldWidget.settings ||
       imageProviderFactory != oldWidget.imageProviderFactory ||
       urlLauncher != oldWidget.urlLauncher ||
-      wifiStatusCheck != oldWidget.wifiStatusCheck;
+      networkStatusCheck != oldWidget.networkStatusCheck;
 }

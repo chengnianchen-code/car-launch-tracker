@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show SynchronousFuture;
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 
@@ -14,6 +15,7 @@ import '../app_clock.dart';
 import '../models/car.dart';
 import '../models/update_status.dart';
 import '../models/stage.dart';
+import 'data_validation.dart';
 import 'settings_store.dart';
 
 /// 数据来源（用于首页提示）。
@@ -25,6 +27,8 @@ class CarLoadResult {
     required this.cars,
     required this.source,
     this.generatedAt,
+    this.checkedAt,
+    this.schemaVersion,
     this.error,
     required this.loadedAt,
     this.miitBatches = const [],
@@ -39,7 +43,10 @@ class CarLoadResult {
   /// 数据文件的 generated_at（远程/缓存数据有；快照为打包时的值）。
   final String? generatedAt;
 
-  /// 远程拉取失败原因（成功后为 null）。
+  final String? checkedAt;
+  final int? schemaVersion;
+
+  /// 加载错误和版本提示。
   final String? error;
   final DateTime loadedAt;
 
@@ -55,11 +62,13 @@ class CarRepository {
   CarLoadResult? get lastResult => _lastResult;
 
   static bool shouldAutoFetch(List<ConnectivityResult> results) =>
-      results.isEmpty || results.contains(ConnectivityResult.wifi);
+      results.isEmpty || results.any((r) => r != ConnectivityResult.none);
 
   static bool shouldShowMiitBanner(Map<String, dynamic>? status) {
     final pending = status?['miit_pending'];
     return pending is Map &&
+        pending['helper_path'] is String &&
+        (pending['helper_path'] as String).isNotEmpty &&
         pending['batch'] is num &&
         pending['missing'] is num &&
         (pending['missing'] as num) > 0;
@@ -83,7 +92,8 @@ class CarRepository {
     http.Client? client,
     Future<String> Function()? snapshotLoader,
     Future<Directory> Function()? cacheDirProvider,
-  }) : _loadSnapshot = snapshotLoader ?? (() => rootBundle.loadString(_snapshotAsset)),
+  }) : _loadSnapshot =
+           snapshotLoader ?? (() => rootBundle.loadString(_snapshotAsset)),
        _client = client ?? http.Client(),
        _cacheDirProvider = cacheDirProvider ?? getApplicationSupportDirectory;
 
@@ -105,158 +115,153 @@ class CarRepository {
   static String resolveRelativeUrl(String server, String path) =>
       '${SettingsStore.normalizeServer(server)}/${path.replaceFirst(RegExp(r'^/+'), '')}';
 
-  /// 拉取并合并数据。启动与下拉刷新都走这里（每次都先尝试远程）。
-  /// [refreshFromRemote] 为 false 时跳过远程（本地编辑后重载用），
-  /// 直接用上次缓存/快照再合并手动修改。
-  Future<CarLoadResult> load({bool refreshFromRemote = true}) async {
+  static const _timeout = Duration(seconds: 7);
+
+  Future<String> _get(String server, String filename) async {
+    final response = await _client
+        .get(Uri.parse('$server/$filename'))
+        .timeout(_timeout);
+    if (response.statusCode != 200) {
+      throw FormatException('HTTP ${response.statusCode}');
+    }
+    try {
+      return utf8.decode(response.bodyBytes);
+    } on FormatException {
+      throw const FormatException('不是有效的 UTF-8 数据');
+    }
+  }
+
+  String _reason(Object error) => switch (error) {
+    TimeoutException() => '连接超时（7 秒）',
+    FormatException() => error.message,
+    http.ClientException() => '连接失败（${error.message}）',
+    _ => error.toString(),
+  };
+
+  /// 首次拿到有效车表即可展示，不必等状态请求结束。
+  Future<CarLoadResult> load({
+    bool refreshFromRemote = true,
+    bool? hasNetwork,
+    void Function(CarLoadResult)? onData,
+  }) async {
     final configured = await settings.dataUrl();
     final lastGood = await settings.lastGood();
     final manual = await settings.loadManual();
-
-    String? json;
+    final errors = <String>[];
+    CarsData? data;
     var source = DataSource.snapshot;
-    String? error;
+    Map<String, dynamic>? status;
 
-    // 1. 远程
-    if (refreshFromRemote) {
-      final servers = SettingsStore.candidateServers(
-        lastGood: lastGood,
-        configured: configured,
+    CarLoadResult result(CarsData doc, List<Car> cars) {
+      final issues = [
+        ...errors,
+        if ((doc.schemaVersion ?? 4) > 5)
+          '远程数据版本较新（v${doc.schemaVersion}），建议更新 App',
+      ];
+      return CarLoadResult(
+        cars: cars,
+        source: source,
+        generatedAt: doc.generatedAt,
+        schemaVersion: doc.schemaVersion,
+        checkedAt: status?['checked_at'] as String?,
+        error: issues.isEmpty ? null : issues.join('；'),
+        loadedAt: AppClock.now(),
+        miitBatches: doc.miitBatches,
+        update: UpdateStatus.parse(status?['last_update']),
+        miitPending: status?['miit_pending'] is Map<String, dynamic>
+            ? status!['miit_pending'] as Map<String, dynamic>
+            : null,
       );
-      for (final server in servers) {
+    }
+
+    if (refreshFromRemote && hasNetwork == false) {
+      errors.add('当前无网络连接，已显示本地数据');
+    } else if (refreshFromRemote) {
+      final failures = <String>[];
+      for (final server in SettingsStore.candidateServers(
+        lastGood: lastGood,
+        customUrl: configured,
+      )) {
+        final host = Uri.parse(server).host;
+        final String body;
+        final CarsData remote;
         try {
-          final resp = await _client
-              .get(Uri.parse('$server/cars.json'))
-              .timeout(const Duration(seconds: 3));
-          if (resp.statusCode == 200 && resp.body.isNotEmpty) {
-            CarsData.parse(resp.body); // 校验可用，损坏则走缓存
-            error = null;
-            json = resp.body;
-            source = DataSource.remote;
-            _lastDataUrl = server;
-            await settings.setLastGood(server);
-            lastSuccessfulFetch = DateTime.now();
-            await _saveCache(resp.body);
-            await _loadStatus(server);
-            break;
-          } else {
-            error = '数据源返回 HTTP ${resp.statusCode}';
+          body = await _get(server, 'cars.json');
+          remote = validateCars(body);
+        } catch (e) {
+          failures.add('$host：${_reason(e)}');
+          continue;
+        }
+        source = DataSource.remote;
+        _lastDataUrl = server;
+        lastSuccessfulFetch = DateTime.now();
+        final cars = _mergeManual(remote.cars, manual);
+        try {
+          await _saveCache(body);
+          await settings.setLastGood(server);
+        } catch (e) {
+          errors.add('本地缓存保存失败：${_reason(e)}');
+        }
+        onData?.call(result(remote, cars));
+        try {
+          final raw = await _get(server, 'status.json');
+          status = validateStatus(raw, remote.generatedAt);
+          try {
+            await _saveCache(raw, 'status.json');
+          } catch (e) {
+            errors.add('巡检记录保存失败：${_reason(e)}');
           }
         } catch (e) {
-          error = e.toString();
+          errors.add('$host 的 status.json 获取失败：${_reason(e)}');
         }
+        _status = status;
+        return _lastResult = result(remote, cars);
       }
-      if (json == null) {
-        final hosts = servers.map((s) => Uri.tryParse(s)?.host ?? s).join('、');
-        error = '未连上 Mac（已尝试 $hosts）：$error';
-      }
+      errors.add('未能更新最新数据（${failures.join('；')}）');
     }
 
-    late CarsData data;
-    if (json != null) {
-      data = CarsData.parse(json);
-    } else {
-      data = CarsData.parse(await _loadSnapshot());
-      final snapshotTime = DateTime.tryParse(data.generatedAt ?? '')?.toUtc();
-      final cached = await _readCache();
-      if (cached != null) {
-        try {
-          final candidate = CarsData.parse(cached);
-          final time = DateTime.tryParse(candidate.generatedAt ?? '')?.toUtc();
-          if (time != null &&
-              (snapshotTime == null || !time.isBefore(snapshotTime))) {
-            data = candidate;
-            source = DataSource.cache;
-          }
-        } catch (_) {
-          // 覆盖安装时，损坏的旧缓存也可由内置快照恢复。
-        }
-      }
-    }
-    if (source == DataSource.cache) {
-      _lastDataUrl = lastGood;
-      try {
-        _status = jsonDecode(await _readCache('status.json') ?? 'null');
-      } catch (_) {
-        _status = null;
-      }
-    } else if (source == DataSource.snapshot) {
-      _status = null;
-    }
-    final update = UpdateStatus.parse(_status?['last_update']);
-    if (update != null && update.generatedAt != data.generatedAt) {
-      _status = null;
-    }
-    final cars = _mergeManual(data.cars, manual);
-    return _lastResult = CarLoadResult(
-      cars: cars
-          .where(
-            (c) =>
-                c.verificationStatus == null ||
-                c.verificationStatus == 'verified',
-          )
-          .toList(),
-      source: source,
-      generatedAt: data.generatedAt,
-      error: error,
-      loadedAt: AppClock.now(),
-      miitBatches: data.miitBatches,
-      update: UpdateStatus.parse(_status?['last_update']),
-      miitPending: _status?['miit_pending'] is Map<String, dynamic>
-          ? _status!['miit_pending'] as Map<String, dynamic>
-          : null,
-    );
-  }
-
-  Future<void> _loadStatus(String server) async {
-    _status = null;
     try {
-      final r = await _client
-          .get(Uri.parse('$server/status.json'))
-          .timeout(const Duration(seconds: 3));
-      if (r.statusCode == 200) {
-        final body = utf8.decode(r.bodyBytes);
-        final status = jsonDecode(body);
-        if (status is Map<String, dynamic> &&
-            (status.containsKey('last_update') ||
-                status.containsKey('miit_pending'))) {
-          _status = status;
-        }
+      final raw = await _readCache();
+      if (raw != null) {
+        data = validateCars(raw);
+        source = DataSource.cache;
       }
-    } catch (_) {}
-    if (_status != null) await _saveCache(jsonEncode(_status), 'status.json');
+    } catch (e) {
+      errors.add('本地缓存不可用：${_reason(e)}');
+    }
+    try {
+      final snapshot = validateCars(await _loadSnapshot());
+      if (data == null ||
+          DateTime.parse(snapshot.generatedAt!)
+              .isAfter(DateTime.parse(data.generatedAt!))) {
+        data = snapshot;
+        source = DataSource.snapshot;
+      }
+    } catch (e) {
+      errors.add('内置快照不可用：${_reason(e)}');
+    }
+    _lastDataUrl = source == DataSource.cache ? lastGood : null;
+    if (source == DataSource.cache) {
+      try {
+        final raw = await _readCache('status.json');
+        if (raw != null) status = validateStatus(raw, data!.generatedAt);
+      } catch (e) {
+        errors.add('本地巡检记录不可用：${_reason(e)}');
+      }
+    }
+    _status = status;
+    final local = data ?? CarsData(schemaVersion: null);
+    return _lastResult = result(local, _mergeManual(local.cars, manual));
   }
 
   Future<String> checkServerHealth(String server) async {
+    if (!SettingsStore.isValidServer(server)) return '连接失败：数据源地址无效';
+    final root = SettingsStore.normalizeServer(server);
     try {
-      final uri = Uri.parse(resolveRelativeUrl(server, 'health'));
-      final response = await _client
-          .get(uri)
-          .timeout(const Duration(seconds: 3));
-      if (response.statusCode != 200) {
-        return '连接失败（HTTP ${response.statusCode}）';
-      }
-      final health = jsonDecode(utf8.decode(response.bodyBytes));
-      if (health['ok'] != true) return '连接失败：服务器健康检查未通过';
-      return '连接成功 · ${health['ip']} · 数据更新于 ${formatGeneratedAt(health['generated_at']) ?? "—"}';
+      final data = validateCars(await _get(root, 'cars.json'));
+      return '连接成功 · ${Uri.parse(root).host} · ${data.cars.length} 辆 · 数据更新于 ${formatGeneratedAt(data.generatedAt)}';
     } catch (e) {
-      return '连接失败：$e';
-    }
-  }
-
-  Future<String> triggerRemoteUpdate() async {
-    try {
-      final server = _lastDataUrl ?? await settings.dataUrl();
-      final uri = Uri.parse(resolveRelativeUrl(server, 'update/trigger'));
-      final response = await _client
-          .post(uri)
-          .timeout(const Duration(seconds: 3));
-      if (response.statusCode == 202 || response.statusCode == 409) {
-        return jsonDecode(utf8.decode(response.bodyBytes))['message'] as String;
-      }
-      return '触发失败（HTTP ${response.statusCode}）';
-    } catch (e) {
-      return '通知 Mac 失败：$e';
+      return '连接失败：${_reason(e)}';
     }
   }
 
@@ -329,27 +334,17 @@ class CarRepository {
     String json, [
     String filename = _cacheFileName,
   ]) async {
-    try {
-      final dir = await _cacheDir();
-      // 缓存文件小（~250KB），同步写入：避免 widget 测试的 fake async
-      // 环境下真实 IO future 不返回导致挂起；主线程开销可忽略。
-      dir.createSync(recursive: true);
-      File('${dir.path}/$filename').writeAsStringSync(json);
-    } catch (_) {
-      // 缓存写失败不影响本次数据展示
-    }
+    final dir = await _cacheDir();
+    dir.createSync(recursive: true);
+    final path = '${dir.path}/$filename';
+    File('$path.tmp').writeAsStringSync(json, flush: true);
+    File('$path.tmp').renameSync(path);
   }
 
   Future<String?> _readCache([String filename = _cacheFileName]) async {
-    try {
-      final dir = await _cacheDir();
-      final f = File('${dir.path}/$filename');
-      if (f.existsSync()) {
-        final body = f.readAsStringSync();
-        if (body.isNotEmpty) return body;
-      }
-    } catch (_) {}
-    return null;
+    final dir = await _cacheDir();
+    final file = File('${dir.path}/$filename');
+    return file.existsSync() ? file.readAsStringSync() : null;
   }
 
   final Future<String> Function() _loadSnapshot;

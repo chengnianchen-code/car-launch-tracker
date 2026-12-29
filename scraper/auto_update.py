@@ -7,7 +7,10 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import time
+
+import requests
 
 import miit_capture
 import miit_status
@@ -58,15 +61,24 @@ def wait_network():
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
         timeout = min(4, deadline - time.monotonic())
-        result = subprocess.run(["/usr/bin/curl", "-sI", "--max-time", str(max(0.1,timeout)),
-                                 "https://www.autohome.com.cn/"], stdout=subprocess.DEVNULL)
-        if result.returncode == 0:
+        try:
+            # 任意 HTTP 响应说明网络可达，来源是否成功由抓取程序判断。
+            requests.head("https://www.autohome.com.cn/", timeout=max(0.1, timeout))
             return True
+        except requests.RequestException as exc:
+            print("网络探测失败：", exc)
         time.sleep(max(0, min(5, deadline-time.monotonic())))
     return False
 
 
+def in_ci():
+    return os.getenv("CI", "").lower() == "true"
+
+
 def notify(message):
+    if in_ci():
+        print(message)
+        return
     subprocess.run(["/usr/bin/osascript", "-e", "on run argv", "-e",
                     'display notification (item 1 of argv) with title "新车宣发"',
                     "-e", "end run", message], check=False)
@@ -103,7 +115,10 @@ def update(force):
             if not wait_network():
                 raise ValueError("等待网络 60 秒超时")
             candidate.unlink(missing_ok=True)
-            subprocess.run([str(ROOT / "run_scraper.sh")], check=True,
+            # Actions 已在当前 Python 环境装好依赖，避免再建虚拟环境。
+            command = ([sys.executable, "-u", str(ROOT / "scraper/main.py")]
+                       if in_ci() else [str(ROOT / "run_scraper.sh")])
+            subprocess.run(command, check=True,
                            env=dict(os.environ, XINCHE_CANDIDATE=str(candidate)))
             data = read(candidate)
             sources = data.get("sources", [])

@@ -8,6 +8,7 @@ import '../models/car.dart';
 import '../models/categories.dart';
 import '../models/stage.dart';
 import '../repository/car_repository.dart';
+import '../repository/settings_store.dart';
 import 'app_scope.dart';
 import 'category_screen.dart';
 import 'detail_screen.dart';
@@ -68,18 +69,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _lastAutoFetch,
           DateTime.now(),
         )) {
-      _autoRefresh();
+      _refresh();
     }
-  }
-
-  Future<void> _autoRefresh() async {
-    final wifi = await AppScope.of(context).wifiStatusCheck();
-    if (wifi == false) {
-      if (_result == null && mounted) await _refresh(remote: false);
-      return;
-    }
-    if (!mounted) return;
-    await _refresh();
   }
 
   @override
@@ -91,16 +82,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       AppScope.of(context).settings.closedMiitBatch().then((v) {
         if (mounted) setState(() => _closedMiitBatch = v);
       });
-      _autoRefresh();
+      _refresh();
     }
   }
 
-  Future<void> _refresh({bool remote = true}) async {
-    final repository = AppScope.of(context).repository;
-    final result = await repository.load(refreshFromRemote: remote);
-    if (!mounted) return;
-    if (result.source == DataSource.remote) _lastAutoFetch = DateTime.now();
-    setState(() => _result = result);
+  int _request = 0;
+
+  Future<void> _refresh() async {
+    final request = ++_request;
+    final scope = AppScope.of(context);
+    final repository = scope.repository;
+    final online = await scope.networkStatusCheck();
+    if (!mounted || request != _request) return;
+    void display(CarLoadResult value) {
+      if (!mounted || request != _request) return;
+      if (value.source == DataSource.remote) {
+        _lastAutoFetch = repository.lastSuccessfulFetch;
+      }
+      setState(() => _result = value);
+    }
+
+    display(await repository.load(hasNetwork: online, onData: display));
   }
 
   /// 下拉刷新（iOS 风格 CupertinoSliverRefreshControl）回调：
@@ -392,6 +394,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 _searchOpen
                     ? _buildSearchResults(cars)
                     : [
+                        if (result != null && result.problems.isNotEmpty)
+                          _warning(result),
                         if (result != null)
                           MorningCards(
                             result: result,
@@ -539,12 +543,61 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return result;
   }
 
+  Widget _warning(CarLoadResult result) {
+    final colors = context.colors;
+    return Container(
+      key: const Key('data-warning'),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+      decoration: BoxDecoration(
+        color: colors.orange.withValues(alpha: .12),
+        border: Border.all(color: colors.orange.withValues(alpha: .32)),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            result.problems.first,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: colors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '当前显示${result.sourceName} · ${CarRepository.formatGeneratedAt(result.generatedAt) ?? "时间未知"}',
+            style: TextStyle(color: colors.textSecondary, fontSize: 13),
+          ),
+          Wrap(
+            spacing: 8,
+            children: [
+              TextButton.icon(
+                onPressed: _refreshing ? null : _refreshWithHaptic,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('重试'),
+              ),
+              TextButton(
+                onPressed: () => _showStatus(result),
+                child: const Text('查看详情'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildMiitBanner(CarLoadResult? result) {
     final pending = result?.miitPending;
     final batch = pending?['batch'];
     final missing = pending?['missing'];
     final helper = pending?['helper_path'];
-    if (!CarRepository.shouldShowMiitBanner({'miit_pending': pending}) ||
+    if (result?.source != DataSource.remote ||
+        !SettingsStore.isLan(AppScope.of(context).repository.imageBaseUrl) ||
+        !CarRepository.shouldShowMiitBanner({'miit_pending': pending}) ||
         batch is! num ||
         missing is! num ||
         _closedMiitBatch == batch.toInt()) {
@@ -638,10 +691,12 @@ class _HomeDataStatusSheet extends StatelessWidget {
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('数据设置 / 检查 IP'),
+                child: const Text('数据源设置'),
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          DataVersion(result),
         ],
       ),
     ),

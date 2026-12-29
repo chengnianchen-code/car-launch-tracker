@@ -83,6 +83,10 @@ def build(data, last_update=None):
     status = {"generated_at": gen,
               "miit_pending": {"batch": latest, "missing": len(miss), "helper_path": "miit/helper.html",
                                "photos_have": with_photo, "photos_total": len(miit_cars)}}
+    public = os.getenv("XINCHE_PUBLIC_MODE") == "1"
+    if public:
+        status["checked_at"] = gen
+        status["miit_pending"]["helper_path"] = None
     if last_update is None:
         try:
             with open(os.path.join(DATA_DIR, "status.json"), encoding="utf-8") as f:
@@ -91,6 +95,9 @@ def build(data, last_update=None):
             pass
     if last_update is not None:
         status["last_update"] = last_update
+    atomic_write(os.path.join(DATA_DIR, "status.json"), json.dumps(status, ensure_ascii=False, indent=1))
+    if public:
+        return latest, miss
     items = "".join(
         "<li><b>%s</b> %s<br>%s<small>%s</small></li>" % (
             html.escape(m["brand"] or ""), html.escape(m["name"] or ""),
@@ -98,7 +105,6 @@ def build(data, last_update=None):
             "缺：" + "、".join(x for x, f in (("照片", m["lack_photo"]), ("尺寸参数", m["lack_params"])) if f))
         for m in miss) or "<li>这一批都齐了。</li>"
     page = PAGE.format(batch=latest, n=len(miss), gen=gen, eidc=EIDC_URL, items=items)
-    atomic_write(os.path.join(DATA_DIR, "status.json"), json.dumps(status, ensure_ascii=False, indent=1))
     atomic_write(os.path.join(DATA_DIR, "miit", "helper.html"), page)
     return latest, miss
 

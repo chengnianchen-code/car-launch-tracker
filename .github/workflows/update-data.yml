@@ -1,0 +1,135 @@
+name: 更新新车数据
+
+on:
+  schedule:
+    # 北京时间 00:15 和 07:35
+    - cron: '15 16 * * *'
+    - cron: '35 23 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 强制重新抓取
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-car-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: macos-latest
+    env:
+      TZ: Asia/Shanghai
+      CI: 'true'
+      XINCHE_PUBLIC_MODE: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: 取上一版数据，首次运行用内置快照垫底
+        id: baseline
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/public-data"
+          echo "PUBLIC_DIR=$out" >> "$GITHUB_ENV"
+          ref=$(git ls-remote --heads origin refs/heads/data)
+          if [[ -n "$ref" ]]; then
+            git fetch --depth=1 origin refs/heads/data
+            git worktree add --detach "$out" FETCH_HEAD
+            cp "$out/cars.json" data/cars.json
+            if [[ -d "$out/images/miit" ]]; then
+              mkdir -p data/images/miit
+              cp -R "$out/images/miit/." data/images/miit/
+            fi
+          else
+            git worktree add --orphan -b data "$out"
+            cp app/assets/snapshot/cars.json data/cars.json
+            mkdir -p data/images/miit
+            cp -R app/assets/miit/. data/images/miit/
+          fi
+          echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v5
+        with:
+          path: |
+            data/cache/
+            data/downloads/
+          key: scraper-${{ runner.os }}-${{ steps.baseline.outputs.week }}
+          restore-keys: |
+            scraper-${{ runner.os }}-
+      - run: python3 -m pip install -r scraper/requirements.txt
+      - name: 抓取并校验，失败时保留上一版
+        id: scrape
+        continue-on-error: true
+        run: |
+          if [[ "${{ github.event_name }}" == workflow_dispatch && "${{ inputs.force }}" == true ]]; then
+            python3 -u scraper/auto_update.py --force
+          else
+            python3 -u scraper/auto_update.py
+          fi
+      - name: 准备静态文件
+        id: pack
+        run: |
+          python3 scripts/prepare_public_data.py --target "$PUBLIC_DIR" >> "$GITHUB_OUTPUT"
+      - name: 只提交有变化的发布文件
+        id: publish
+        run: |
+          set -euo pipefail
+          git -C "$PUBLIC_DIR" add -A -- cars.json status.json
+          if [[ -d "$PUBLIC_DIR/images/miit" ]]; then
+            git -C "$PUBLIC_DIR" add -A -- images/miit
+          fi
+          if git -C "$PUBLIC_DIR" diff --cached --quiet; then
+            echo "没有变化，跳过提交"
+            exit 0
+          fi
+          git -C "$PUBLIC_DIR" -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "更新新车数据与巡检记录"
+          git push origin "$(git -C "$PUBLIC_DIR" rev-parse HEAD):refs/heads/data"
+          echo "published=true" >> "$GITHUB_OUTPUT"
+      - name: 刷新 jsDelivr 缓存
+        if: steps.publish.outputs.published == 'true'
+        run: |
+          files=(status.json)
+          if [[ "${{ steps.pack.outputs.DATA_CHANGED }}" == true ]]; then
+            files+=(cars.json)
+          fi
+          for file in "${files[@]}"; do
+            curl -fsS --max-time 20 --retry 1 "https://purge.jsdelivr.net/gh/${{ github.repository }}@data/$file" \
+              || echo "::warning::刷新 $file 缓存失败"
+          done
+      - name: 汇总抓取与发布结果
+        if: always()
+        env:
+          CHANGED: ${{ steps.pack.outputs.DATA_CHANGED }}
+          PUBLISHED: ${{ steps.publish.outputs.published }}
+        run: |
+          python3 - >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, os
+          from pathlib import Path
+          print("### 新车数据巡检")
+          print("业务变更", os.environ["CHANGED"] or "未完成", "· 已推送", os.environ["PUBLISHED"] or "false")
+          path = Path("data/status.json")
+          if path.exists():
+              r = json.loads(path.read_text())["last_update"]
+              print(f"\n{r['status']} · 共 {r['total_cars']} 辆，净变化 {r['delta_cars']:+d}，已核实新增 {r['added_count']}、移除 {r['removed_count']}")
+              print(f"\n来源成功 {r['sources_ok']}/{r['sources_total']}，异常：{'、'.join(r['failed_sources']) or '无'}")
+              if r["status"] in ("ok", "partial"):
+                  for source in json.loads(Path("data/cars.json").read_text())["sources"]:
+                      state = "成功" if source["ok"] else "失败"
+                      print(f"- {source['name']} · {state} · {source['count']} 条", source.get("note") or "")
+              if r["error"]:
+                  print("\n失败原因：", r["error"])
+          else:
+              print("\n未生成巡检记录，请查看前序步骤。")
+          PY
+      - name: 抓取失败时保留失败标记，触发 Actions 告警
+        if: steps.scrape.outcome == 'failure'
+        run: exit 1

@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../app_version.dart';
 import '../../models/categories.dart';
 import '../../repository/car_repository.dart';
 import '../theme.dart';
 
 extension DataStatus on CarLoadResult {
   String get sourceName => switch (source) {
-    DataSource.remote => 'Mac 实时',
+    DataSource.remote => '在线最新',
     DataSource.cache => '本地缓存',
     DataSource.snapshot => '内置快照',
   };
@@ -14,11 +15,16 @@ extension DataStatus on CarLoadResult {
   String statusAt(DateTime now) {
     if (update?.failed == true) return '更新失败';
     if (source != DataSource.remote) return '未连接';
-    if (update?.state == 'partial' ||
+    if (error != null ||
+        update?.state == 'partial' ||
         (update?.failedSources.isNotEmpty ?? false)) {
       return '部分异常';
     }
-    final generated = DateTime.tryParse(generatedAt ?? '');
+    final checked = DateTime.tryParse(checkedAt ?? '');
+    var generated = DateTime.tryParse(generatedAt ?? '');
+    if (checked != null && (generated == null || checked.isAfter(generated))) {
+      generated = checked;
+    }
     if (generated == null ||
         generated.isAfter(now) ||
         now.difference(generated) >= const Duration(hours: 24)) {
@@ -28,8 +34,10 @@ extension DataStatus on CarLoadResult {
   }
 
   List<String> get problems => [
-    if (source != DataSource.remote) error ?? '未连上 Mac（自动刷新需要 Wi-Fi）',
-    if (update?.failed == true) '昨夜自动更新失败，当前显示上一版数据',
+    ?error,
+    if (source != DataSource.remote)
+      '正在查看$sourceName · ${CarRepository.formatGeneratedAt(generatedAt) ?? "时间未知"}',
+    if (update?.failed == true) '自动更新失败，当前显示上一版数据',
     if (update?.error case final String reason) reason,
     if (update?.failedSources.isNotEmpty == true)
       '异常来源：${update!.failedSources.join("、")}'
@@ -126,6 +134,37 @@ class DataOverview extends StatelessWidget {
             child: Text(reason),
           ),
       ],
+    );
+  }
+}
+
+class DataVersion extends StatelessWidget {
+  const DataVersion(this.result, {super.key});
+  final CarLoadResult? result;
+
+  @override
+  Widget build(BuildContext context) {
+    final version = result?.schemaVersion;
+    return Center(
+      child: DefaultTextStyle(
+        style: TextStyle(
+          color: context.colors.textSecondary,
+          fontSize: 12,
+          height: 1.6,
+        ),
+        child: Column(
+          children: [
+            const Text('当前版本 $appVersionName (build $appBuildNumber)'),
+            Text(
+              '数据版本 ${version == null ? "未标注" : "v$version"} · 生成于 ${CarRepository.formatGeneratedAt(result?.generatedAt) ?? "—"}',
+            ),
+            if (result?.checkedAt != null)
+              Text(
+                '最近巡检 ${CarRepository.formatGeneratedAt(result?.checkedAt)}',
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

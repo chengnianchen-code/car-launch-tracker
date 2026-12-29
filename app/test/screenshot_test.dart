@@ -111,7 +111,7 @@ void main() {
           (req) async => offline
               ? http.Response('', 503)
               : http.Response.bytes(
-                  utf8.encode(req.url.path == '/cars.json' ? snapshot : '{}'),
+                  utf8.encode(req.url.path.endsWith('/cars.json') ? snapshot : '{"miit_pending":{}}'),
                   200,
                   headers: {'content-type': 'application/json; charset=utf-8'},
                 ),
@@ -131,7 +131,7 @@ void main() {
               home: page,
               fontFamily: _fontFamily,
               imageProviderFactory: _fixtureFactory(fixtures),
-              wifiStatusCheck: () async => true,
+              networkStatusCheck: () async => true,
             ),
           ),
         );
@@ -169,7 +169,7 @@ void main() {
       expect(find.text('未连接'), findsOneWidget);
       await tester.tap(find.byKey(const Key('home-status-pill')));
       await shot('offline_sheet');
-      await tester.tap(find.text('数据设置 / 检查 IP'));
+      await tester.tap(find.text('数据源设置'));
       await shot('settings_data_light');
       Scrollable.of(tester.element(find.text('外观'))).position.jumpTo(0);
       await shot('settings_appearance_light');
@@ -210,7 +210,7 @@ void main() {
               req.url.path.endsWith('status.json')
                   ? (statusFile.existsSync()
                         ? statusFile.readAsStringSync()
-                        : '{}')
+                        : '{"miit_pending":{}}')
                   : snapshot,
             ),
             200,
@@ -226,7 +226,7 @@ void main() {
             repository: repository,
             settings: settings,
             fontFamily: _fontFamily,
-            wifiStatusCheck: () async => true,
+            networkStatusCheck: () async => true,
             imageProviderFactory: (url) => FileImage(
               File('../logs/shot-images/${Uri.parse(url).pathSegments.last}'),
             ),
@@ -293,7 +293,7 @@ void main() {
           settings: settings,
           fontFamily: _fontFamily,
           imageProviderFactory: _fixtureFactory(fixtureMap),
-          wifiStatusCheck: () async => true,
+          networkStatusCheck: () async => true,
           home: home,
         ),
       );

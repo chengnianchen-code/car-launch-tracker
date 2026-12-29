@@ -54,6 +54,7 @@ void main() {
     required http.Client client,
     Map<String, Object> prefs = const {},
     Widget? home,
+    Future<bool?> Function()? network,
   }) async {
     SharedPreferences.setMockInitialValues(prefs);
     AppClock.now = () => DateTime(2026, 10, 16); // 有 33 个节点的日子
@@ -74,7 +75,7 @@ void main() {
       repository: repository,
       settings: settings,
       imageProviderFactory: (url) => MemoryImage(kTinyPng),
-      wifiStatusCheck: () async => true,
+      networkStatusCheck: network ?? () async => true,
       home: home,
     ));
     await tester.pump(const Duration(milliseconds: 260));
@@ -89,7 +90,8 @@ void main() {
         {'id':'id$day','name':'车型$day','model':'车型$day','stage':'teaser',
          'verification':{'status':'verified'},'pending_date':'2026-10-$day',
          'timeline':[{'date':'2026-10-$day','type':'listed','confirmed':true,'source':'xchuxing'}]}];
-      final data = {'generated_at':stamp, 'cars':state == 'rolled_back' ? [] : cars};
+      final data = {'schema_version':5,'generated_at':stamp, 'cars':state == 'rolled_back'
+          ? [{'id':'old','name':'保留车型','verification':{'status':'verified'}}] : cars};
       final status = {'last_update':{'status':state,'data_generated_at':stamp,'finished_at':stamp,
         if(state=='rolled_back') 'error':'候选数据校验失败', 'added_count':1,'added_ids':['id17'],'failed_sources': state=='partial'?['新出行']:[]}};
       await pumpApp(tester, client: MockClient((req) async => http.Response.bytes(
@@ -97,18 +99,20 @@ void main() {
         headers:{'content-type':'application/json; charset=utf-8'})));
       expect(find.text('即将发布'),findsOneWidget);
       expect(find.text('未来 14 天'),findsOneWidget);
-      expect(find.textContaining('未连上 Mac，点此检查'),findsNothing);
+      expect(find.byKey(const Key('data-warning')),state == 'ok' ? findsNothing : findsOneWidget);
       expect(find.text(state=='rolled_back'?'更新失败':state=='partial'?'部分异常':'已更新'),findsOneWidget);
       await tester.tap(find.byKey(const Key('home-status-pill')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Mac 实时'),findsOneWidget);
+      expect(find.textContaining('在线最新'),findsWidgets);
+      expect(find.text('当前版本 1.3.0 (build 4)'), findsOneWidget);
+      expect(find.textContaining('数据版本 v5'),findsOneWidget);
       if(state=='rolled_back') {
         expect(find.text('候选数据校验失败'),findsOneWidget);
-        expect(find.textContaining('自动更新失败'),findsOneWidget);
+        expect(find.textContaining('自动更新失败'),findsWidgets);
       } else {
         expect(find.text('今日新增 1 辆'), findsOneWidget);
         expect(find.text('本周即将发布 3 辆'), findsOneWidget);
-        if(state=='partial') expect(find.text('异常来源：新出行'),findsOneWidget);
+        if(state=='partial') expect(find.text('异常来源：新出行'),findsWidgets);
       }
       Navigator.pop(tester.element(find.text('立即刷新')));
       await tester.pumpAndSettle();
@@ -133,6 +137,7 @@ void main() {
 
   testWidgets('首页渲染：日历卡片 + 今天高亮 + 当天节点 + 三分类入口', (tester) async {
     await pumpApp(tester, client: MockClient((req) async {
+      if (req.url.path.endsWith('status.json')) return http.Response('{"miit_pending":{}}', 200);
       return http.Response(snapshot, 200,
           headers: {'content-type': 'application/json; charset=utf-8'});
     }));
@@ -230,6 +235,7 @@ void main() {
 
   testWidgets('日历：点事件日期在卡片内展开，再点收起；无事件日期不跳页', (tester) async {
     await pumpApp(tester, client: MockClient((req) async {
+      if (req.url.path.endsWith('status.json')) return http.Response('{"miit_pending":{}}', 200);
       return http.Response(snapshot, 200,
           headers: {'content-type': 'application/json; charset=utf-8'});
     }));
@@ -252,6 +258,7 @@ void main() {
 
   testWidgets('日历可左右切月（箭头）', (tester) async {
     await pumpApp(tester, client: MockClient((req) async {
+      if (req.url.path.endsWith('status.json')) return http.Response('{"miit_pending":{}}', 200);
       return http.Response(snapshot, 200,
           headers: {'content-type': 'application/json; charset=utf-8'});
     }));
@@ -278,6 +285,7 @@ void main() {
 
   testWidgets('点分类卡片进入分类列表页（标题 = 分类名 + 数量）', (tester) async {
     await pumpApp(tester, client: MockClient((req) async {
+      if (req.url.path.endsWith('status.json')) return http.Response('{"miit_pending":{}}', 200);
       return http.Response(snapshot, 200,
           headers: {'content-type': 'application/json; charset=utf-8'});
     }));
@@ -299,7 +307,8 @@ void main() {
   testWidgets('下拉刷新重新拉取数据', (tester) async {
     var calls = 0;
     await pumpApp(tester, client: MockClient((req) async {
-      if (req.url.path == '/cars.json') calls++;
+      if (req.url.path.endsWith('/cars.json')) calls++;
+      if (req.url.path.endsWith('status.json')) return http.Response('{"miit_pending":{}}', 200);
       return http.Response(snapshot, 200,
           headers: {'content-type': 'application/json; charset=utf-8'});
     }));
@@ -335,14 +344,43 @@ void main() {
       expect(find.byType(CategoryCard), findsNWidgets(3));
       await tester.tap(find.byKey(const Key('home-status-pill')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('内置快照'), findsOneWidget);
-      final reason=tester.widget<Text>(find.textContaining('未连上 Mac')).data!;
+      expect(find.textContaining('内置快照'), findsWidgets);
+      final reason=tester.widget<Text>(find.textContaining('未能更新最新数据').last).data!;
       expect(reason,contains('offline'));
-      await tester.tap(find.text('数据设置 / 检查 IP'));
+      await tester.tap(find.text('数据源设置'));
       await tester.pumpAndSettle();
       expect(find.text('数据与更新状态').hitTestable(), findsOneWidget);
       expect(find.text(reason), findsOneWidget);
     });
+  });
+
+  testWidgets('启动断网立即显示快照与提示，重试联网成功后横幅消失', (tester) async {
+    var online = false;
+    var calls = 0;
+    await pumpApp(tester, network: () async => online, client: MockClient((req) async {
+      calls++;
+      return http.Response.bytes(utf8.encode(req.url.path.endsWith('cars.json')
+          ? snapshot : '{"miit_pending":{"batch":414,"missing":10,"helper_path":"miit/helper.html"}}'), 200);
+    }));
+    expect(calls, 0);
+    expect(find.textContaining('当前无网络连接').hitTestable(),findsOneWidget);
+    expect(find.textContaining('当前显示内置快照'),findsOneWidget);
+    expect(find.text('查看详情'),findsOneWidget);
+    online = true;
+    await tester.tap(find.text('重试'));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(find.byKey(const Key('data-warning')),findsNothing);
+    expect(find.textContaining('点此补图'),findsNothing);
+  });
+
+  testWidgets('只有巡检请求失败也展示提示，保留车辆列表', (tester) async {
+    await pumpApp(tester, client:MockClient((req) async =>
+      req.url.path.endsWith('status.json') ? http.Response('',503)
+        : http.Response.bytes(utf8.encode(snapshot),200)));
+    expect(find.textContaining('status.json 获取失败：HTTP 503'), findsOneWidget);
+    expect(find.byType(LaunchCalendarCard), findsOneWidget);
+    expect(find.text('重试'),findsOneWidget);
   });
 
   testWidgets('手动下拉失败可见原因并可检查设置', (tester) async {
@@ -357,16 +395,18 @@ void main() {
 
   testWidgets('设置入口可打开设置页', (tester) async {
     await pumpApp(tester, client: MockClient((req) async {
+      if (req.url.path.endsWith('status.json')) return http.Response('{"miit_pending":{}}', 200);
       return http.Response(snapshot, 200,
           headers: {'content-type': 'application/json; charset=utf-8'});
     }));
     await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pumpAndSettle();
-    expect(find.text('服务器'), findsOneWidget);
+    expect(find.text('数据源设置'), findsWidgets);
   });
 
   testWidgets('首页搜索按工信部型号实时过滤、清空并可取消收起', (tester) async {
     await pumpApp(tester, client: MockClient((req) async {
+      if (req.url.path.endsWith('status.json')) return http.Response('{"miit_pending":{}}', 200);
       return http.Response(snapshot, 200,
           headers: {'content-type': 'application/json; charset=utf-8'});
     }));
