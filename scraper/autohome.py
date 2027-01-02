@@ -428,13 +428,21 @@ def fetch(session, data_dir=None):
     cars = []
     skipped = 0
     try:
-        html_text = session.get_text(URL, encoding="gb2312")
-        if not html_text:
-            raise RuntimeError("页面抓取失败")
-        p = _NewBrandParser()
-        p.feed(html_text)
-        # 修复 dt 后紧跟空 months 的情况
-        groups = [(m, items) for m, items in p.months if m and items]
+        # 跨年时当年页面只有新年月份，需补抓上一年页面凑满最近几个月
+        # （如 2027-01 页面只有 2027年01月，上一年 10-12 月在 ?year=2026）
+        today = datetime.date.today()
+        urls = [URL]
+        if today.month <= RECENT_MONTHS:
+            urls.append("%s?year=%d" % (URL, today.year - 1))
+        groups = []
+        for url in urls:
+            html_text = session.get_text(url, encoding="gb2312")
+            if not html_text:
+                raise RuntimeError("页面抓取失败")
+            p = _NewBrandParser()
+            p.feed(html_text)
+            # 修复 dt 后紧跟空 months 的情况
+            groups.extend((m, items) for m, items in p.months if m and items)
         if not groups:
             raise RuntimeError("页面解析结果为空（结构可能变化）")
         # 页面月份按时间倒序排列，取最近 RECENT_MONTHS 个月
